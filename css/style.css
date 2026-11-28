@@ -263,6 +263,15 @@ body.settings-controller .sensor-only { display: none !important; }
 .overlay.show { display: flex; }
 .overlay .panel { max-width: 440px; text-align: center; }
 .tv-pause-text { display: none; }
+.finish-hint { color: var(--gold); font-weight: 700; margin: -8px 0 12px; }
+.finish-hint:empty { display: none; }
+#countdown {
+  position: absolute; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  font-size: clamp(120px, 30vh, 280px); font-weight: 900; color: #fff; opacity: 0;
+  text-shadow: 0 10px 0 #0a2639, 0 20px 50px #0008;
+}
+#countdown.show { animation: count 1s ease-out forwards; }
+@keyframes count { 0% { opacity: 0; transform: scale(1.6); } 15% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(.85); } }
 
 .finish-card { min-width: min(88vw, 520px); max-width: 560px !important; border-radius: 30px; border-color: #b6f2e566; }
 .finish-kicker { font-size: 11px; font-weight: 900; letter-spacing: .24em; color: #6ce0d0; margin-bottom: 10px; }
@@ -288,8 +297,8 @@ body.settings-controller .sensor-only { display: none !important; }
 body.tv-mode .touch-only, body.tv-mode #rotateHint { display: none !important; }
 body.tv-mode #gameScreen { cursor: none; }
 body.tv-mode #pauseOverlay { background: #06142655; backdrop-filter: none; }
-body.tv-mode #pauseOverlay .panel { background: transparent; border: 0; box-shadow: none; }
-body.tv-mode #pauseOverlay h2 { font-size: clamp(60px, 14vw, 160px); color: #fff; text-shadow: 0 5px 30px #0009; }
+body.tv-mode #pauseOverlay .panel { background: transparent; border: 0; box-shadow: none; max-width: 90vw; overflow: visible; }
+body.tv-mode #pauseOverlay h2 { font-size: clamp(48px, 8vw, 110px); color: #fff; text-shadow: 0 5px 30px #0009; }
 body.tv-mode .pause-text { display: none; }
 body.tv-mode .tv-pause-text { display: block; color: var(--mint); font-size: clamp(16px, 2vw, 24px); }
 

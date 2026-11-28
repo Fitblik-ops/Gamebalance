@@ -1,7 +1,8 @@
 // Mount Chef – opstart en schermflow. Verbindt invoer, spel, wereld, audio en koppeling.
-import { NET } from './config.js';
+import { NET, PRESENCE, GAME } from './config.js';
+import { createPresence } from './presence.js';
 import { load, save } from './storage.js';
-import { createGame } from './game.js';
+import { createGame, multiplierFor } from './game.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { makeCode, host, join } from './net.js';
@@ -12,6 +13,7 @@ const SCREENS = ['home', 'settings', 'help', 'gameScreen', 'castGuide', 'pairScr
 const input = createInput();
 const audio = createAudio();
 const game = createGame();
+const presence = createPresence();
 
 // Rol van dit apparaat: null (lokaal), 'tv' (groot scherm) of 'controller' (telefoon).
 let role = null;
@@ -220,7 +222,7 @@ $('menuMusic').onclick = $('musicToggle').onclick = () => audio.setMusic(!audio.
 $('soundToggle').onclick = () => { audio.setSound(!audio.soundOn); if (audio.soundOn) audio.tone(660, 0.1, 'sine', 0.04); };
 
 // ---------- Spel ----------
-function enterGame() {
+function enterGame(withCountdown = false) {
   if (!world) {
     if (!engineError) engineError = 'De 3D-engine is nog aan het laden. Probeer het over een paar seconden opnieuw.';
     showEngineError();
@@ -229,7 +231,7 @@ function enterGame() {
   $('gameEngineError').classList.remove('show');
   show('gameScreen');
   if (role !== 'tv') lockLandscape();
-  startRun();
+  startRun(withCountdown);
 }
 
 async function lockLandscape() {
@@ -240,45 +242,160 @@ async function lockLandscape() {
   } catch { /* browser staat het niet toe; de draai-hint blijft zichtbaar */ }
 }
 
-function startRun() {
-  audio.ready();
-  audio.start();
-  if (audio.musicOn && audio.soundOn) audio.startMusic();
-  game.start();
-  $('level').textContent = '1';
-  $('score').textContent = '0';
+// Fase van het spel op dit scherm: idle | countdown | running | paused | autoPaused | finished
+let phase = 'idle';
+let countdownTimer = null;
+let countdownCancel = null;
+let snapshots = [];
+let snapAccum = 0;
+let needOffBeforeRestart = false;
+let tvHandsfreeReady = false;
+let remoteAct = null;
+let remoteActAt = 0;
+
+function setPhase(p) {
+  phase = p;
+  if (role === 'tv') link?.send({ type: 'state', state: p });
+}
+
+// Handsfree werkt op de tv zodra de telefoon klaar is, en lokaal als de sensor gekalibreerd is.
+function handsfreeActive() {
+  if (role === 'tv') return tvHandsfreeReady;
+  if (role === null) return input.sensor.receiving && input.sensor.calibrated;
+  return false;
+}
+
+function refreshHud() {
+  $('score').textContent = String(game.state.score);
+  $('level').textContent = String(game.levelInt());
   $('time').textContent = String(Math.ceil(game.state.time));
   $('speed').textContent = String(Math.round(game.state.speed));
+  renderCombo(Math.max(1, multiplierFor(game.state.streak)), false);
+}
+
+function prepareRun() {
+  audio.ready();
+  game.reset();
+  snapshots = []; snapAccum = 0;
+  refreshHud();
   $('eventToast').classList.remove('show');
-  renderCombo(1, false);
   $('pauseOverlay').classList.remove('show');
   $('finishOverlay').classList.remove('show');
 }
 
-function pauseRun() {
+function go() {
+  game.state.running = true;
+  audio.start();
+  if (audio.musicOn && audio.soundOn) audio.startMusic();
+  setPhase('running');
+}
+
+function startRun(withCountdown = false) {
+  cancelCountdown();
+  prepareRun();
+  needOffBeforeRestart = false;
+  if (withCountdown) countdown(go, () => setPhase('idle'));
+  else { game.start(); go(); }
+}
+
+// Aftellen 3-2-1. Stapt de speler tijdens het aftellen af, dan gaan we terug naar onCancel.
+function countdown(then, onCancel) {
+  cancelCountdown();
+  setPhase('countdown');
+  const el = $('countdown');
+  let left = PRESENCE.countdownSeconds;
+  const tick = () => {
+    if (left <= 0) {
+      el.classList.remove('show');
+      countdownCancel = null;
+      then();
+      return;
+    }
+    el.textContent = String(left);
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    audio.tone(440, 0.12, 'triangle', 0.05);
+    left--;
+    countdownTimer = setTimeout(tick, 1000);
+  };
+  countdownCancel = () => { clearTimeout(countdownTimer); el.classList.remove('show'); countdownCancel = null; onCancel?.(); };
+  tick();
+}
+function cancelCountdown() { if (countdownCancel) countdownCancel(); }
+
+function setPauseText(auto) {
+  $('pauseTitle').textContent = auto ? 'Afgestapt' : 'Gepauzeerd';
+  const text = auto
+    ? 'Stap weer op je board: we spoelen ' + PRESENCE.rewindSeconds + ' seconden terug en tellen af.'
+    : (handsfreeActive() ? 'Stap van je board en weer op om verder te gaan, of gebruik je telefoon.' : 'Neem even rust.');
+  $('pauseText').textContent = text;
+  $('tvPauseText').textContent = auto ? 'Stap weer op je board om verder te gaan.' : 'Stap weer op je board of gebruik je telefoon om verder te gaan.';
+}
+
+function pauseRun(auto = false) {
   if (!game.state.running) return;
   game.state.running = false;
+  if (auto) rewind();
+  setPauseText(auto);
   $('pauseOverlay').classList.add('show');
+  audio.stopMusic();
+  setPhase(auto ? 'autoPaused' : 'paused');
 }
-function resumeRun() {
-  if (!$('pauseOverlay').classList.contains('show')) return;
+
+// Terug naar het moment vóór het afstappen, zodat misgelopen poortjes niet meetellen.
+function rewind() {
+  const elapsed = GAME.runSeconds - game.state.time;
+  // Detectie duurt ongeveer een half meetvenster plus de stilte-tijd; daarvóór nog rewindSeconds terug.
+  const target = elapsed - (PRESENCE.windowSeconds / 2 + PRESENCE.stillSeconds + PRESENCE.rewindSeconds);
+  let pick = null;
+  for (const sn of snapshots) if (sn.elapsed <= target) pick = sn;
+  if (!pick) pick = snapshots[0];
+  if (!pick) return;
+  game.restore(pick.snap);
+  snapshots = snapshots.filter(sn => sn.elapsed <= pick.elapsed);
+  refreshHud();
+}
+
+function resumeRun(withCountdown = false) {
+  if (phase !== 'paused' && phase !== 'autoPaused') return;
+  const back = phase;
   $('pauseOverlay').classList.remove('show');
-  game.state.running = true;
+  const cont = () => {
+    game.state.running = true;
+    if (audio.musicOn && audio.soundOn) audio.startMusic();
+    setPhase('running');
+  };
+  if (withCountdown) countdown(cont, () => { setPhase(back); $('pauseOverlay').classList.add('show'); });
+  else cont();
 }
+
 function stopToMenu() {
+  cancelCountdown();
   game.state.running = false;
   audio.stopMusic();
   $('pauseOverlay').classList.remove('show');
   $('finishOverlay').classList.remove('show');
+  setPhase('idle');
   show('home');
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch { /* */ }
 }
 
-$('openLocalGame').onclick = () => { role = null; enterGame(); };
-$('pause').onclick = pauseRun;
-$('resume').onclick = resumeRun;
-$('restart').onclick = startRun;
-$('again').onclick = startRun;
+function onPresence(ev) {
+  if (ev === 'off') {
+    if (phase === 'running') pauseRun(true);
+    else if (phase === 'countdown') cancelCountdown();
+    else if (phase === 'finished') needOffBeforeRestart = false;
+  } else if (ev === 'on') {
+    if (phase === 'autoPaused' || phase === 'paused') resumeRun(true);
+    else if (phase === 'finished' && !needOffBeforeRestart) enterGame(true);
+    else if (phase === 'idle' && role === 'tv' && activeScreen() === 'tvReady') enterGame(true);
+  }
+}
+
+$('openLocalGame').onclick = () => { role = null; enterGame(false); };
+$('pause').onclick = () => pauseRun(false);
+$('resume').onclick = () => resumeRun(handsfreeActive());
+$('restart').onclick = () => startRun(handsfreeActive());
+$('again').onclick = () => startRun(handsfreeActive());
 $('stop').onclick = stopToMenu;
 $('quickMenu').onclick = stopToMenu;
 $('finishMenu').onclick = stopToMenu;
@@ -333,8 +450,12 @@ function showFinish(ev) {
   $('finishTitle').textContent = isRecord ? 'Nieuw record!' : 'Afdaling voltooid';
   $('finishKicker').textContent = isRecord ? 'MOUNT CHEF · PERSOONLIJK RECORD' : 'MOUNT CHEF · RESULTAAT';
   document.querySelector('.finish-card').classList.toggle('record', isRecord);
+  $('finishHint').textContent = handsfreeActive() ? 'Stap van je board en weer op voor een nieuwe afdaling.' : '';
   $('finishOverlay').classList.add('show');
+  audio.stopMusic();
   if (isRecord) audio.record(); else audio.finish();
+  needOffBeforeRestart = true;
+  setPhase('finished');
   if (role === 'tv') link?.send({ type: 'finished', score: ev.score, skill: ev.level });
 }
 
@@ -344,9 +465,9 @@ window.addEventListener('keydown', e => {
   if (activeScreen() !== 'gameScreen' || role === 'tv') return;
   if (e.code === 'Space' || e.code === 'KeyP') {
     e.preventDefault();
-    if (game.state.running) pauseRun(); else resumeRun();
+    if (game.state.running) pauseRun(false); else resumeRun(false);
   } else if (e.code === 'Enter' && $('finishOverlay').classList.contains('show')) {
-    startRun();
+    startRun(false);
   } else if (e.code === 'Escape') {
     stopToMenu();
   }
@@ -371,6 +492,8 @@ function closeLink() {
 }
 
 function resetGameView() {
+  cancelCountdown();
+  phase = 'idle';
   game.state.running = false;
   audio.stopMusic();
   $('pauseOverlay').classList.remove('show');
@@ -404,6 +527,10 @@ function startTvPairing() {
       onStatus: status,
       onConnect: () => {
         lastRemoteAt = Date.now();
+        tvHandsfreeReady = false;
+        remoteAct = null;
+        presence.reset(false);
+        setPhase('idle');
         clearTimeout(tvTitleTimer);
         $('tvReady').classList.remove('title-only');
         tvStep('tvPhoneStep', true); tvStep('tvSensorStep', false); tvStep('tvCalStep', false); tvStep('tvRangeStep', false);
@@ -428,7 +555,11 @@ function scheduleTvReset(ms) {
 function onTvData(d) {
   lastRemoteAt = Date.now();
   switch (d.type) {
-    case 'tilt': remoteTilt = { lr: Number(d.lr) || 0, fb: Number(d.fb) || 0 }; break;
+    case 'tilt':
+      remoteTilt = { lr: Number(d.lr) || 0, fb: Number(d.fb) || 0 };
+      remoteAct = Number.isFinite(d.act) ? d.act : null;
+      remoteActAt = performance.now();
+      break;
     case 'sensor': tvStep('tvSensorStep', !!d.connected); break;
     case 'calibrated':
       tvStep('tvSensorStep', true); tvStep('tvCalStep', true); tvStep('tvRangeStep', false);
@@ -444,14 +575,17 @@ function onTvData(d) {
       $('tvRange').hidden = true;
       tvStep('tvRangeStep', true);
       if (d.skipped) $('tvRangeStep').textContent = '4. Kantelbereik overgeslagen ✓';
+      tvHandsfreeReady = true;
+      // Staat de speler al op het board? Dan meteen aftellen naar de eerste afdaling.
+      if (presence.onBoard && phase === 'idle') setTimeout(() => { if (phase === 'idle' && presence.onBoard && activeScreen() === 'tvReady') enterGame(true); }, 1500);
       break;
-    case 'start': if (!game.state.running) enterGame(); break;
-    case 'restart': enterGame(); break;
-    case 'pause': pauseRun(); break;
-    case 'resume': resumeRun(); break;
+    case 'start': if (phase === 'idle' || phase === 'finished') enterGame(true); break;
+    case 'restart': enterGame(true); break;
+    case 'pause': if (phase === 'countdown') cancelCountdown(); else pauseRun(false); break;
+    case 'resume': resumeRun(true); break;
     case 'music': audio.setMusic(!!d.enabled); break;
     case 'sound': audio.setSound(!!d.enabled); break;
-    case 'menu': resetGameView(); show('tvReady'); break;
+    case 'menu': resetGameView(); setPhase('idle'); show('tvReady'); break;
     case 'disconnect': resetGameView(); startTvPairing(); break;
   }
 }
@@ -475,9 +609,21 @@ function setControllerState(s) {
   $('controllerStop').hidden = s === 'finished';
 }
 
+// Een telefoon op het board raakt niemand aan: voorkom dat het scherm op slot gaat.
+let wakeLock = null;
+async function keepAwake() {
+  try {
+    if ('wakeLock' in navigator && role === 'controller' && !document.hidden) {
+      wakeLock = await navigator.wakeLock.request('screen');
+    }
+  } catch { /* niet ondersteund of geweigerd */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && role === 'controller') keepAwake(); });
+
 function startController(code) {
   closeLink();
   role = 'controller';
+  keepAwake();
   controllerStep('connect');
   setControllerState('ready');
   $('controllerConnectStatus').textContent = 'Verbinding maken met tv…';
@@ -495,6 +641,7 @@ function startController(code) {
       },
       onData: d => {
         if (d.type === 'finished') setControllerState('finished');
+        if (d.type === 'state') setControllerState({ idle: 'ready', countdown: 'running', running: 'running', paused: 'paused', autoPaused: 'paused', finished: 'finished' }[d.state] || 'ready');
         if (d.type === 'busy') $('controllerConnectStatus').textContent = 'Er is al een telefoon met deze tv verbonden.';
       },
       onClose: () => {
@@ -539,7 +686,7 @@ $('castStart').onclick = () => {
     return;
   }
   role = null;
-  enterGame();
+  enterGame(true);
 };
 
 document.addEventListener('visibilitychange', () => { if (document.hidden && role === 'tv') resetGameView(); });
@@ -552,7 +699,8 @@ let tiltAccum = 0;
 
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min((now - last) / 1000, 0.06);
+  const realDt = Math.min((now - last) / 1000, 1); // echte tijd, voor op- en afstappen
+  const dt = Math.min(realDt, 0.06);                 // spel-tijd, begrensd tegen sprongen
   last = now;
 
   // Tv: telefoon stil te lang → opnieuw koppelen.
@@ -566,10 +714,23 @@ function frame(now) {
   // Controller: stuur kanteling naar de tv (begrensd tot NET.tiltSendHz).
   if (role === 'controller' && link?.connected) {
     tiltAccum += dt;
-    if (tiltAccum >= 1 / NET.tiltSendHz) { tiltAccum = 0; link.send({ type: 'tilt', lr: tilt.lr, fb: tilt.fb }); }
+    if (tiltAccum >= 1 / NET.tiltSendHz) { tiltAccum = 0; link.send({ type: 'tilt', lr: tilt.lr, fb: tilt.fb, act: input.activity() }); }
   }
 
+  // Handsfree: op- en afstappen herkennen aan de onrust van de sensor.
+  // Stuurt de telefoon even niets (scherm op slot, app op de achtergrond)? Dan geldt het board als leeg.
+  const remote = remoteAct == null ? null : (now - remoteActAt > 600 ? 0 : remoteAct);
+  const act = role === 'tv' ? remote : (role === null && input.sensor.receiving ? input.activity() : null);
+  const pev = presence.update(realDt, act);
+  if (pev && handsfreeActive()) onPresence(pev);
+
   if (game.state.running) {
+    snapAccum += dt;
+    if (snapAccum >= 0.25) {
+      snapAccum = 0;
+      snapshots.push({ elapsed: GAME.runSeconds - game.state.time, snap: game.snapshot() });
+      if (snapshots.length > 40) snapshots.shift();
+    }
     for (const ev of game.step(dt, tilt)) {
       if (ev.type === 'gate') showGateEvent(ev);
       else if (ev.type === 'finish') showFinish(ev);
@@ -593,4 +754,4 @@ if (params.get('mode') === 'controller' && /^\d{6}$/.test(params.get('code') || 
 }
 
 // Voor tests en debuggen in de console.
-window.__mountChef = { game, input, get role() { return role; } };
+window.__mountChef = { game, input, presence, get role() { return role; }, get phase() { return phase; } };

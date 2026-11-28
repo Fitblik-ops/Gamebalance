@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.2.0-fase3a – Handsfree (2026-11-28)
+
+Idee van Stephan: van het board stappen is de pauzeknop.
+
+- Een board met iemand erop trilt altijd een beetje; een leeg board ligt stil. De game meet die onrust (standaarddeviatie van de kanteling over 1 seconde).
+- Afstappen tijdens een afdaling: pauze, en het spel spoelt 3 seconden terug van vóór het afstappen, zodat gemiste poortjes niet meetellen.
+- Opstappen: aftellen 3-2-1 en verder. Stap je tijdens het aftellen weer af, dan wacht het spel.
+- Na het meten van het kantelbereik start de eerste afdaling vanzelf met aftellen. Na een afdaling: af- en weer opstappen voor een nieuwe.
+- Stuurt de telefoon niets meer (scherm op slot), dan geldt het board als leeg en pauzeert de tv.
+- Het scherm van de controller-telefoon blijft aan (Wake Lock), zodat hij niet op slot gaat op het board.
+- De telefoonknoppen blijven werken als reserve; hervatten via de telefoon telt ook af.
+- Drempels staan in `js/config.js` onder `PRESENCE`. Getest met een nagebootste sensor; met een echt board moeten de drempels mogelijk worden bijgesteld.
+
+## 2.1.1 – Meldingen naast de piste (2026-11-28)
+
+- Meldingen voor punten, reeks en niveau staan rechts naast de piste in plaats van in het zicht.
+
 ## 2.1.0-fase2 – De kern (2026-11-28)
 
 De score meet nu vaardigheid. Balanstest (`node tools/sim.mjs`): stilstaan haalt 2% van een perfecte run (was 94% van de poortjes en 61% van de perfecte score).

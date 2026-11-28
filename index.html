@@ -158,6 +158,7 @@
     </div>
     <div id="controllerMain" hidden>
       <h1>Mount Chef</h1>
+      <p class="sub handsfree-note">Handsfree: stap op je board om te starten, stap eraf om te pauzeren. Je hoeft de telefoon niet aan te raken.</p>
       <button class="primary wide big" id="controllerStart">▶ AFDALING STARTEN</button>
       <button class="wide" id="controllerStop">■ GAME STOPPEN</button>
       <div class="row"><button id="controllerMusic">♫ MUZIEK AAN</button><button id="controllerSound">🔊 GELUID AAN</button></div>
@@ -176,6 +177,7 @@
     <p><b>3.</b> Kantel links/rechts om te sturen. Leun licht voor/achter om de snelheid te beïnvloeden.</p>
     <p><b>4.</b> Rijd tussen de palen door. Een gehaald poortje is 100 punten, precies door het midden 150. Haal er meerdere op rij en je punten verdubbelen, verdrievoudigen en verviervoudigen. Een misser zet de reeks terug.</p>
     <p><b>5.</b> De baan past zich aan: hoe beter je rijdt, hoe breder en sneller de poortjes. Verbeter je record!</p>
+    <p><b>Handsfree:</b> stap op je board en het spel telt af van 3 naar 0. Stap je eraf, dan pauzeert het en spoelt het een paar seconden terug. Stap weer op om verder te gaan. Na een afdaling: stap af en weer op voor een nieuwe.</p>
     <p><b>Op tv spelen:</b> kies op de tv <i>Verbind met je telefoon</i> en scan de QR-code met je telefoon.</p>
     <p><b>Zonder board:</b> stuur met de pijltjestoetsen of A/D, versnel met W en rem met S. Spatie pauzeert.</p>
     <p class="sub">Veiligheid: begin met steun binnen handbereik en maak kleine bewegingen. Dit spel is geen medisch trainingsmiddel.</p>
@@ -199,11 +201,12 @@
   <div id="levelChange" aria-live="polite"></div>
   <div id="eventToast" aria-live="polite"><strong id="eventPoints">+100</strong><span id="eventLabel">POORTJE GEHAALD!</span></div>
   <div id="rotateHint"><div class="panel"><h2>↻ Draai je telefoon</h2><p>Voor het beste beeld speel je liggend in landscape.</p><button id="dismissRotate">Begrepen</button></div></div>
+  <div id="countdown" aria-live="assertive"></div>
   <div id="pauseOverlay" class="overlay">
     <div class="panel">
-      <h2>Gepauzeerd</h2>
-      <p class="pause-text">Neem even rust.</p>
-      <p class="tv-pause-text">Gebruik je telefoon om verder te gaan.</p>
+      <h2 id="pauseTitle">Gepauzeerd</h2>
+      <p class="pause-text" id="pauseText">Neem even rust.</p>
+      <p class="tv-pause-text" id="tvPauseText">Gebruik je telefoon om verder te gaan.</p>
       <div class="menu touch-only"><button class="primary" id="resume">▶ VERDER</button><button id="restart">↻ OPNIEUW</button><button class="danger" id="stop">■ STOP &amp; MENU</button></div>
     </div>
   </div>
@@ -218,6 +221,7 @@
         <div class="finish-stat"><span>LANGSTE REEKS</span><strong id="finalStreak">0</strong></div>
         <div class="finish-stat"><span>NIVEAU</span><strong id="finalLevel">1</strong></div>
       </div>
+      <p class="finish-hint" id="finishHint"></p>
       <div class="menu touch-only"><button class="primary" id="again">▶ OPNIEUW</button><button id="finishMenu">HOOFDMENU</button></div>
     </div>
   </div>

@@ -156,25 +156,50 @@ const inViewport = (page, sel) => page.evaluate(s => {
     check((await tv.page.textContent('#tvRangeStep')).includes('✓'), 'tv ziet dat kantelbereik gemeten is');
     const maxTilt = await phone.page.evaluate(() => window.__mountChef.input.settings.maxTilt);
     check(maxTilt >= 5 && maxTilt <= 20, `maximale kantelhoek aangepast aan gemeten bereik (${maxTilt}°)`);
-    await orient(0, 0);
     await phone.page.screenshot({ path: `${OUT}/controller.png` });
-    await phone.page.click('#controllerStart');
+    // Op het board staan = continu kleine bewegingen. Stil = geen bewegingen.
+    await phone.page.bringToFront();
+    const stand = async (ms, gamma = 0) => { const n = Math.round(ms / 50); for (let i = 0; i < n; i++) { await orient(Math.sin(i * 1.7) * 1.2, gamma + Math.sin(i * 2.3) * 1.2); await phone.page.waitForTimeout(50); } };
+    const phase = () => tv.page.evaluate(() => window.__mountChef.phase);
+    await stand(1800);
+    check(await phase() === 'countdown', `tv telt automatisch af als de speler op het board staat (${await phase()})`);
     await tv.page.waitForTimeout(400);
-    check(await tv.page.evaluate(() => window.__mountChef.game.state.running), 'tv start afdaling op commando van telefoon');
-    // Kantel 15° naar rechts en houd vast (sensor stuurt continu events)
-    for (let i = 0; i < 25; i++) { await orient(0, 15); await phone.page.waitForTimeout(40); }
+    await tv.page.screenshot({ path: `${OUT}/tv-countdown.png` });
+    await stand(3200);
+    check(await phase() === 'running', `afdaling start na aftellen (${await phase()})`);
+    check((await phone.page.textContent('#controllerStart')).includes('PAUZEREN'), 'telefoon weet dat de afdaling loopt');
+    await stand(1500, 15);
     const tx = await tv.page.evaluate(() => window.__mountChef.game.state.boardX);
     check(tx > 2, `kanteling op telefoon stuurt board op tv (x=${tx.toFixed(2)})`);
     await tv.page.screenshot({ path: `${OUT}/game-tv.png` });
+    // Afstappen: geen beweging meer.
+    const tBefore = await tv.page.evaluate(() => window.__mountChef.game.state.time);
+    await orient(0, 0);
+    await phone.page.waitForTimeout(1800);
+    check(await phase() === 'autoPaused', `afstappen pauzeert automatisch (${await phase()})`);
+    const tAfter = await tv.page.evaluate(() => window.__mountChef.game.state.time);
+    check(tAfter > tBefore, `spel is teruggespoeld (tijd ${tBefore.toFixed(1)} → ${tAfter.toFixed(1)} s)`);
+    await tv.page.screenshot({ path: `${OUT}/tv-autopause.png` });
+    // Opstappen: aftellen en verder.
+    await stand(900);
+    check(await phase() === 'countdown', `opstappen start het aftellen (${await phase()})`);
+    await stand(3200);
+    check(await phase() === 'running', `afdaling gaat verder na aftellen (${await phase()})`);
+    // Knoppen op de telefoon werken nog steeds.
     await phone.page.click('#controllerStart');
     await tv.page.waitForTimeout(300);
     check(await visible(tv.page, '#pauseOverlay'), 'telefoon pauzeert tv');
     await phone.page.click('#controllerStart');
-    await tv.page.waitForTimeout(300);
-    check(!(await visible(tv.page, '#pauseOverlay')), 'telefoon hervat tv');
+    await stand(3500);
+    check(await phase() === 'running', 'telefoon hervat tv (na aftellen)');
     await tv.page.evaluate(() => { window.__mountChef.game.state.time = 0.05; });
-    await tv.page.waitForTimeout(500);
+    await stand(500);
     check((await phone.page.textContent('#controllerStart')).includes('NIEUWE'), 'telefoon weet dat de afdaling klaar is');
+    // Nieuwe afdaling: eerst afstappen, dan weer op.
+    await orient(0, 0);
+    await phone.page.waitForTimeout(2300);
+    await stand(900);
+    check(await phase() === 'countdown', `af- en weer opstappen start een nieuwe afdaling (${await phase()})`);
     await phone.page.click('#disconnectTv');
     await tv.page.waitForTimeout(900);
     check(await visible(tv.page, '#pairScreen'), 'tv gaat terug naar koppelscherm na verbreken');

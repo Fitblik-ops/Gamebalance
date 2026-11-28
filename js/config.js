@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.1.0-fase2';
+export const VERSION = '2.2.0-fase3';
 
 export const GAME = {
   runSeconds: 60,
@@ -87,6 +87,18 @@ export const PRESETS = {
 
 // Verhoog dit getal als bewaarde instellingen van spelers opnieuw op een profiel moeten worden gezet.
 export const SETTINGS_VERSION = 2;
+
+// Handsfree: van het board stappen = pauze, opstappen = aftellen en verder.
+// Een board met iemand erop trilt altijd een beetje; een leeg board ligt doodstil.
+export const PRESENCE = {
+  windowSeconds: 1.0,      // over dit venster meten we de onrust van de sensor
+  stillThreshold: 0.12,    // standaarddeviatie (graden) waaronder het board als leeg geldt
+  activeThreshold: 0.35,   // en waarboven er iemand op staat (hysterese)
+  stillSeconds: 1.0,       // zo lang stil = afgestapt
+  activeSeconds: 0.4,      // zo lang beweging = opgestapt
+  rewindSeconds: 3,        // bij pauze zoveel seconden terug in het spel
+  countdownSeconds: 3,
+};
 
 export const NET = {
   peerPrefix: 'bba-',

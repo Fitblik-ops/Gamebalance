@@ -164,6 +164,16 @@ export function createGame(rng = Math.random) {
     return events;
   }
 
+  // Momentopname van de hele spelstaat, voor terugspoelen na een pauze.
+  function snapshot() {
+    return { state: { ...state, gates: state.gates.map(g => ({ ...g })) }, pattern: pattern ? { ...pattern } : null };
+  }
+  function restore(snap) {
+    const running = state.running;
+    Object.assign(state, snap.state, { gates: snap.state.gates.map(g => ({ ...g })), running });
+    pattern = snap.pattern ? { ...snap.pattern } : null;
+  }
+
   reset();
-  return { state, reset, start, step, levelInt };
+  return { state, reset, start, step, levelInt, snapshot, restore };
 }

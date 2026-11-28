@@ -1,6 +1,6 @@
 // Invoer: bewegingssensor (telefoon op het board) en toetsenbord als fallback.
 // Uitvoer altijd genormaliseerd: lr en fb tussen -1 en 1.
-import { SENSOR_DEFAULTS, PRESETS, INPUT, SETTINGS_VERSION } from './config.js';
+import { SENSOR_DEFAULTS, PRESETS, INPUT, SETTINGS_VERSION, PRESENCE } from './config.js';
 import { KEYS, load, loadRaw, save } from './storage.js';
 
 const clamp1 = v => Math.max(-1, Math.min(1, v));
@@ -44,10 +44,27 @@ export function createInput() {
 
   function setSetting(key, value) { settings[key] = value; saveSettings(); }
 
+  // Onrust van de sensor: standaarddeviatie van de kanteling over het laatste venster.
+  const samples = [];
+  function activity() {
+    const now = performance.now();
+    while (samples.length && now - samples[0].t > PRESENCE.windowSeconds * 1000) samples.shift();
+    if (!sensor.receiving) return null;
+    // Sommige browsers sturen geen events als er niets beweegt: weinig data = stil.
+    if (samples.length < 5) return 0;
+    const sd = key => {
+      const m = samples.reduce((a, s) => a + s[key], 0) / samples.length;
+      return Math.sqrt(samples.reduce((a, s) => a + (s[key] - m) ** 2, 0) / samples.length);
+    };
+    return Math.max(sd('g'), sd('b'));
+  }
+
   function onOrientation(e) {
     if (e.gamma == null || e.beta == null) return;
     sensor.raw.g = e.gamma;
     sensor.raw.b = e.beta;
+    samples.push({ t: performance.now(), g: e.gamma, b: e.beta });
+    if (samples.length > 400) samples.shift();
     const first = !sensor.receiving;
     sensor.receiving = true;
     for (const fn of listeners.sensorData) fn({ first });
@@ -158,7 +175,7 @@ export function createInput() {
   return {
     settings, sensor,
     get preset() { return preset; },
-    applyPreset, setSetting, connectSensor, calibrate, uncalibrate, read, measureRange, tiltDegrees,
+    applyPreset, setSetting, connectSensor, calibrate, uncalibrate, read, measureRange, tiltDegrees, activity,
     onSensorData(fn) { listeners.sensorData.push(fn); },
   };
 }
