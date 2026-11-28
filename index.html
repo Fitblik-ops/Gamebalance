@@ -3,64 +3,135 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#102a45">
-<title>Balance Sensor Test</title>
+<meta name="theme-color" content="#081b30">
+<title>Balance Board – v0.2</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#07172b;color:#f4f8ff;font:16px system-ui,sans-serif;padding:20px}
-main{max-width:620px;margin:0 auto;background:#102a45;border:1px solid #42617d;border-radius:20px;padding:22px}
-h1{margin-top:0}p{line-height:1.5;color:#d5e4f2}
-button{border:0;border-radius:12px;padding:14px 18px;background:#6ce0d0;color:#06202a;font-size:16px;font-weight:800;width:100%;margin:8px 0;cursor:pointer}
-button.alt{background:#274764;color:#fff;border:1px solid #52718d}
-.status{padding:12px;border-radius:12px;background:#203e5c;margin:14px 0}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.metric{background:#071d33;border-radius:14px;padding:16px}
-.metric span{display:block;color:#b8ccdf;font-size:13px}.metric strong{font-size:30px}
-small{color:#b8ccdf}
+:root{color-scheme:dark;--bg:#081b30;--panel:#102a45;--line:#355673;--mint:#6ce0d0;--muted:#b8cadd}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f8ff;font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:18px max(16px,calc((100vw - 900px)/2));background:#0c223a;border-bottom:1px solid #29445f}
+header h1{margin:0;font-size:25px}header p{margin:4px 0 0;color:var(--muted)}
+main{max-width:900px;margin:auto;padding:16px;display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+h2{font-size:19px;margin:0 0 10px}.muted,small{color:var(--muted)}p{line-height:1.45}
+button,select{font:inherit;border-radius:11px;padding:11px 14px;border:1px solid #55728c;background:#244664;color:#fff}
+button.primary{background:var(--mint);color:#06232c;border:0;font-weight:800}
+button:disabled{opacity:.45}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.status{padding:11px 13px;border-radius:12px;background:#1c405d;margin:10px 0}
+.good{color:#9cf2d8}.warn{color:#ffd58a}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.metric{background:#071d33;border-radius:13px;padding:12px}.metric span{display:block;color:var(--muted);font-size:12px}.metric strong{font-size:25px}
+.control{margin:15px 0}.control label{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}.control input{width:100%;accent-color:var(--mint)}
+select{width:100%;background:#183650}
+canvas{width:100%;height:170px;display:block;background:#071d33;border-radius:14px}
+#game{height:min(48vh,360px);background:#d7efff}
+.note{font-size:12px;color:var(--muted)}
+footer{max-width:900px;margin:auto;padding:0 16px 24px;color:var(--muted);font-size:12px}
+@media(min-width:760px){main{grid-template-columns:1fr 1fr} .wide{grid-column:1/-1}}
 </style>
 </head>
-<body><main>
-<h1>📱 Balance Sensor Test</h1>
-<p>Deze pagina controleert of je Samsung de kanteling doorgeeft. Leg de telefoon eerst stil en vlak neer. Druk daarna op de knop.</p>
-<button id="start">Sensor starten</button>
-<button class="alt" id="cal">Kalibreer huidige stand als nul</button>
-<div class="status" id="status">Status: nog niet gestart</div>
-<div class="grid">
- <div class="metric"><span>Links / rechts (gamma)</span><strong id="gamma">—</strong><small>graden</small></div>
- <div class="metric"><span>Voor / achter (beta)</span><strong id="beta">—</strong><small>graden</small></div>
- <div class="metric"><span>Accelerometer X</span><strong id="ax">—</strong><small>m/s²</small></div>
- <div class="metric"><span>Accelerometer Y</span><strong id="ay">—</strong><small>m/s²</small></div>
-</div>
-<p><small>Tip: draai de telefoon niet in je hand; kantel hem voorzichtig. Android Chrome vraagt meestal geen apart toestemmingsvenster. De status moet veranderen zodra sensordata binnenkomt.</small></p>
+<body>
+<header><h1>🏂 Balance Board <span style="color:var(--mint)">v0.2</span></h1><p>Universele smartphone-controller · kalibratie · persoonlijke instellingen</p></header>
+<main>
+<section class="card wide">
+ <h2>1. Sensor verbinden & kalibreren</h2>
+ <p class="muted">Bevestig je telefoon stevig en vlak op het board, met de bovenkant van de telefoon naar de voorkant van het board. Ga eerst naast het board staan. Zet het board stil in de neutrale positie.</p>
+ <div class="row"><button class="primary" id="connect">Sensor starten</button><button id="calibrate">Kalibreer nulpunt</button></div>
+ <div class="status" id="status">Sensor nog niet gestart. Open deze pagina via HTTPS in Chrome.</div>
+ <div class="grid">
+  <div class="metric"><span>Links / rechts · ruwe hoek</span><strong id="rawLR">—°</strong></div>
+  <div class="metric"><span>Voor / achter · ruwe hoek</span><strong id="rawFB">—°</strong></div>
+  <div class="metric"><span>Links / rechts · spelinput</span><strong id="outLR">0%</strong></div>
+  <div class="metric"><span>Voor / achter · spelinput</span><strong id="outFB">0%</strong></div>
+ </div>
+ <p class="note">Android Chrome toont meestal geen apart toestemmingsvenster. De status en veranderende meetwaarden bevestigen of de sensoren werken.</p>
+</section>
+<section class="card">
+ <h2>2. Boardprofiel</h2>
+ <p class="muted">Kies een startinstelling. Je kunt alle waarden hieronder zelf aanpassen.</p>
+ <select id="profile">
+  <option value="custom">Eigen instellingen</option><option value="wood">Houten balanceboard</option><option value="wobble">Wobbleboard</option><option value="rocker">Rockerboard</option><option value="sport">GoBalance Sport (startprofiel)</option>
+ </select>
+ <div class="control"><label>Maximale kantelhoek <b id="maxVal">25°</b></label><input id="maxTilt" type="range" min="5" max="45" value="25"></div>
+ <div class="row"><label><input id="invertLR" type="checkbox"> Links/rechts omkeren</label><label><input id="invertFB" type="checkbox"> Voor/achter omkeren</label></div>
+</section>
+<section class="card">
+ <h2>3. Gevoeligheid & stabiliteit</h2>
+ <div class="control"><label>Gevoeligheid links/rechts <b id="lrVal">1.0×</b></label><input id="lrSens" type="range" min=".3" max="2.5" step=".1" value="1"></div>
+ <div class="control"><label>Gevoeligheid voor/achter <b id="fbVal">1.0×</b></label><input id="fbSens" type="range" min=".3" max="2.5" step=".1" value="1"></div>
+ <div class="control"><label>Dode zone <b id="deadVal">3°</b></label><input id="dead" type="range" min="0" max="12" step=".5" value="3"></div>
+ <div class="control"><label>Bewegingsstabilisatie <b id="smoothVal">65%</b></label><input id="smooth" type="range" min="0" max="95" step="5" value="65"></div>
+ <div class="row"><button id="save" class="primary">Instellingen opslaan</button><button id="reset">Standaardinstellingen</button></div>
+ <p class="note">Instellingen worden lokaal in deze browser op je telefoon bewaard. De dode zone negeert kleine onbedoelde bewegingen; stabilisatie dempt snelle schommelingen.</p>
+</section>
+<section class="card">
+ <h2>4. Live balansmeter</h2>
+ <canvas id="meter" width="600" height="340"></canvas>
+ <p class="muted">Het puntje beweegt mee met de gekalibreerde telefoonstand. Dit is een hulpmiddel om de gevoeligheid af te stellen, geen medische meting.</p>
+</section>
+<section class="card wide">
+ <h2>5. Mini-test: snowboardbesturing</h2>
+ <canvas id="game" width="900" height="420"></canvas>
+ <div class="row" style="margin-top:10px"><button class="primary" id="play">Start / herstart proefrit</button><button id="pause">Pauze</button></div>
+ <p class="note">Dit is een eenvoudige besturingstest, nog geen volledige 3D-game. Je kunt ook de pijltjestoetsen gebruiken op een computer.</p>
+</section>
 </main>
+<footer>Veilig gebruik: begin op een vlakke ondergrond, met steun binnen handbereik. Bevestig de telefoon stevig; houd hem nooit los op het board. Stop bij duizeligheid, pijn of instabiliteit. Niet gebruiken als vervanging voor professioneel balansadvies.</footer>
 <script>
+(()=>{
 const $=id=>document.getElementById(id);
-let baseG=0,baseB=0,latestG=0,latestB=0,gotOrientation=false,gotMotion=false;
-function status(t){$('status').textContent='Status: '+t}
-function orientation(e){
- if(e.gamma===null||e.beta===null)return;
- gotOrientation=true;latestG=e.gamma;latestB=e.beta;
- $('gamma').textContent=(e.gamma-baseG).toFixed(1);
- $('beta').textContent=(e.beta-baseB).toFixed(1);
- status('oriëntatiesensor actief ✓');
+const defaults={maxTilt:25,lrSens:1,fbSens:1,dead:3,smooth:65,invertLR:false,invertFB:false};
+let cfg={...defaults},rawG=0,rawB=0,baseG=0,baseB=0,got=false,connected=false,lr=0,fb=0,filteredLR=0,filteredFB=0;
+function load(){try{const v=JSON.parse(localStorage.getItem('balanceBoardSettings')||'{}');cfg={...defaults,...v}}catch{};applyUI()}
+function save(){localStorage.setItem('balanceBoardSettings',JSON.stringify(cfg));$('status').textContent='Instellingen opgeslagen op deze telefoon ✓'}
+function applyUI(){
+ for(const k of ['maxTilt','lrSens','fbSens','dead','smooth','invertLR','invertFB'])$(k).type==='checkbox'?$(k).checked=!!cfg[k]:$(k).value=cfg[k];
+ labels();
 }
-function motion(e){
- const a=e.accelerationIncludingGravity||e.acceleration;
- if(a){gotMotion=true;if(a.x!==null)$('ax').textContent=a.x.toFixed(2);if(a.y!==null)$('ay').textContent=a.y.toFixed(2);
- if(!gotOrientation)status('accelerometer actief; oriëntatiegegevens nog niet ontvangen');}
-}
-$('start').addEventListener('click',async()=>{
- status('toestemming / sensor initialiseren…');
+function labels(){$('maxVal').textContent=cfg.maxTilt+'°';$('lrVal').textContent=Number(cfg.lrSens).toFixed(1)+'×';$('fbVal').textContent=Number(cfg.fbSens).toFixed(1)+'×';$('deadVal').textContent=cfg.dead+'°';$('smoothVal').textContent=cfg.smooth+'%'}
+function setStatus(s,good=false){$('status').innerHTML=(good?'<span class="good">● ':'<span class="warn">● ')+s+'</span>'}
+function orient(e){if(e.gamma==null||e.beta==null)return;rawG=e.gamma;rawB=e.beta;got=true;connected=true;setStatus('Oriëntatiesensor actief ✓',true);updateInput()}
+function motion(e){const a=e.accelerationIncludingGravity;if(a&&a.x!=null&&!got)setStatus('Accelerometer gevonden; wacht op oriëntatiegegevens…',true)}
+async function connect(){
  try{
-  if(!window.isSecureContext) {status('niet beveiligd: open deze pagina via https://');return;}
-  if(!('DeviceOrientationEvent' in window)&&!('DeviceMotionEvent' in window)){status('browser biedt geen bewegingssensor-API');return;}
-  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
-   const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){status('toestemming geweigerd');return;}
-  }
-  window.addEventListener('deviceorientation',orientation,true);
-  window.addEventListener('devicemotion',motion,true);
-  status('luisteren… beweeg de telefoon voorzichtig');
-  setTimeout(()=>{if(!gotOrientation&&!gotMotion)status('na 5 seconden nog geen sensordata. Controleer Chrome, Android-sensorinstellingen en HTTPS.');},5000);
- }catch(err){status('fout: '+err.message);}
-});
-$('cal').addEventListener('click',()=>{baseG=latestG;baseB=latestB;status('gekalibreerd op huidige stand');});
-</script></body></html>
+  if(!window.isSecureContext){setStatus('Geen beveiligde HTTPS-verbinding. Open de gepubliceerde GitHub Pages-link.');return}
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){setStatus('Sensortoestemming geweigerd.');return}}
+  addEventListener('deviceorientation',orient,true);addEventListener('devicemotion',motion,true);
+  setStatus('Luistert naar sensoren… kantel de telefoon voorzichtig.');
+  setTimeout(()=>{if(!got)setStatus('Geen sensordata ontvangen. Controleer Chrome en bewegingssensorinstellingen.')},5000);
+ }catch(err){setStatus('Sensorfout: '+err.message)}
+}
+function deadzone(v,d){const a=Math.abs(v);return a<=d?0:Math.sign(v)*(a-d)}
+function updateInput(){
+ let g=(rawG-baseG)*(cfg.invertLR?-1:1),b=(rawB-baseB)*(cfg.invertFB?-1:1);
+ g=deadzone(g,cfg.dead)*cfg.lrSens/cfg.maxTilt;b=deadzone(b,cfg.dead)*cfg.fbSens/cfg.maxTilt;
+ const lim=v=>Math.max(-1,Math.min(1,v));
+ const targetLR=lim(g),targetFB=lim(b),alpha=1-cfg.smooth/100;
+ filteredLR+= (targetLR-filteredLR)*Math.max(.03,alpha);
+ filteredFB+= (targetFB-filteredFB)*Math.max(.03,alpha);
+ lr=filteredLR;fb=filteredFB;
+ $('rawLR').textContent=(rawG-baseG).toFixed(1)+'°';$('rawFB').textContent=(rawB-baseB).toFixed(1)+'°';
+ $('outLR').textContent=Math.round(lr*100)+'%';$('outFB').textContent=Math.round(fb*100)+'%';
+}
+function calibrate(){if(!got){setStatus('Nog geen sensordata. Start eerst de sensor.');return}baseG=rawG;baseB=rawB;filteredLR=filteredFB=lr=fb=0;updateInput();setStatus('Nulpunt ingesteld op huidige stand ✓',true)}
+$('connect').onclick=connect;$('calibrate').onclick=calibrate;$('save').onclick=save;
+$('reset').onclick=()=>{cfg={...defaults};applyUI();save();$('profile').value='custom'};
+const profiles={wood:{maxTilt:25,lrSens:1,fbSens:.9,dead:3,smooth:65},wobble:{maxTilt:20,lrSens:.8,fbSens:.8,dead:4,smooth:75},rocker:{maxTilt:30,lrSens:1.2,fbSens:1,dead:2,smooth:55},sport:{maxTilt:25,lrSens:1.1,fbSens:1,dead:2,smooth:60}};
+$('profile').onchange=e=>{if(profiles[e.target.value]){cfg={...cfg,...profiles[e.target.value]};applyUI();save()}};
+for(const k of ['maxTilt','lrSens','fbSens','dead','smooth'])$(k).oninput=e=>{cfg[k]=+e.target.value;labels();updateInput()};
+for(const k of ['invertLR','invertFB'])$(k).onchange=e=>{cfg[k]=e.target.checked;updateInput()};
+load();
+const m=$('meter'),mc=m.getContext('2d');
+function drawMeter(){const w=m.width,h=m.height;mc.clearRect(0,0,w,h);mc.fillStyle='#071d33';mc.fillRect(0,0,w,h);mc.strokeStyle='#43617c';mc.lineWidth=3;mc.strokeRect(65,35,w-130,h-70);mc.beginPath();mc.moveTo(w/2,35);mc.lineTo(w/2,h-35);mc.moveTo(65,h/2);mc.lineTo(w-65,h/2);mc.stroke();mc.fillStyle='#b8cadd';mc.font='18px system-ui';mc.fillText('LINKS',75,h/2-12);mc.fillText('RECHTS',w-145,h/2-12);mc.fillText('VOOR',w/2+12,55);mc.fillText('ACHTER',w/2+12,h-42);mc.fillStyle='#6ce0d0';mc.beginPath();mc.arc(w/2+lr*190,h/2+fb*115,17,0,Math.PI*2);mc.fill();requestAnimationFrame(drawMeter)}
+drawMeter();
+let gameOn=false,px=0,gate=0,points=0,keys={};addEventListener('keydown',e=>keys[e.key]=true);addEventListener('keyup',e=>keys[e.key]=false);
+const gc=$('game').getContext('2d');
+function gameDraw(){const w=900,h=420;gc.fillStyle='#9bd5ef';gc.fillRect(0,0,w,h);gc.fillStyle='#f4fbff';gc.beginPath();gc.moveTo(330,100);gc.lineTo(570,100);gc.lineTo(900,420);gc.lineTo(0,420);gc.fill();gc.strokeStyle='#b7dced';gc.lineWidth=5;gc.beginPath();gc.moveTo(330,100);gc.lineTo(0,420);gc.moveTo(570,100);gc.lineTo(900,420);gc.stroke();gc.fillStyle='#163e5d';gc.font='bold 22px system-ui';gc.fillText('PROEFRIT · POORTJES: '+points,25,38);
+ for(let i=0;i<4;i++){let z=(gate+i*.23)%1,y=120+z*260,x=450+(Math.sin((gate+i*.23)*7)*.45-px*.5)*z*500,s=.3+z;gc.fillStyle='#ed655b';gc.fillRect(x-55*s,y-55*s,7*s,55*s);gc.fillStyle='#329ee0';gc.fillRect(x+48*s,y-55*s,7*s,55*s);gc.fillStyle='#fff';gc.fillRect(x-55*s,y-55*s,110*s,6*s)}
+ let sx=450+px*230;gc.fillStyle='#102e49';gc.beginPath();gc.ellipse(sx,340,42,9,0,0,Math.PI*2);gc.fill();gc.fillStyle='#f4a04c';gc.fillRect(sx-11,290,22,42);gc.fillStyle='#f3d0ac';gc.beginPath();gc.arc(sx,278,13,0,Math.PI*2);gc.fill();
+}
+function tick(){if(gameOn){let input=lr;if(keys.ArrowLeft)input=-.6;if(keys.ArrowRight)input=.6;px+=(input-px)*.12;gate+=.008;if(gate>=1){gate=0;points++;}}gameDraw();requestAnimationFrame(tick)}
+$('play').onclick=()=>{points=0;gate=0;gameOn=true};$('pause').onclick=()=>{gameOn=false};tick();
+})();
+</script>
+</body></html>

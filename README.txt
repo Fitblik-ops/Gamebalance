@@ -1,19 +1,17 @@
-# Balance Sensor Test – HTTPS
+BALANCE BOARD v0.2 – installatie
 
-## Publiceren met GitHub Pages (gratis)
-1. Log in op https://github.com en maak een nieuw repository aan, bijvoorbeeld `balance-sensor-test`.
-2. Kies **Public** en maak het repository aan.
-3. Kies **Add file → Upload files**.
-4. Upload `index.html` uit deze map en commit de wijziging.
-5. Open **Settings → Pages**.
-6. Bij **Build and deployment** kies je **Deploy from a branch**.
-7. Kies branch **main** en map **/(root)** en klik **Save**.
-8. Wacht tot GitHub Pages een URL toont, meestal `https://JOUW-GEBRUIKERSNAAM.github.io/balance-sensor-test/`.
+1. Open je GitHub repository.
+2. Kies Add file > Upload files.
+3. Upload deze nieuwe index.html en bevestig Commit changes (overschrijf de oude index.html).
+4. Wacht kort en open je bestaande GitHub Pages-adres opnieuw in Chrome op je Samsung.
+5. Als je de oude versie ziet: vernieuw de pagina of sluit Chrome-tab en open de link opnieuw.
 
-## Testen op Samsung
-1. Open die HTTPS-link rechtstreeks in Google Chrome (niet via Mijn bestanden).
-2. Leg de telefoon vlak neer en druk op **Sensor starten**.
-3. Kantel voorzichtig links/rechts en voor/achter.
-4. De waarden gamma en beta moeten veranderen. Android Chrome toont doorgaans geen apart toestemmingsvenster; de waarden en status zijn de controle.
+Gebruik:
+- Sensor starten, telefoon stil/vlak houden, daarna Kalibreer nulpunt.
+- Kies eventueel een boardprofiel.
+- Stel links/rechts en voor/achter apart af.
+- Stel dode zone, stabilisatie en maximale kantelhoek af.
+- Klik Instellingen opslaan. De instellingen worden lokaal in Chrome op die telefoon bewaard.
+- Mini-test snowboardbesturing: Start / herstart proefrit.
 
-De GitHub-pagina is publiek toegankelijk. Plaats hier geen persoonlijke gegevens. Dit is alleen een sensorproef; het is nog niet de snowboardgame.
+Let op: profielwaarden zijn startwaarden, geen officiële specificaties van de genoemde boards. Test eerst zittend of met steun. Bevestig de telefoon stevig.
