@@ -1,6 +1,7 @@
 // Mount Chef – opstart en schermflow. Verbindt invoer, spel, wereld, audio en koppeling.
 import { NET, PRESENCE, GAME } from './config.js';
 import { createPresence } from './presence.js';
+import { createTiltMenu } from './tiltmenu.js';
 import { load, save } from './storage.js';
 import { createGame, multiplierFor } from './game.js';
 import { createInput } from './input.js';
@@ -14,6 +15,7 @@ const input = createInput();
 const audio = createAudio();
 const game = createGame();
 const presence = createPresence();
+const tiltMenu = createTiltMenu(document.getElementById('tiltMenu'));
 
 // Rol van dit apparaat: null (lokaal), 'tv' (groot scherm) of 'controller' (telefoon).
 let role = null;
@@ -252,6 +254,7 @@ let needOffBeforeRestart = false;
 let tvHandsfreeReady = false;
 let remoteAct = null;
 let remoteActAt = 0;
+let rangeOnTv = false;
 
 function setPhase(p) {
   phase = p;
@@ -387,8 +390,47 @@ function onPresence(ev) {
   } else if (ev === 'on') {
     if (phase === 'autoPaused' || phase === 'paused') resumeRun(true);
     else if (phase === 'finished' && !needOffBeforeRestart) enterGame(true);
-    else if (phase === 'idle' && role === 'tv' && activeScreen() === 'tvReady') enterGame(true);
   }
+}
+
+// ---------- Menu's bedienen met het board ----------
+function toBoardMenu() {
+  resetGameView();
+  setPhase('idle');
+  if (role === 'tv') { show('tvReady'); $('tvReady').classList.add('title-only'); }
+  else show('home');
+}
+
+// Welke keuzes er op dit moment met het board te maken zijn. Tijdens een afdaling: geen.
+function menuOptions() {
+  if (!handsfreeActive()) return null;
+  const scr = activeScreen();
+  const music = [audio.musicOn ? 'Muziek uit' : 'Muziek aan', () => audio.setMusic(!audio.musicOn)];
+  if (role === 'tv' && scr === 'tvReady' && phase === 'idle' && !rangeOnTv) {
+    return {
+      up: ['Start afdaling', () => enterGame(true)],
+      left: ['Kantelbereik meten', () => link?.send({ type: 'remeasure' })],
+      right: music,
+      down: ['Uitleg', () => show('help')],
+    };
+  }
+  if (role === 'tv' && scr === 'help') return { down: ['Terug', () => show('tvReady')] };
+  if (scr === 'gameScreen' && phase === 'paused') {
+    return {
+      up: ['Verder', () => resumeRun(true)],
+      left: ['Opnieuw', () => startRun(true)],
+      right: music,
+      down: ['Stoppen', toBoardMenu],
+    };
+  }
+  if (scr === 'gameScreen' && phase === 'finished') {
+    return {
+      up: ['Nieuwe afdaling', () => enterGame(true)],
+      right: music,
+      down: ['Menu', toBoardMenu],
+    };
+  }
+  return null;
 }
 
 $('openLocalGame').onclick = () => { role = null; enterGame(false); };
@@ -567,6 +609,9 @@ function onTvData(d) {
       if (activeScreen() !== 'gameScreen') show('tvReady');
       break;
     case 'range':
+      rangeOnTv = true;
+      clearTimeout(tvTitleTimer); $('tvReady').classList.remove('title-only');
+      if (activeScreen() === 'tvReady' || activeScreen() === 'help') show('tvReady');
       $('tvRange').hidden = false;
       if (d.phase === 'prep') { $('tvRangeText').textContent = `Stap op je board · meten begint over ${d.left}`; setMeter('tvRangeMeter', 'tvRangeMax', 0, 0); }
       else { $('tvRangeText').textContent = 'Kantel rustig helemaal naar links en naar rechts'; setMeter('tvRangeMeter', 'tvRangeMax', Number(d.current) || 0, Number(d.max) || 0); }
@@ -576,8 +621,7 @@ function onTvData(d) {
       tvStep('tvRangeStep', true);
       if (d.skipped) $('tvRangeStep').textContent = '4. Kantelbereik overgeslagen ✓';
       tvHandsfreeReady = true;
-      // Staat de speler al op het board? Dan meteen aftellen naar de eerste afdaling.
-      if (presence.onBoard && phase === 'idle') setTimeout(() => { if (phase === 'idle' && presence.onBoard && activeScreen() === 'tvReady') enterGame(true); }, 1500);
+      rangeOnTv = false;
       break;
     case 'start': if (phase === 'idle' || phase === 'finished') enterGame(true); break;
     case 'restart': enterGame(true); break;
@@ -641,6 +685,7 @@ function startController(code) {
       },
       onData: d => {
         if (d.type === 'finished') setControllerState('finished');
+        if (d.type === 'remeasure' && input.sensor.calibrated) startControllerRange();
         if (d.type === 'state') setControllerState({ idle: 'ready', countdown: 'running', running: 'running', paused: 'paused', autoPaused: 'paused', finished: 'finished' }[d.state] || 'ready');
         if (d.type === 'busy') $('controllerConnectStatus').textContent = 'Er is al een telefoon met deze tv verbonden.';
       },
@@ -723,6 +768,7 @@ function frame(now) {
   const act = role === 'tv' ? remote : (role === null && input.sensor.receiving ? input.activity() : null);
   const pev = presence.update(realDt, act);
   if (pev && handsfreeActive()) onPresence(pev);
+  tiltMenu.update(realDt, tilt, menuOptions());
 
   if (game.state.running) {
     snapAccum += dt;

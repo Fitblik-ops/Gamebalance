@@ -161,8 +161,17 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await phone.page.bringToFront();
     const stand = async (ms, gamma = 0) => { const n = Math.round(ms / 50); for (let i = 0; i < n; i++) { await orient(Math.sin(i * 1.7) * 1.2, gamma + Math.sin(i * 2.3) * 1.2); await phone.page.waitForTimeout(50); } };
     const phase = () => tv.page.evaluate(() => window.__mountChef.phase);
-    await stand(1800);
-    check(await phase() === 'countdown', `tv telt automatisch af als de speler op het board staat (${await phase()})`);
+    // Board-menu: eerst recht staan, dan 'voor' vasthouden = Start afdaling.
+    const standTilt = async (ms, beta, gamma = 0) => { const n = Math.round(ms / 50); for (let i = 0; i < n; i++) { await orient(beta + Math.sin(i * 1.7) * 1.2, gamma + Math.sin(i * 2.3) * 1.2); await phone.page.waitForTimeout(50); } };
+    await stand(1500);
+    check(await visible(tv.page, '#tiltMenu'), 'tv toont het board-menu');
+    check(await tv.page.evaluate(() => document.getElementById('tiltMenu').classList.contains('armed')), 'board-menu is actief na even recht staan');
+    await tv.page.screenshot({ path: `${OUT}/tv-menu.png` });
+    await standTilt(1000, 16);
+    check(await phase() === 'idle', 'kort kantelen kiest nog niets');
+    await tv.page.screenshot({ path: `${OUT}/tv-menu-hold.png` });
+    await standTilt(1400, 16);
+    check(await phase() === 'countdown', `'voor' vasthouden start de afdaling met aftellen (${await phase()})`);
     await tv.page.waitForTimeout(400);
     await tv.page.screenshot({ path: `${OUT}/tv-countdown.png` });
     await stand(3200);
@@ -189,9 +198,14 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await phone.page.click('#controllerStart');
     await tv.page.waitForTimeout(300);
     check(await visible(tv.page, '#pauseOverlay'), 'telefoon pauzeert tv');
-    await phone.page.click('#controllerStart');
-    await stand(3500);
-    check(await phase() === 'running', 'telefoon hervat tv (na aftellen)');
+    // In de pauze: board-menu. Na kiezen moet je eerst recht staan.
+    await stand(800);
+    await tv.page.screenshot({ path: `${OUT}/tv-pause-menu.png` });
+    await standTilt(2400, 16);
+    check(await phase() === 'countdown', `'voor' in pauze = verder (${await phase()})`);
+    await stand(3200);
+    check(await phase() === 'running', 'afdaling loopt weer');
+    check(!(await visible(tv.page, '#tiltMenu')), 'geen board-menu tijdens de afdaling');
     await tv.page.evaluate(() => { window.__mountChef.game.state.time = 0.05; });
     await stand(500);
     check((await phone.page.textContent('#controllerStart')).includes('NIEUWE'), 'telefoon weet dat de afdaling klaar is');
@@ -200,6 +214,15 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await phone.page.waitForTimeout(2300);
     await stand(900);
     check(await phase() === 'countdown', `af- en weer opstappen start een nieuwe afdaling (${await phase()})`);
+    await stand(3200);
+    await tv.page.evaluate(() => { window.__mountChef.game.state.time = 0.05; });
+    await stand(1000);
+    await tv.page.screenshot({ path: `${OUT}/tv-finish-menu.png` });
+    await standTilt(2500, -16);
+    check(await visible(tv.page, '#tvReady'), `'achter' op eindscherm = terug naar menu`);
+    // Direct daarna mag dezelfde knop niets doen: eerst recht staan.
+    await standTilt(2500, -16);
+    check(await visible(tv.page, '#tvReady') && await phase() === 'idle', 'knop schiet niet door naar het volgende scherm');
     await phone.page.click('#disconnectTv');
     await tv.page.waitForTimeout(900);
     check(await visible(tv.page, '#pairScreen'), 'tv gaat terug naar koppelscherm na verbreken');

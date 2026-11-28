@@ -100,6 +100,15 @@ export const PRESENCE = {
   countdownSeconds: 3,
 };
 
+// Menu's bedienen met het board: kantel in een richting en houd vast.
+export const TILT_MENU = {
+  holdSeconds: 2.0,     // zo lang vasthouden om te kiezen
+  threshold: 0.55,      // minimale uitslag (0..1) in de gekozen richting
+  crossLimit: 0.6,      // de andere as moet duidelijk kleiner zijn (verhouding)
+  neutral: 0.25,        // binnen deze uitslag geldt het board als recht
+  rearmSeconds: 0.5,    // na een keuze eerst zo lang recht staan voordat er weer gekozen kan worden
+};
+
 export const NET = {
   peerPrefix: 'bba-',
   heartbeatTimeoutMs: 10000,

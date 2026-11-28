@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.3.0-fase3b – Menu bedienen met het board (2026-11-28)
+
+Idee van Stephan: vier 'knoppen' door het board vast te houden in een richting.
+
+- Op de tv staan maximaal vier keuzes aan de randen: voor, achter, links, rechts. Houd het board in die richting tot de ring vol is (2 seconden, instelbaar in `TILT_MENU`).
+- Na elke keuze moet je eerst een halve seconde recht staan. Zo schiet een knop nooit door naar het volgende scherm.
+- Tijdens een afdaling zijn er geen kantelknoppen: lang naar één kant hangen hoort bij het spel. Pauzeren gaat door af te stappen.
+- Menu na koppelen: voor = start, links = kantelbereik opnieuw meten, rechts = muziek, achter = uitleg.
+- Pauze: voor = verder, links = opnieuw, rechts = muziek, achter = stoppen. Eindscherm: voor = nieuwe afdaling, achter = menu.
+- Na het meten van het kantelbereik start de afdaling niet meer vanzelf: je kiest 'Start afdaling' met het board.
+
 ## 2.2.0-fase3a – Handsfree (2026-11-28)
 
 Idee van Stephan: van het board stappen is de pauzeknop.
