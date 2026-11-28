@@ -114,6 +114,25 @@ body.tv-mode .hud button,body.tv-mode .gameControls,body.tv-mode #pauseOverlay b
 .finish-stat span{display:block;font-size:10px;letter-spacing:.13em;font-weight:900;color:#b7d3e4}
 .finish-stat strong{display:block;font-size:clamp(34px,7vw,58px);line-height:1.15;color:#fff;margin-top:6px;font-variant-numeric:tabular-nums}
 #finishOverlay .menu{justify-content:center}
+
+/* Mount Chef 1.3.6 — alpine descent art direction */
+#gameScreen{background:linear-gradient(180deg,#8fc9e2 0%,#eaf7fb 55%,#d7eaf1 100%)}
+#gameCanvas{filter:saturate(1.08) contrast(1.035)}
+.hud{top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));align-items:flex-start;gap:9px}
+.hud b{border-radius:15px;padding:10px 14px;background:linear-gradient(145deg,#09243beF,#0b1c30dc);border:1px solid #d9f5ff55;box-shadow:0 8px 28px #06203355,inset 0 1px #ffffff22;backdrop-filter:blur(10px);letter-spacing:.025em}
+.hud b:first-child{color:#b9f7e9}.hud b:nth-child(2){color:#ffe0a8}.hud b:nth-child(3){color:#e5f4ff}.hud b:nth-child(4){color:#b8e7ff}
+.hud button{border-radius:14px;background:#0b2942e8;border:1px solid #d5f2ff55;box-shadow:0 7px 22px #061a2d55;backdrop-filter:blur(8px)}
+#eventToast{top:28%;right:max(18px,env(safe-area-inset-right));max-width:160px;border-radius:16px;padding:9px 13px;background:linear-gradient(145deg,#0a2b42f2,#061a2df2);border:1px solid #a8f0dfbb;box-shadow:0 12px 32px #00152266}
+#eventPoints{font-size:clamp(23px,3.8vw,34px);color:#b8f6e8}#eventLabel{font-size:10px;letter-spacing:.12em;color:#e8f7ff}
+#levelChange{top:calc(max(14px,env(safe-area-inset-top)) + 58px);padding:8px 14px;border-radius:999px;letter-spacing:.12em;box-shadow:0 8px 25px #00152255}
+.finish-card{border-radius:30px!important;background:linear-gradient(145deg,#173f59fa,#071a2cf8)!important;box-shadow:0 30px 100px #00101fcc,inset 0 1px #ffffff20!important}
+.finish-card h2{font-size:clamp(32px,6vw,54px);text-shadow:0 8px 30px #6ce0d055}
+.finish-stat{border-radius:22px;background:linear-gradient(145deg,#255674,#0b263e);border:1px solid #c6f3ff35;box-shadow:inset 0 1px #ffffff18,0 12px 30px #0003}
+.finish-stat strong{font-size:clamp(40px,8vw,66px);color:#c2f8ed;text-shadow:0 5px 22px #70e4d655}
+#pauseOverlay{background:#06142666;backdrop-filter:blur(3px)}
+#pauseOverlay .panel{border-radius:28px;background:linear-gradient(145deg,#123c58ed,#071a2ded);border:1px solid #d6f4ff66;box-shadow:0 24px 90px #0009}
+@media(max-width:700px){.hud{gap:5px}.hud b{padding:7px 9px;font-size:11px}.hud button{padding:7px 9px}}
+
 </style>
 </head>
 <body><div id="app">
@@ -146,7 +165,7 @@ body.tv-mode .hud button,body.tv-mode .gameControls,body.tv-mode #pauseOverlay b
 <div class="control"><label>Dode zone <b id="deadVal">3°</b></label><input id="dead" type="range" min="0" max="12" step=".5" value="3"></div>
 <div class="control"><label>Stabilisatie <b id="smoothVal">65%</b></label><input id="smooth" type="range" min="0" max="95" step="5" value="65"></div>
 <div class="control"><label>Maximale kantelhoek <b id="maxVal">25°</b></label><input id="maxTilt" type="range" min="5" max="45" value="25"></div>
-<div class="row"><label><input id="invertLR" type="checkbox"> Links/rechts omkeren</label><label><input id="invertFB" type="checkbox"> Voor/achter omkeren</label></div>
+<div class="row"><label><input id="invertLR" type="checkbox"> Links/rechts omkeren</label><label><input id="invertFB" type="checkbox"> Voor/achter omkeren</label></div><div class="row" style="margin-top:10px"><label><input id="swapAxes" type="checkbox"> X- en Y-as omwisselen (bijv. iPad)</label></div><p class="sub">Gebruik dit als voor/achter bewegen per ongeluk links/rechts stuurt.</p>
 <div class="row" style="margin-top:18px"><button id="backHome">TERUG</button></div>
 </div></section>
 <section id="pairScreen" class="screen"><div class="panel" style="text-align:center"><h2 id="pairTitle">Koppel je telefoon</h2><p id="pairIntro">Scan deze QR-code met de camera van je telefoon.</p><div id="qrCode" style="display:inline-flex;align-items:center;justify-content:center;background:white;padding:14px;border-radius:16px;min-width:220px;min-height:220px"></div><div style="font-size:clamp(32px,7vw,58px);font-weight:900;letter-spacing:.18em;color:var(--mint);padding:12px" id="pairCode">------</div><div class="status" id="pairStatus">Tv-scherm maakt verbinding mogelijk…</div><p class="sub">Open de camera op je telefoon en scan de code. Beide apparaten hebben internet nodig voor het koppelen.</p><button id="pairBack">TERUG</button></div></section>
@@ -176,11 +195,11 @@ function show(id){
   requestAnimationFrame(()=>{if(typeof resize==='function')resize();if(renderer&&scene&&camera)renderer.render(scene,camera)});
  }
 }
-const defaults={lrSens:.75,fbSens:.65,dead:4,smooth:80,maxTilt:30,invertLR:false,invertFB:false};let cfg={...defaults};
+const defaults={lrSens:.75,fbSens:.65,dead:4,smooth:80,maxTilt:30,invertLR:false,invertFB:false,swapAxes:false};let cfg={...defaults};
 try{cfg={...cfg,...JSON.parse(localStorage.getItem('balanceBoardSettings')||'{}')}}catch{}
-function ui(){for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).value=cfg[k];for(let k of ['invertLR','invertFB'])$(k).checked=cfg[k];$('lrVal').textContent=cfg.lrSens.toFixed(1)+'×';$('fbVal').textContent=cfg.fbSens.toFixed(1)+'×';$('deadVal').textContent=cfg.dead+'°';$('smoothVal').textContent=cfg.smooth+'%';$('maxVal').textContent=cfg.maxTilt+'°'}ui();
+function ui(){for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).value=cfg[k];for(let k of ['invertLR','invertFB','swapAxes'])$(k).checked=!!cfg[k];$('lrVal').textContent=cfg.lrSens.toFixed(1)+'×';$('fbVal').textContent=cfg.fbSens.toFixed(1)+'×';$('deadVal').textContent=cfg.dead+'°';$('smoothVal').textContent=cfg.smooth+'%';$('maxVal').textContent=cfg.maxTilt+'°'}ui();
 const presets={easy:{lrSens:.65,fbSens:.55,dead:4.5,smooth:82,maxTilt:32},normal:{lrSens:.85,fbSens:.75,dead:3.5,smooth:75,maxTilt:30},pro:{lrSens:1.15,fbSens:1.05,dead:2,smooth:58,maxTilt:25}};function applyPreset(name){Object.assign(cfg,presets[name]);ui();saveCfg();document.querySelectorAll('[data-preset]').forEach(b=>b.classList.toggle('selected',b.dataset.preset===name));try{localStorage.setItem('balanceBoardPreset',name)}catch{}}document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>applyPreset(b.dataset.preset));let activePreset='easy';try{activePreset=localStorage.getItem('balanceBoardPreset')||'easy'}catch{}if(!localStorage.getItem('balanceBoardPreset'))applyPreset('easy');else document.querySelectorAll('[data-preset]').forEach(b=>b.classList.toggle('selected',b.dataset.preset===activePreset));
-for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).oninput=e=>{cfg[k]=+e.target.value;ui();saveCfg()};for(let k of ['invertLR','invertFB'])$(k).onchange=e=>{cfg[k]=e.target.checked;saveCfg()};
+for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).oninput=e=>{cfg[k]=+e.target.value;ui();saveCfg()};for(let k of ['invertLR','invertFB','swapAxes'])$(k).onchange=e=>{cfg[k]=e.target.checked;saveCfg()};
 $('openSettings').onclick=()=>show('settings');$('openHelp').onclick=()=>show('help');$('castHelp').onclick=()=>show('castGuide');$('castBack').onclick=()=>show('home');$('castStart').onclick=()=>{if(!got||!calibrated){show('settings');sensorStatus(got?'Stap 2 van 2 · Leg je telefoon horizontaal en kalibreer.':'Stap 1 van 2 · Verbind eerst de sensor.');return}enterGame()};$('backHome').onclick=()=>{if(pairRole==='controller'){show('controllerScreen');$('recalibrateSettings').style.display='none';$('backHome').textContent='TERUG';$('settingsTitle').textContent='⚙ Instellingen'}else show('home')};$('helpBack').onclick=()=>show('home');function saveCfg(){try{localStorage.setItem('balanceBoardSettings',JSON.stringify(cfg))}catch{}}
 
 let peer=null,peerConn=null,remoteTilt={lr:0,fb:0},pairRole=null,controllerActive=false,lastRemoteAt=0,tvReconnecting=false;
@@ -209,6 +228,8 @@ function updateInput(){
  if(angle>=45&&angle<135){const t=x;x=y;y=-t}
  else if(angle>=225&&angle<315){const t=x;x=-y;y=t}
  else if(angle>=135&&angle<225){x=-x;y=-y}
+ // Sommige iPads leveren in landscape een andere sensor-asvolgorde. Handmatige override blijft bewaard.
+ if(cfg.swapAxes){const t=x;x=y;y=t}
  let g=x*(cfg.invertLR?-1:1),b=y*(cfg.invertFB?-1:1);
  g=dead(g,cfg.dead)*cfg.lrSens/cfg.maxTilt;b=dead(b,cfg.dead)*cfg.fbSens/cfg.maxTilt;
  let cl=x=>Math.max(-1,Math.min(1,x)),a=Math.max(.03,1-cfg.smooth/100);
@@ -263,11 +284,20 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));renderer.shadowMap.enabl
 scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc8e8);scene.fog=new THREE.Fog(0x8bc8e8,30,110);
 camera=new THREE.PerspectiveCamera(62,1,.1,180);camera.position.set(0,6,11);
 scene.add(new THREE.HemisphereLight(0xe4f7ff,0x65758b,2));let sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(-8,15,8);sun.castShadow=false;scene.add(sun);
-let snow=new THREE.Mesh(new THREE.PlaneGeometry(42,170),new THREE.MeshStandardMaterial({color:0xf4faff,roughness:.95}));snow.rotation.x=-Math.PI/2;snow.position.set(0,-.05,-50);snow.receiveShadow=false;scene.add(snow);
-function mountain(x,z,sx,sy,sz,c){let m=new THREE.Mesh(new THREE.ConeGeometry(1,1,5),new THREE.MeshStandardMaterial({color:c,flatShading:true}));m.position.set(x,sy/2-1,z);m.scale.set(sx,sy,sz);scene.add(m)}
-for(let i=0;i<12;i++){let z=-15-i*10;mountain(-18,z,9,14+(i%4)*3,9,0x789db5);mountain(18,z-2,10,15+(i%5)*2,10,0x668ca8)}
-// Sneeuwhelling krijgt subtiele glooiing en dennen aan de piste-randen.
-for(let i=0;i<20;i++){let z=-8-i*8.0;for(let side of [-1,1]){let x=side*(8.5+(i%3)*1.2);let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,.8,6),new THREE.MeshStandardMaterial({color:0x604a3c}));trunk.position.set(x,.4,z);scene.add(trunk);for(let k=0;k<2;k++){let cone=new THREE.Mesh(new THREE.ConeGeometry(.75-k*.13,1.65,7),new THREE.MeshStandardMaterial({color:k===0?0x245443:0x2f6952,roughness:1}));cone.position.set(x,1.05+k*.65,z);scene.add(cone)}}}
+let snow=new THREE.Mesh(new THREE.PlaneGeometry(42,190,1,1),new THREE.MeshStandardMaterial({color:0xf5fbff,roughness:.96}));snow.rotation.x=-Math.PI/2;snow.position.set(0,-.05,-58);scene.add(snow);
+// Cinematic alpine backdrop: layered peaks, crisp snow caps, sun haze and a sculpted piste.
+const peakMats=[0x6c91a9,0x54768f,0x8aaabd];
+function mountain(x,z,sx,sy,sz,c){let group=new THREE.Group();let m=new THREE.Mesh(new THREE.ConeGeometry(1,1,6),new THREE.MeshStandardMaterial({color:c,flatShading:true,roughness:1}));m.scale.set(sx,sy,sz);m.position.y=sy*.48-1;group.add(m);let cap=new THREE.Mesh(new THREE.ConeGeometry(.47,.43,6),new THREE.MeshStandardMaterial({color:0xf5fbff,flatShading:true,roughness:.9}));cap.scale.set(sx*1.05,sy*.35,sz*1.05);cap.position.y=sy*.78-1;group.add(cap);group.position.set(x,0,z);scene.add(group)}
+for(let i=0;i<15;i++){let z=-12-i*9;mountain(-19-(i%3)*2,z,10,16+(i%4)*4,10,peakMats[i%3]);mountain(19+(i%2)*2,z-3,11,18+(i%5)*3,11,peakMats[(i+1)%3])}
+const sunOrb=new THREE.Mesh(new THREE.SphereGeometry(2.1,16,12),new THREE.MeshBasicMaterial({color:0xfff0d2}));sunOrb.position.set(-13,13,-42);scene.add(sunOrb);
+// Snowbanks along both piste edges, with blue shadow facets.
+for(let side of [-1,1]){const edge=new THREE.Mesh(new THREE.BoxGeometry(.34,.32,180),new THREE.MeshStandardMaterial({color:0xd5eaf2,roughness:1}));edge.position.set(side*7.3,.08,-58);scene.add(edge);const blueEdge=new THREE.Mesh(new THREE.BoxGeometry(.10,.18,180),new THREE.MeshStandardMaterial({color:0xa9cbdc,roughness:1}));blueEdge.position.set(side*7.08,.04,-58);scene.add(blueEdge)}
+// Fine piste grooves catch the light and make the slope feel less like a flat plane.
+for(let i=0;i<13;i++){let x=-5.7+i*.95;let points=[];for(let j=0;j<=24;j++){let z= -2-j*4.7;points.push(new THREE.Vector3(x+Math.sin(j*.43+i)*.12,.012,z))}let line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:i%3===0?0xd1e7f0:0xe5f2f7,transparent:true,opacity:.72}));scene.add(line)}
+// Dense, layered firs with snow-dusted tiers create scale at the piste edges.
+for(let i=0;i<32;i++){let z=-5-i*4.4;for(let side of [-1,1]){let x=side*(8.1+(i%4)*.75);let tree=new THREE.Group();let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.09,.15,1.15,6),new THREE.MeshStandardMaterial({color:0x55483e}));trunk.position.y=.55;tree.add(trunk);for(let k=0;k<3;k++){let h=1.55-k*.18;let cone=new THREE.Mesh(new THREE.ConeGeometry(.92-k*.17,h,7),new THREE.MeshStandardMaterial({color:[0x174b43,0x236454,0x2e725f][k],roughness:1}));cone.position.y=1.05+k*.53;tree.add(cone);let snowCap=new THREE.Mesh(new THREE.ConeGeometry(.56-k*.1,.42,7),new THREE.MeshStandardMaterial({color:0xeaf6f8,roughness:1}));snowCap.position.set(0,1.55+k*.53,.015);tree.add(snowCap)}tree.position.set(x,0,z);tree.rotation.y=(i%5)*.16;scene.add(tree)}}
+// A few distant snow glints, deliberately subtle to preserve performance.
+const glintGeo=new THREE.BufferGeometry(),glints=[];for(let i=0;i<180;i++)glints.push((Math.random()-.5)*13,Math.random()*5-1,-Math.random()*125);glintGeo.setAttribute('position',new THREE.Float32BufferAttribute(glints,3));scene.add(new THREE.Points(glintGeo,new THREE.PointsMaterial({color:0xffffff,size:.075,transparent:true,opacity:.65,sizeAttenuation:true})));
 boardGroup=new THREE.Group();scene.add(boardGroup);
 // Gestileerde snowboarder met sportieve uitrusting, gebogen houding en zichtbaar board.
 const mat=(color,roughness=.72,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
