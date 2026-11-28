@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07182b"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>Balance Board Arcade v1.1</title>
+<title>Balance Board Arcade v1.2</title>
 <style>
 :root{color-scheme:dark;--bg:#07182b;--panel:#102b47;--line:#355673;--mint:#6ce0d0;--muted:#b8cadd}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:#f4f8ff;font:16px system-ui,-apple-system,Segoe UI,sans-serif;touch-action:pan-x pan-y}
@@ -24,11 +24,15 @@ h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:c
 .hud{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;justify-content:space-between;gap:8px;pointer-events:none}
 .hud b{background:#07182bd9;border:1px solid #ffffff35;border-radius:12px;padding:8px 12px;font-size:clamp(12px,2vw,17px)}
 .hud button{pointer-events:auto;padding:8px 13px}
-#eventToast{position:absolute;top:17%;left:50%;transform:translate(-50%,-6px) scale(.96);opacity:0;pointer-events:none;text-align:center;background:#07182bc9;border:1px solid #8cebd588;border-radius:12px;padding:6px 13px;min-width:0;transition:opacity .18s,transform .18s;z-index:5;box-shadow:0 4px 16px #0004}
-#eventToast.show{opacity:1;transform:translate(-50%,0) scale(1)}
+#levelChange{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 48px);left:50%;transform:translate(-50%,-5px);opacity:0;pointer-events:none;padding:5px 10px;border-radius:9px;background:#07182bdc;font-size:12px;font-weight:900;letter-spacing:.04em;transition:opacity .15s,transform .15s}
+#levelChange.show{opacity:1;transform:translate(-50%,0)}
+#levelChange.up{color:#8cebd5;border:1px solid #8cebd588}
+#levelChange.down{color:#ffb0a8;border:1px solid #ffb0a888}
+#eventToast{position:absolute;top:25%;right:max(14px,env(safe-area-inset-right));left:auto;transform:translate(8px,0) scale(.96);opacity:0;pointer-events:none;text-align:center;background:#07182bc9;border:1px solid #8cebd588;border-radius:12px;padding:5px 9px;min-width:0;max-width:120px;transition:opacity .18s,transform .18s;z-index:5;box-shadow:0 4px 16px #0004}
+#eventToast.show{opacity:1;transform:translate(0,0) scale(1)}
 #eventPoints{font-size:clamp(19px,3.4vw,30px);text-shadow:none}
 #eventLabel{font-size:clamp(9px,1.4vw,12px);letter-spacing:.07em}
-#eventPoints{display:block;font-size:clamp(18px,3vw,26px);color:#8cebd5;font-weight:900;text-shadow:none}
+#eventPoints{display:block;font-size:clamp(17px,2.5vw,23px);color:#8cebd5;font-weight:900;text-shadow:none}
 #eventLabel{display:block;font-size:clamp(9px,1.3vw,12px);font-weight:800;letter-spacing:.07em}
 @media(orientation:portrait){.hud{flex-wrap:wrap}.hud b{padding:6px 8px}}
 .gameControls{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:12px;right:12px;display:flex;justify-content:center;pointer-events:none}
@@ -77,9 +81,9 @@ h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:c
 </div></section>
 <section id="help" class="screen"><div class="panel"><h2>ⓘ Zo speel je</h2><p><b>1.</b> Bevestig je telefoon stevig op het board, scherm naar boven.</p><p><b>2.</b> Verbind de sensor en kalibreer met het board stil in neutrale stand.</p><p><b>3.</b> Kantel links/rechts om te sturen. Leun licht voor/achter om de snelheid te beïnvloeden.</p><p><b>4.</b> Passeer de poortjes: een zuivere passage levert 100 punten op. Je ziet een korte, subtiele puntenmelding en hoort een geluidseffect. Gemiste poortjes leveren geen punten op. Het level past zich automatisch aan: meer punten betekent scherpere bochten en sneller volgende poortjes; een gemist poortje verlaagt het niveau.</p><p><b>Op tv spelen:</b> start eerst Scherm casten via Google Home op je Samsung. De tv toont daarna hetzelfde beeld als je telefoon.</p><p class="sub">Veiligheid: begin met steun binnen handbereik en maak kleine bewegingen. Dit spel is geen medisch trainingsmiddel.</p><button class="primary" id="helpBack">TERUG NAAR MENU</button></div></section>
 <section id="gameScreen" class="screen"><canvas id="gameCanvas"></canvas><div class="hud"><b>🏂 <span id="score">0</span> pts</b><b>LEVEL <span id="level">1</span></b><b>⏱ <span id="time">60</span>s</b><b>⚡ <span id="speed">32</span> km/u</b><button id="soundToggle" aria-label="Geluid aan of uit">🔊</button><button id="musicToggle" aria-label="Muziek aan of uit">♫</button><button id="pause">Ⅱ PAUZE</button><button id="quickMenu">⌂ MENU</button></div>
-<div id="eventToast" aria-live="polite"><strong id="eventPoints">+100</strong><span id="eventLabel">POORTJE GEHAALD!</span></div><div id="rotateHint"><div class="panel"><h2>↻ Draai je telefoon</h2><p>Voor het beste beeld speel je liggend in landscape.</p><button id="dismissRotate">Begrepen</button></div></div>
+<div id="levelChange" aria-live="polite"></div><div id="eventToast" aria-live="polite"><strong id="eventPoints">+100</strong><span id="eventLabel">POORTJE GEHAALD!</span></div><div id="rotateHint"><div class="panel"><h2>↻ Draai je telefoon</h2><p>Voor het beste beeld speel je liggend in landscape.</p><button id="dismissRotate">Begrepen</button></div></div>
 <div id="pauseOverlay" class="overlay"><div class="panel"><h2>Gepauzeerd</h2><p>Neem even rust.</p><div class="menu"><button class="primary" id="resume">▶ VERDER</button><button id="restart">↻ OPNIEUW</button><button class="danger" id="stop">■ STOP & MENU</button></div></div></div>
-<div id="finishOverlay" class="overlay"><div class="panel"><h2>Afdaling klaar!</h2><p>Jouw score: <b id="finalScore">0</b></p><div class="menu"><button class="primary" id="again">▶ OPNIEUW</button><button id="finishMenu">HOOFDMENU</button></div></div></div>
+<div id="finishOverlay" class="overlay"><div class="panel"><h2>Afdaling klaar!</h2><p>Jouw score: <b id="finalScore">0</b></p><p>Gehaald level: <b id="finalLevel">1</b></p><div class="menu"><button class="primary" id="again">▶ OPNIEUW</button><button id="finishMenu">HOOFDMENU</button></div></div></div>
 </section>
 </div>
 <script type="module">
@@ -124,13 +128,22 @@ function enterGame(){show('gameScreen');lockLandscape();startRun()}
 $('play').onclick=()=>{if(!got||!calibrated){show('settings');sensorStatus(got?'Stap 2 van 2 · Leg je telefoon horizontaal en kalibreer.':'Stap 1 van 2 · Verbind eerst de sensor.');return}enterGame()};
 let renderer,scene,camera,boardGroup,gates=[],running=false,score=0,time=60,boardX=0,last=0,gateCount=0,currentSpeed=30;
 let difficultyLevel=1,missStreak=0;
-function gateGap(){return 16-(difficultyLevel-1)*1.65}
-function gateAmplitude(){return .9+(difficultyLevel-1)*.58}
+function gateGap(){return 20-(difficultyLevel-1)*1.15}
+function gateAmplitude(){return .65+(difficultyLevel-1)*.34}
 function nextGateX(){const a=gateAmplitude();return (Math.random()*2-1)*a}
 function updateDifficulty(hit){
- if(hit){difficultyLevel=Math.min(6,difficultyLevel+.32);missStreak=0}
- else{missStreak++;difficultyLevel=Math.max(1,difficultyLevel-1.05)}
- $('level').textContent=String(Math.max(1,Math.round(difficultyLevel)));
+ const oldLevel=Math.max(1,Math.round(difficultyLevel));
+ if(hit){difficultyLevel=Math.min(5,difficultyLevel+.16);missStreak=0}
+ else{missStreak++;difficultyLevel=Math.max(1,difficultyLevel-.38)}
+ const newLevel=Math.max(1,Math.round(difficultyLevel));
+ $('level').textContent=String(newLevel);
+ if(newLevel!==oldLevel)showLevelChange(newLevel>oldLevel);
+}
+function showLevelChange(up){
+ const el=$('levelChange');el.textContent=up?'↑ LEVEL OMHOOG':'↓ LEVEL OMLAAG';
+ el.className='show '+(up?'up':'down');
+ clearTimeout(window.__levelToastTimer);
+ window.__levelToastTimer=setTimeout(()=>el.className='',1150);
 }
 const canvas=$('gameCanvas');
 try{
@@ -150,7 +163,7 @@ let body=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.62,5,10),new THREE.MeshSt
 let head=new THREE.Mesh(new THREE.SphereGeometry(.2,16,12),new THREE.MeshStandardMaterial({color:0xf2c9a5}));head.position.y=1.78;boardGroup.add(head);
 let helmet=new THREE.Mesh(new THREE.SphereGeometry(.22,16,10,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0x173b5a}));helmet.position.y=1.85;boardGroup.add(helmet);
 function makeGate(x,z){let g=new THREE.Group();for(let [xx,col] of [[-.82,0xf05b55],[.82,0x289ce0]]){let pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,1.7,8),new THREE.MeshStandardMaterial({color:col}));pole.position.set(xx,.85,0);g.add(pole)}let bar=new THREE.Mesh(new THREE.BoxGeometry(1.7,.1,.12),new THREE.MeshStandardMaterial({color:0xffffff}));bar.position.y=1.65;g.add(bar);g.position.set(x,0,z);scene.add(g);return g}
-for(let i=0;i<7;i++)gates.push({obj:makeGate((Math.random()-.5)*1.8,-20-i*16),passed:false});
+for(let i=0;i<5;i++)gates.push({obj:makeGate((Math.random()-.5)*1.3,-24-i*20),passed:false});
 }catch(e){$('sensorStatus').textContent='3D-engine kon niet laden. Controleer internetverbinding: '+e.message}
 function resize(){if(!renderer)return;let w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);
 
@@ -175,7 +188,7 @@ function showEvent(points,label,good=true){
 $('soundToggle').onclick=()=>{soundOn=!soundOn;$('soundToggle').textContent=soundOn?'🔊':'🔇';if(soundOn){audioReady();tone(660,.1,'sine',.04);if(musicOn)startMusic()}else if(musicTimer){clearInterval(musicTimer);musicTimer=null}};
 $('menuMusic').onclick=$('musicToggle').onclick=()=>{musicOn=!musicOn;updateMusicButtons();if(musicOn&&soundOn)startMusic();else if(musicTimer){clearInterval(musicTimer);musicTimer=null}};
 updateMusicButtons();$('menuMusic').addEventListener('pointerdown',()=>{if(soundOn&&musicOn)audioReady()});
-function startRun(){audioReady();playStartSound();if(musicOn&&soundOn)startMusic();score=0;time=60;gateCount=0;boardX=0;currentSpeed=30;difficultyLevel=1;missStreak=0;$('level').textContent='1';boardGroup.position.set(0,0,3);boardGroup.rotation.set(0,0,0);gates.forEach((g,i)=>{g.obj.position.set((Math.random()-.5)*1.8,0,-20-i*16);g.passed=false});running=true;last=performance.now();$('score').textContent='0';$('time').textContent='60';$('speed').textContent='30';$('eventToast').classList.remove('show');$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show')}
+function startRun(){audioReady();playStartSound();if(musicOn&&soundOn)startMusic();score=0;time=60;gateCount=0;boardX=0;currentSpeed=30;difficultyLevel=1;missStreak=0;$('level').textContent='1';boardGroup.position.set(0,0,3);boardGroup.rotation.set(0,0,0);gates.forEach((g,i)=>{g.obj.position.set((Math.random()-.5)*1.3,0,-24-i*20);g.passed=false});running=true;last=performance.now();$('score').textContent='0';$('time').textContent='60';$('speed').textContent='30';$('eventToast').classList.remove('show');$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show')}
 function pauseRun(){if(!running)return;running=false;$('pauseOverlay').classList.add('show')}
 function stopToMenu(){running=false;$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show');show('home');try{if(document.fullscreenElement)document.exitFullscreen()}catch{}}
 $('pause').onclick=pauseRun;$('quickMenu').onclick=stopToMenu;$('resume').onclick=()=>{$('pauseOverlay').classList.remove('show');running=true;last=performance.now()};$('restart').onclick=startRun;$('stop').onclick=stopToMenu;$('again').onclick=startRun;$('finishMenu').onclick=stopToMenu;
@@ -201,7 +214,7 @@ function animate(now){requestAnimationFrame(animate);if(!renderer)return;
   }
  }
  time-=dt;$('time').textContent=Math.max(0,Math.ceil(time));$('speed').textContent=Math.round(currentSpeed);
- if(time<=0){running=false;$('finalScore').textContent=score;$('finishOverlay').classList.add('show');tone(523,.18,'triangle',.05);tone(392,.28,'triangle',.05,.2)}
+ if(time<=0){running=false;$('finalScore').textContent=score;$('finalLevel').textContent=Math.max(1,Math.round(difficultyLevel));$('finishOverlay').classList.add('show');tone(523,.18,'triangle',.05);tone(392,.28,'triangle',.05,.2)}
  }
  last=now;if($('gameScreen').classList.contains('active')&&boardGroup&&camera){camera.position.x+=(boardGroup.position.x*.30-camera.position.x)*.045;camera.position.y+=(6.2-camera.position.y)*.035;camera.lookAt(boardGroup.position.x*.25,1,-16);renderer.render(scene,camera)}}
 requestAnimationFrame(animate);
