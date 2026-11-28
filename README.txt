@@ -1,24 +1,25 @@
-BALANCE BOARD ARCADE v0.8 — TELEFOON + SCHERMCASTEN
+BALANCE BOARD ARCADE v0.9 — REALISTISCHER SNOWBOARDEN
 
-Deze versie gebruikt geen TV-browser en geen PeerJS-koppeling meer.
-De Samsung-telefoon draait de game en leest de bewegingssensor. De Philips-tv toont het gespiegeld telefoonscherm via Google Home.
-
-INSTALLEREN
+Installatie:
 1. Pak de ZIP uit.
-2. Upload index.html naar je bestaande GitHub Pages-repository en overschrijf de oude index.html.
-3. Commit de wijziging. Je bestaande websiteadres blijft hetzelfde.
-4. Open/ververs de site op je Samsung.
+2. Vervang index.html in je bestaande GitHub Pages-repository.
+3. Commit de wijziging en ververs de site op je Samsung.
+4. Start scherm casten via Google Home zoals bij versie 0.8.
 
-GEBRUIK
-1. Verbind Samsung en Philips-tv met hetzelfde wifi-netwerk.
-2. Open Google Home op je Samsung.
-3. Selecteer de Philips-tv en kies 'Mijn scherm casten' / 'Scherm casten'.
-4. Laat het casten aanstaan.
-5. Open de game op je Samsung, verbind de bewegingssensor en kalibreer.
-6. Draai je telefoon naar landscape en start het spel.
+Nieuw in 0.9:
+- Meer snowboardgevoel: geleidelijk versnellen en afremmen met voor-/achteroverhellen.
+- Carving: de snowboarder en het board hellen mee in de bocht.
+- Piste met dennenbomen en meer diepte.
+- Zichtbare scoremelding bij iedere poort: +100 bij een zuivere passage, 0 bij missen.
+- Geluidseffect bij poortjes, start en finish.
+- Geluid aan/uit-knop in het spel.
+- Snelheidsmeter in km/u (spelindicatie, geen echte gemeten snelheid).
 
-BELANGRIJK
-- De tv toont exact hetzelfde als de telefoon, dus ook de HUD en knoppen.
-- De telefoon blijft de game draaien en de bewegingssensor uitlezen.
-- Geen TV Bro, tv-koppelcode of tv-browser meer nodig.
-- Scherm spiegelen kan enige vertraging geven; test met kleine bewegingen.
+Geluid:
+Mobiele browsers starten audio pas na een gebruikersactie. Start het spel en tik zo nodig eenmaal op de geluidsknop. Het geluid wordt lokaal gegenereerd; er zijn geen externe audiobestanden nodig.
+
+Bediening:
+- Links/rechts: sturen en carven.
+- Voorover: versnellen.
+- Achterover: afremmen.
+- Gebruik kleine, beheerste bewegingen.
