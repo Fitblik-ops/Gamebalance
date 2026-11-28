@@ -21,31 +21,32 @@
       <div class="logo">MOUNT CHEF</div>
       <div class="launch-tag">ALPINE ARCADE</div>
       <h1>De berg roept<span class="accent">.</span></h1>
+      <p class="launch-stats" id="launchStats" hidden></p>
     </header>
     <div class="launch-grid">
-      <section class="launch-card launch-local">
-        <div class="launch-icon">▶</div>
-        <h2>Speel op dit apparaat</h2>
-        <p>Start Mount Chef direct op dit scherm.</p>
-        <button class="primary" id="openLocalGame">SPEEL DE GAME</button>
-      </section>
-      <section class="launch-card launch-tv">
+      <section class="launch-card launch-main">
         <div class="launch-icon">▣</div>
-        <h2>Verbind met je telefoon</h2>
-        <p>Toon op dit scherm een QR-code en koppelcode.</p>
-        <button class="primary" id="showTvQr">TOON QR-CODE</button>
+        <h2>Dit is het grote scherm</h2>
+        <p>Toon de game hier, op je tv of laptop. Je telefoon op het board wordt de controller.</p>
+        <button class="primary" id="showTvQr">START OP DIT SCHERM</button>
       </section>
       <section class="launch-card launch-phone">
         <div class="launch-icon">⌁</div>
-        <h2>Verbind met je tv</h2>
-        <p>Vul de zescijferige code van je tv in.</p>
-        <input id="homeTvCode" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="Tv-koppelcode">
-        <button class="primary" id="homeJoinTv">VERBIND MET TV</button>
-        <p class="sub" id="homeJoinStatus">Of scan de QR-code met je camera.</p>
+        <h2>Dit is mijn controller</h2>
+        <p>Scan de QR-code op het grote scherm, of vul de code in.</p>
+        <input id="homeTvCode" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="Koppelcode van het grote scherm">
+        <button class="primary" id="homeJoinTv">VERBIND</button>
+        <p class="sub" id="homeJoinStatus"></p>
+      </section>
+      <section class="launch-card launch-local">
+        <div class="launch-icon">▶</div>
+        <h2>Alleen dit apparaat</h2>
+        <p>Spelen of proberen zonder tweede scherm, met toetsenbord of de sensor van dit apparaat.</p>
+        <button id="openLocalGame">SPEEL HIER</button>
       </section>
     </div>
     <footer class="launch-footer">
-      <button id="castHelp">SCHERM CASTEN</button>
+      <button id="castHelp">PROBLEMEN MET KOPPELEN?</button>
       <button id="openSettings">INSTELLINGEN</button>
       <button id="openHelp">UITLEG</button>
       <button id="menuMusic">♫ MUZIEK AAN</button>
@@ -56,7 +57,8 @@
 <!-- Scherm casten -->
 <section id="castGuide" class="screen">
   <div class="panel">
-    <h2>📺 Spelen via scherm casten</h2>
+    <h2>Problemen met koppelen?</h2>
+    <p>Lukt het niet met de QR-code? Controleer of beide apparaten internet hebben en herlaad de pagina op allebei. Werkt het dan nog niet, gebruik dan scherm casten:</p>
     <p><b>1.</b> Verbind je telefoon en tv met hetzelfde wifi-netwerk.</p>
     <p><b>2.</b> Open Google Home (of de cast-functie van je telefoon) en kies je tv.</p>
     <p><b>3.</b> Kies <b>Scherm casten</b>.</p>
@@ -203,6 +205,7 @@
   <div id="eventToast" aria-live="polite"><strong id="eventPoints">+100</strong><span id="eventLabel">POORTJE GEHAALD!</span></div>
   <div id="rotateHint"><div class="panel"><h2>↻ Draai je telefoon</h2><p>Voor het beste beeld speel je liggend in landscape.</p><button id="dismissRotate">Begrepen</button></div></div>
   <div id="countdown" aria-live="assertive"></div>
+  <div id="practiceHint" hidden><div class="ph-tag">OEFENRONDE · GEEN TIJD, GEEN PUNTEN</div><div class="ph-text" id="practiceText">Kantel naar links</div></div>
   <div id="pauseOverlay" class="overlay">
     <div class="panel">
       <h2 id="pauseTitle">Gepauzeerd</h2>
@@ -222,6 +225,7 @@
         <div class="finish-stat"><span>LANGSTE REEKS</span><strong id="finalStreak">0</strong></div>
         <div class="finish-stat"><span>NIVEAU</span><strong id="finalLevel">1</strong></div>
       </div>
+      <p class="finish-streak" id="finishStreak" hidden></p>
       <p class="finish-hint" id="finishHint"></p>
       <div class="menu touch-only"><button class="primary" id="again">▶ OPNIEUW</button><button id="finishMenu">HOOFDMENU</button></div>
     </div>

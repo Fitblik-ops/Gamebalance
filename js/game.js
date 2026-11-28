@@ -1,5 +1,5 @@
 // Pure spellogica: geen DOM, geen Three.js. Zo is de balans los te testen (zie tools/sim.mjs).
-import { GAME, GATES, PATTERNS, DIFFICULTY, COMBO, PISTE, SPEED, STEER } from './config.js';
+import { GAME, GATES, PATTERNS, DIFFICULTY, COMBO, PISTE, SPEED, STEER, PRACTICE } from './config.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -27,6 +27,7 @@ export function createGame(rng = Math.random) {
     streak: 0,
     bestStreak: 0,
     distance: 0,
+    practice: false,
     gates: [],
   };
   let pattern = null;
@@ -71,7 +72,7 @@ export function createGame(rng = Math.random) {
     Object.assign(state, {
       running: false, finished: false, score: 0, time: GAME.runSeconds, speed: SPEED.base,
       boardX: 0, roll: 0, pitch: 0, level: DIFFICULTY.min, hits: 0, perfects: 0, misses: 0,
-      streak: 0, bestStreak: 0, distance: 0,
+      streak: 0, bestStreak: 0, distance: 0, practice: false,
     });
     pattern = null;
     state.gates = [];
@@ -84,6 +85,15 @@ export function createGame(rng = Math.random) {
   }
 
   function start() { reset(); state.running = true; }
+
+  // Oefenronde: vaste brede poortjes, geen tijd, eindigt na het laatste poortje.
+  function startPractice() {
+    reset();
+    state.practice = true;
+    state.speed = PRACTICE.speed;
+    state.gates = PRACTICE.gates.map((x, i) => ({ x, z: GATES.firstZ - i * PRACTICE.spacing, passed: false, result: null, resultAt: 0, id: i }));
+    state.running = true;
+  }
 
   function judge(gate) {
     const dx = Math.abs(gate.x - state.boardX);
@@ -121,7 +131,7 @@ export function createGame(rng = Math.random) {
     const lr = clamp(input.lr || 0, -1, 1);
     const fb = clamp(input.fb || 0, -1, 1);
 
-    const targetSpeed = SPEED.base + clamp(fb, -SPEED.fbClamp, SPEED.fbClamp) * SPEED.fbRange;
+    const targetSpeed = state.practice ? PRACTICE.speed : SPEED.base + clamp(fb, -SPEED.fbClamp, SPEED.fbClamp) * SPEED.fbRange;
     state.speed += (targetSpeed - state.speed) * Math.min(1, dt * SPEED.response);
 
     const steer = lr * (STEER.speedGainBase + state.speed / STEER.speedGainDiv);
@@ -138,6 +148,13 @@ export function createGame(rng = Math.random) {
         g.passed = true;
         events.push(judge(g));
       }
+    }
+    if (state.practice) {
+      if (state.gates.every(g => g.passed)) {
+        state.running = false;
+        events.push({ type: 'practiceDone', hits: state.hits, misses: state.misses });
+      }
+      return events;
     }
     // Voorbije poortjes achteraan opnieuw plaatsen, in volgorde.
     for (const g of state.gates) {
@@ -175,5 +192,5 @@ export function createGame(rng = Math.random) {
   }
 
   reset();
-  return { state, reset, start, step, levelInt, snapshot, restore };
+  return { state, reset, start, startPractice, step, levelInt, snapshot, restore };
 }

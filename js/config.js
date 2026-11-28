@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.2.0-fase3';
+export const VERSION = '2.4.0-fase3';
 
 export const GAME = {
   runSeconds: 60,
@@ -27,6 +27,13 @@ export const GATES = {
 export const PATTERNS = {
   minLength: 3,
   maxLength: 6,
+};
+
+// Oefenronde voor nieuwe spelers: een paar brede poortjes zonder tijd en zonder punten.
+export const PRACTICE = {
+  gates: [-3.2, 3.2, -1.6, 1.6, 0],
+  spacing: 30,
+  speed: 24,
 };
 
 export const DIFFICULTY = {

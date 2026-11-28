@@ -279,6 +279,7 @@ function refreshHud() {
 function prepareRun() {
   audio.ready();
   game.reset();
+  $('practiceHint').hidden = true;
   snapshots = []; snapAccum = 0;
   refreshHud();
   $('eventToast').classList.remove('show');
@@ -293,12 +294,46 @@ function go() {
   setPhase('running');
 }
 
+const ONBOARD_KEY = 'mountChefOnboarded';
+const needsPractice = () => !load(ONBOARD_KEY, false);
+
 function startRun(withCountdown = false) {
   cancelCountdown();
   prepareRun();
   needOffBeforeRestart = false;
-  if (withCountdown) countdown(go, () => setPhase('idle'));
-  else { game.start(); go(); }
+  // Eerste keer op dit apparaat: eerst een oefenronde.
+  const begin = needsPractice() ? goPractice : () => { game.start(); go(); };
+  if (withCountdown) countdown(begin, () => setPhase('idle'));
+  else begin();
+}
+
+function goPractice() {
+  game.startPractice();
+  $('practiceHint').hidden = false;
+  $('time').textContent = '–';
+  setPhase('running');
+}
+
+function practiceDone(ev) {
+  save(ONBOARD_KEY, true);
+  $('practiceHint').hidden = true;
+  $('practiceText').textContent = '';
+  const el = $('eventToast');
+  $('eventPoints').textContent = ev.hits + '/' + (ev.hits + ev.misses);
+  $('eventLabel').textContent = 'OEFENRONDE KLAAR · NU ECHT';
+  el.classList.remove('miss', 'perfect'); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+  setTimeout(() => startRun(true), 1200);
+}
+
+// Aanwijzing tijdens de oefenronde: welke kant op?
+function updatePracticeHint() {
+  if (!game.state.practice || !game.state.running) return;
+  const next = game.state.gates.filter(g => !g.passed).sort((a, b) => b.z - a.z)[0];
+  if (!next) return;
+  const dx = next.x - game.state.boardX;
+  const text = Math.abs(dx) < 0.5 ? 'Goed zo, houd vast' : (dx < 0 ? '← Kantel naar links' : 'Kantel naar rechts →');
+  if ($('practiceText').textContent !== text) $('practiceText').textContent = text;
 }
 
 // Aftellen 3-2-1. Stapt de speler tijdens het aftellen af, dan gaan we terug naar onCancel.
@@ -476,6 +511,36 @@ function showGateEvent(ev) {
 }
 
 const RECORD_KEY = 'mountChefRecord';
+const DAYS_KEY = 'mountChefDays';
+const dayString = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+// Oefenreeks: hoeveel dagen op rij er een afdaling is uitgereden, tot en met vandaag of gisteren.
+function playStreak(days) {
+  const set = new Set(days);
+  const d = new Date();
+  if (!set.has(dayString(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (set.has(dayString(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function registerPlayDay() {
+  const days = load(DAYS_KEY, []) || [];
+  const today = dayString(new Date());
+  if (!days.includes(today)) days.push(today);
+  save(DAYS_KEY, days.slice(-90));
+  return playStreak(days);
+}
+function renderLaunchStats() {
+  const rec = load(RECORD_KEY, null);
+  const streak = playStreak(load(DAYS_KEY, []) || []);
+  const parts = [];
+  if (rec) parts.push('Jouw record: ' + rec.score);
+  if (streak > 1) parts.push(streak + ' dagen op rij geoefend');
+  else if (streak === 1) parts.push('vandaag geoefend');
+  $('launchStats').hidden = !parts.length;
+  $('launchStats').textContent = parts.join(' · ');
+}
+renderLaunchStats();
 function showFinish(ev) {
   const prev = load(RECORD_KEY, null);
   const isRecord = ev.score > 0 && (!prev || ev.score > prev.score);
@@ -492,6 +557,10 @@ function showFinish(ev) {
   $('finishTitle').textContent = isRecord ? 'Nieuw record!' : 'Afdaling voltooid';
   $('finishKicker').textContent = isRecord ? 'MOUNT CHEF · PERSOONLIJK RECORD' : 'MOUNT CHEF · RESULTAAT';
   document.querySelector('.finish-card').classList.toggle('record', isRecord);
+  const streak = registerPlayDay();
+  $('finishStreak').hidden = streak < 1;
+  $('finishStreak').textContent = streak > 1 ? `🔥 ${streak} dagen op rij geoefend` : '🔥 Dag 1 van je oefenreeks. Kom morgen terug!';
+  renderLaunchStats();
   $('finishHint').textContent = handsfreeActive() ? 'Stap van je board en weer op voor een nieuwe afdaling.' : '';
   $('finishOverlay').classList.add('show');
   audio.stopMusic();
@@ -778,11 +847,13 @@ function frame(now) {
       if (snapshots.length > 40) snapshots.shift();
     }
     for (const ev of game.step(dt, tilt)) {
-      if (ev.type === 'gate') showGateEvent(ev);
+      if (ev.type === 'gate') { if (game.state.practice) audio.gate(ev.hit); else showGateEvent(ev); }
       else if (ev.type === 'finish') showFinish(ev);
+      else if (ev.type === 'practiceDone') practiceDone(ev);
     }
-    $('time').textContent = String(Math.ceil(game.state.time));
+    if (!game.state.practice) $('time').textContent = String(Math.ceil(game.state.time));
     $('speed').textContent = String(Math.round(game.state.speed));
+    updatePracticeHint();
   }
 
   if (world && activeScreen() === 'gameScreen') world.render(game.state, dt, now);

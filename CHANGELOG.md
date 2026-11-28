@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.0-fase3c – Startscherm, oefenronde en oefenreeks (2026-11-28)
+
+- Startscherm volgt de echte opstelling: 'Dit is het grote scherm' staat voorop, daarna 'Dit is mijn controller' en 'Alleen dit apparaat'. De kaarten noemen de rol van het apparaat in plaats van het apparaat waarmee je verbindt.
+- 'Scherm casten' heet nu 'Problemen met koppelen?' en is de reserveroute.
+- Oefenronde bij de eerste keer op een apparaat: vijf brede poortjes, geen tijd en geen punten, met aanwijzingen ('Kantel naar links'). Daarna volgt direct de echte afdaling.
+- Oefenreeks: het eindscherm toont hoeveel dagen op rij je hebt geoefend. Het startscherm toont je record en je reeks.
+
 ## 2.3.0-fase3b – Menu bedienen met het board (2026-11-28)
 
 Idee van Stephan: vier 'knoppen' door het board vast te houden in een richting.

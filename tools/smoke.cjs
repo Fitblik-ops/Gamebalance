@@ -43,8 +43,9 @@ window.Peer=Peer;`;
 const failures = [];
 const check = (ok, msg) => { console.log((ok ? '  ✓ ' : '  ✗ ') + msg); if (!ok) failures.push(msg); };
 
-async function open(ctx, url) {
+async function open(ctx, url, { onboarded = true } = {}) {
   const page = await ctx.newPage();
+  if (onboarded) await page.addInitScript(() => { try { localStorage.setItem('mountChefOnboarded', 'true'); } catch (e) {} });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -115,6 +116,25 @@ const inViewport = (page, sel) => page.evaluate(s => {
     check(await visible(page, '#finishOverlay'), 'eindscherm verschijnt');
     check(await page.evaluate(() => !!localStorage.getItem('mountChefRecord')) || (await page.textContent('#finalScore')) === '0', 'record wordt bewaard');
     await page.screenshot({ path: `${OUT}/finish-desktop.png` });
+    check(errors.length === 0, `geen fouten in console (${errors.join(' | ')})`);
+    await ctx.close();
+  }
+
+  console.log('Oefenronde voor nieuwe spelers');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    const { page, errors } = await open(ctx, base, { onboarded: false });
+    await page.waitForTimeout(800);
+    // Stuur automatisch naar het volgende poortje.
+    await page.evaluate(() => { const mc = window.__mountChef; mc.input.read = () => { const s = mc.game.state; const n = s.gates.filter(g => !g.passed).sort((a, b) => b.z - a.z)[0]; if (!n) return { lr: 0, fb: 0 }; return { lr: Math.max(-1, Math.min(1, n.x / (4.7 * (0.9 + s.speed / 38)))), fb: 0 }; }; });
+    await page.click('#openLocalGame');
+    await page.waitForTimeout(600);
+    check(await page.evaluate(() => window.__mountChef.game.state.practice), 'eerste keer start een oefenronde');
+    check(await visible(page, '#practiceHint'), 'oefenronde toont aanwijzing');
+    await page.screenshot({ path: `${OUT}/practice.png` });
+    await page.waitForFunction(() => localStorage.getItem('mountChefOnboarded'), null, { timeout: 90000 });
+    await page.waitForFunction(() => window.__mountChef.phase === 'running' && !window.__mountChef.game.state.practice, null, { timeout: 15000 });
+    check(true, 'na de oefenronde volgt de echte afdaling');
     check(errors.length === 0, `geen fouten in console (${errors.join(' | ')})`);
     await ctx.close();
   }
