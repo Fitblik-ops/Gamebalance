@@ -19,8 +19,8 @@
   <div class="panel launch-panel">
     <header class="launch-head">
       <div class="logo">MOUNT CHEF</div>
-      <div class="launch-tag">ALPINE ARCADE</div>
-      <h1>De berg roept<span class="accent">.</span></h1>
+      <div class="launch-tag">KOKEN OP DE BERG</div>
+      <h1>Kook je weg naar beneden<span class="accent">.</span></h1>
       <p class="launch-stats" id="launchStats" hidden></p>
     </header>
     <div class="launch-grid">
@@ -177,6 +177,7 @@
     <p><b>1.</b> Bevestig je telefoon stevig op het board, scherm naar boven.</p>
     <p><b>2.</b> Verbind de sensor en kalibreer met het board stil in neutrale stand.</p>
     <p><b>3.</b> Kantel links/rechts om te sturen. Leun licht voor/achter om de snelheid te beïnvloeden.</p>
+    <p><b>Je bent de chef.</b> Elke afdaling kook je een recept. Boven de poortjes hangen ingrediënten: rijd erdoor om ze te pakken. Heb je alles, dan is het gerecht klaar en komt het in je kookboek. Daarna leveren poortjes bonussterren op.</p>
     <p><b>4.</b> Rijd tussen de palen door. Een gehaald poortje is 100 punten, precies door het midden 150. Haal er meerdere op rij en je punten verdubbelen, verdrievoudigen en verviervoudigen. Een misser zet de reeks terug.</p>
     <p><b>5.</b> De baan past zich aan: hoe beter je rijdt, hoe breder en sneller de poortjes. Verbeter je record!</p>
     <p><b>Handsfree:</b> stap op je board en het spel telt af van 3 naar 0. Stap je eraf, dan pauzeert het en spoelt het een paar seconden terug. Stap weer op om verder te gaan. Na een afdaling: stap af en weer op voor een nieuwe.</p>
@@ -201,6 +202,11 @@
     <button id="pause" class="touch-only">Ⅱ PAUZE</button>
     <button id="quickMenu" class="touch-only">⌂ MENU</button>
   </div>
+  <div id="recipeCard" hidden>
+    <div class="rc-head"><span id="rcEmoji"></span><span id="rcName"></span></div>
+    <div class="rc-items" id="rcItems"></div>
+  </div>
+  <div id="dishBanner" aria-live="polite"></div>
   <div id="levelChange" aria-live="polite"></div>
   <div id="eventToast" aria-live="polite"><strong id="eventPoints">+100</strong><span id="eventLabel">POORTJE GEHAALD!</span></div>
   <div id="rotateHint"><div class="panel"><h2>↻ Draai je telefoon</h2><p>Voor het beste beeld speel je liggend in landscape.</p><button id="dismissRotate">Begrepen</button></div></div>
@@ -218,6 +224,7 @@
     <div class="panel finish-card">
       <div class="finish-kicker" id="finishKicker">MOUNT CHEF · RESULTAAT</div>
       <h2 id="finishTitle">Afdaling voltooid</h2>
+      <div class="finish-dish" id="finishDish"></div>
       <div class="finish-score"><span>PUNTEN</span><strong id="finalScore">0</strong><em id="finalRecord">Record: 0</em></div>
       <div class="finish-stats">
         <div class="finish-stat"><span>POORTJES</span><strong id="finalGates">0/0</strong></div>

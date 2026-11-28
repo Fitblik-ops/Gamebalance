@@ -1,0 +1,90 @@
+// De keuken: recepten, ingrediënten op de poortjes en het kookboek.
+// Pure logica, zonder DOM; opslag via storage.js.
+import { load, save } from './storage.js';
+
+export const INGREDIENTS = {
+  ei: { emoji: '🥚', name: 'ei' },
+  melk: { emoji: '🥛', name: 'melk' },
+  meel: { emoji: '🌾', name: 'meel' },
+  appel: { emoji: '🍎', name: 'appel' },
+  boter: { emoji: '🧈', name: 'boter' },
+  kaas: { emoji: '🧀', name: 'kaas' },
+  brood: { emoji: '🍞', name: 'brood' },
+  tomaat: { emoji: '🍅', name: 'tomaat' },
+  ui: { emoji: '🧅', name: 'ui' },
+  aardappel: { emoji: '🥔', name: 'aardappel' },
+  chocola: { emoji: '🍫', name: 'chocola' },
+  paddenstoel: { emoji: '🍄', name: 'paddenstoel' },
+  aardbei: { emoji: '🍓', name: 'aardbei' },
+};
+
+export const BONUS = { emoji: '⭐', name: 'bonus', points: 50 };
+
+// Volgorde = volgorde waarin je ze vrijspeelt. Elk recept vraagt ongeveer 12 ingrediënten.
+export const RECIPES = [
+  { id: 'pannenkoeken', name: 'Pannenkoeken', emoji: '🥞', needs: { ei: 4, melk: 4, meel: 4 } },
+  { id: 'appeltaart', name: 'Appeltaart', emoji: '🥧', needs: { appel: 5, meel: 4, boter: 3 } },
+  { id: 'kaasfondue', name: 'Kaasfondue', emoji: '🫕', needs: { kaas: 6, brood: 4, melk: 2 } },
+  { id: 'tomatensoep', name: 'Tomatensoep', emoji: '🍲', needs: { tomaat: 6, ui: 3, boter: 3 } },
+  { id: 'rosti', name: 'Rösti', emoji: '🥔', needs: { aardappel: 6, boter: 3, ui: 3 } },
+  { id: 'chocolademousse', name: 'Chocolademousse', emoji: '🍫', needs: { chocola: 5, ei: 4, melk: 3 } },
+  { id: 'risotto', name: 'Paddenstoelenrisotto', emoji: '🍄', needs: { paddenstoel: 5, ui: 3, kaas: 4 } },
+  { id: 'crepes', name: 'Aardbeiencrêpes', emoji: '🍓', needs: { aardbei: 5, ei: 3, meel: 4 } },
+];
+
+const BOOK_KEY = 'mountChefCookbook';
+
+export function loadCookbook() { return load(BOOK_KEY, {}) || {}; }
+
+// Het eerstvolgende recept dat nog niet gekookt is; daarna het minst vaak gekookte.
+export function pickRecipe(book = loadCookbook()) {
+  const fresh = RECIPES.find(r => !book[r.id]);
+  if (fresh) return fresh;
+  return [...RECIPES].sort((a, b) => (book[a.id] || 0) - (book[b.id] || 0))[0];
+}
+
+export function createKitchen(recipe, rng = Math.random) {
+  const have = Object.fromEntries(Object.keys(recipe.needs).map(k => [k, 0]));
+  let cooked = false;
+  let rotation = 0;
+
+  const missing = () => Object.keys(recipe.needs).filter(k => have[k] < recipe.needs[k]);
+
+  // Welk ingrediënt komt op het volgende poortje? Wat nog ontbreekt, om de beurt; klaar = bonus.
+  function nextItem() {
+    const m = missing();
+    if (!m.length) return 'bonus';
+    // Af en toe willekeurig, zodat het niet voorspelbaar wordt.
+    const k = rng() < 0.3 ? m[Math.floor(rng() * m.length)] : m[rotation++ % m.length];
+    return k;
+  }
+
+  // Een gehaald poortje met dit item. Geeft terug wat er gebeurde.
+  function collect(item) {
+    if (!item) return null;
+    if (item === 'bonus') return { bonus: true };
+    if (!(item in have)) return null;
+    if (have[item] < recipe.needs[item]) have[item]++;
+    const done = !missing().length;
+    const justCooked = done && !cooked;
+    if (justCooked) cooked = true;
+    return { item, justCooked };
+  }
+
+  function progress() {
+    const total = Object.values(recipe.needs).reduce((a, b) => a + b, 0);
+    const got = Object.keys(recipe.needs).reduce((a, k) => a + Math.min(have[k], recipe.needs[k]), 0);
+    return { got, total, have: { ...have }, cooked };
+  }
+
+  // Bewaart het gerecht in het kookboek. Alleen aanroepen als de afdaling is uitgereden.
+  function saveToBook() {
+    if (!cooked) return loadCookbook();
+    const book = loadCookbook();
+    book[recipe.id] = (book[recipe.id] || 0) + 1;
+    save(BOOK_KEY, book);
+    return book;
+  }
+
+  return { recipe, nextItem, collect, progress, saveToBook, get cooked() { return cooked; } };
+}

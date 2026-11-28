@@ -166,6 +166,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await phone.page.waitForTimeout(300);
     check(await visible(phone.page, '#controllerRangeStep'), 'telefoon start kantelbereik-meting');
     check((await tv.page.textContent('#tvCalStep')).includes('✓'), 'tv ziet kalibratie');
+    check(!(await visible(tv.page, '#tiltMenu')), 'geen board-menu tijdens het meten van het kantelbereik');
     // 5 s opstappen, daarna 6 s meten terwijl we links en rechts kantelen (±18°).
     await phone.page.waitForTimeout(5200);
     check(await visible(tv.page, '#tvRange'), 'tv toont instructie voor kantelbereik');

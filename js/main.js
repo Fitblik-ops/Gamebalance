@@ -2,6 +2,7 @@
 import { NET, PRESENCE, GAME } from './config.js';
 import { createPresence } from './presence.js';
 import { createTiltMenu } from './tiltmenu.js';
+import { createKitchen, pickRecipe, loadCookbook, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
 import { load, save } from './storage.js';
 import { createGame, multiplierFor } from './game.js';
 import { createInput } from './input.js';
@@ -16,6 +17,38 @@ const audio = createAudio();
 const game = createGame();
 const presence = createPresence();
 const tiltMenu = createTiltMenu(document.getElementById('tiltMenu'));
+
+// ---------- Keuken ----------
+let kitchen = null;
+const emojiFor = item => (!item ? null : item === 'bonus' ? BONUS.emoji : INGREDIENTS[item]?.emoji || null);
+
+function newKitchen() {
+  kitchen = createKitchen(pickRecipe());
+  game.setItemProvider(kitchen.nextItem);
+  renderRecipe();
+}
+
+function renderRecipe(bumpItem = null) {
+  if (!kitchen) return;
+  const r = kitchen.recipe;
+  const p = kitchen.progress();
+  $('rcEmoji').textContent = r.emoji;
+  $('rcName').textContent = p.cooked ? r.name + ' ✓' : r.name;
+  $('recipeCard').classList.toggle('cooked', p.cooked);
+  $('rcItems').innerHTML = Object.entries(r.needs).map(([k, n]) => {
+    const got = Math.min(p.have[k], n);
+    return `<div class="rc-item${got >= n ? ' full' : ''}${k === bumpItem ? ' bump' : ''}"><span>${INGREDIENTS[k].emoji}</span><span>${got}/${n}</span><span class="bar"><i style="width:${got / n * 100}%"></i></span></div>`;
+  }).join('');
+}
+
+let dishTimer = null;
+function showDishBanner(text) {
+  const el = $('dishBanner');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(dishTimer);
+  dishTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
 
 // Rol van dit apparaat: null (lokaal), 'tv' (groot scherm) of 'controller' (telefoon).
 let role = null;
@@ -278,8 +311,11 @@ function refreshHud() {
 
 function prepareRun() {
   audio.ready();
+  newKitchen();
   game.reset();
   $('practiceHint').hidden = true;
+  $('recipeCard').hidden = needsPractice();
+  $('dishBanner').classList.remove('show');
   snapshots = []; snapAccum = 0;
   refreshHud();
   $('eventToast').classList.remove('show');
@@ -316,6 +352,7 @@ function goPractice() {
 
 function practiceDone(ev) {
   save(ONBOARD_KEY, true);
+  $('recipeCard').hidden = false;
   $('practiceHint').hidden = true;
   $('practiceText').textContent = '';
   const el = $('eventToast');
@@ -487,13 +524,26 @@ function renderCombo(mult, bump) {
 }
 
 function showGateEvent(ev) {
+  let extra = '';
+  if (ev.hit && kitchen) {
+    const res = kitchen.collect(ev.item);
+    if (res?.bonus) { const p = game.addBonus(BONUS.points); ev.points += p; extra = ' · ⭐'; }
+    else if (res?.item) {
+      extra = ' · ' + INGREDIENTS[res.item].emoji;
+      renderRecipe(res.item);
+      if (res.justCooked) {
+        showDishBanner(`${kitchen.recipe.emoji} Gerecht klaar: ${kitchen.recipe.name}!`);
+        audio.record();
+      }
+    }
+  }
   $('score').textContent = String(game.state.score);
   $('level').textContent = String(ev.level);
   const el = $('eventToast');
   const prevMult = $('combo').hidden ? 1 : Number($('combo').textContent.replace('×', ''));
   renderCombo(ev.multiplier, ev.multiplier > prevMult);
   $('eventPoints').textContent = ev.hit ? '+' + ev.points : '0';
-  $('eventLabel').textContent = !ev.hit ? 'GEMIST · REEKS VOORBIJ' : (ev.perfect ? 'PERFECT!' : 'GEHAALD') + (ev.multiplier > 1 ? ' · ×' + ev.multiplier : '');
+  $('eventLabel').textContent = !ev.hit ? 'GEMIST · REEKS VOORBIJ' : (ev.perfect ? 'PERFECT!' : 'GEHAALD') + (ev.multiplier > 1 ? ' · ×' + ev.multiplier : '') + extra;
   el.classList.toggle('miss', !ev.hit);
   el.classList.toggle('perfect', !!ev.perfect);
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
@@ -535,13 +585,30 @@ function renderLaunchStats() {
   const streak = playStreak(load(DAYS_KEY, []) || []);
   const parts = [];
   if (rec) parts.push('Jouw record: ' + rec.score);
+  const cooked = RECIPES.filter(x => loadCookbook()[x.id]).length;
+  if (cooked) parts.push(`Kookboek ${cooked}/${RECIPES.length}`);
   if (streak > 1) parts.push(streak + ' dagen op rij geoefend');
   else if (streak === 1) parts.push('vandaag geoefend');
   $('launchStats').hidden = !parts.length;
   $('launchStats').textContent = parts.join(' · ');
 }
 renderLaunchStats();
+function renderFinishDish() {
+  if (!kitchen) { $('finishDish').textContent = ''; return; }
+  const r = kitchen.recipe;
+  const book = kitchen.saveToBook();
+  const count = RECIPES.filter(x => book[x.id]).length;
+  if (kitchen.cooked) {
+    $('finishDish').innerHTML = `${r.emoji} <b>${r.name} gekookt!</b> · Kookboek ${count}/${RECIPES.length}`;
+  } else {
+    const p = kitchen.progress();
+    const left = Object.entries(r.needs).filter(([k, n]) => p.have[k] < n).map(([k, n]) => `${n - p.have[k]} ${INGREDIENTS[k].emoji}`).join(', ');
+    $('finishDish').innerHTML = `${r.emoji} ${r.name}: nog ${left} nodig · Kookboek ${count}/${RECIPES.length}`;
+  }
+}
+
 function showFinish(ev) {
+  renderFinishDish();
   const prev = load(RECORD_KEY, null);
   const isRecord = ev.score > 0 && (!prev || ev.score > prev.score);
   if (isRecord) save(RECORD_KEY, { score: ev.score, date: new Date().toISOString().slice(0, 10) });
@@ -675,6 +742,8 @@ function onTvData(d) {
     case 'calibrated':
       tvStep('tvSensorStep', true); tvStep('tvCalStep', true); tvStep('tvRangeStep', false);
       clearTimeout(tvTitleTimer); $('tvReady').classList.remove('title-only');
+      // Gekalibreerd is genoeg voor het board-menu en handsfree; het kantelbereik is een verfijning.
+      tvHandsfreeReady = true;
       if (activeScreen() !== 'gameScreen') show('tvReady');
       break;
     case 'range':
@@ -856,7 +925,7 @@ function frame(now) {
     updatePracticeHint();
   }
 
-  if (world && activeScreen() === 'gameScreen') world.render(game.state, dt, now);
+  if (world && activeScreen() === 'gameScreen') world.render(game.state, dt, now, emojiFor);
 }
 requestAnimationFrame(frame);
 

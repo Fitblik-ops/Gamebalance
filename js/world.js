@@ -130,16 +130,40 @@ export function createWorld(canvas) {
   const board = new THREE.Group();
   scene.add(board);
   const mat = (color, roughness = 0.72, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.13, 0.48), mat(0x102c43, 0.34, 0.25)); deck.position.y = 0.48; board.add(deck);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.018, 0.40), mat(0x31b6b2, 0.38, 0.15)); top.position.set(0, 0.555, 0); board.add(top);
-  for (const x of [-0.42, 0.42]) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 0.34), mat(0x172b3b, 0.5)); b.position.set(x, 0.62, 0); board.add(b);
+  // Het board ligt in de rijrichting; de chef staat er zijwaarts op, zoals een echte snowboarder.
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 2.0), mat(0x102c43, 0.34, 0.25)); deck.position.y = 0.48; board.add(deck);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.018, 1.6), mat(0x31b6b2, 0.38, 0.15)); top.position.set(0, 0.55, 0); board.add(top);
+  for (const z of [-0.36, 0.36]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 0.26), mat(0x172b3b, 0.5)); b.position.set(0, 0.6, z); board.add(b);
   }
-  const marker = new THREE.Mesh(new THREE.ConeGeometry(0.43, 0.92, 3),
-    new THREE.MeshStandardMaterial({ color: 0xe83d4b, roughness: 0.38, metalness: 0.12, emissive: 0x4b0710, emissiveIntensity: 0.22 }));
-  marker.rotation.x = Math.PI / 2; marker.position.set(0, 0.98, -0.02); board.add(marker);
-  const markerCore = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.56, 3), mat(0xff8b8b, 0.3, 0.05));
-  markerCore.rotation.x = Math.PI / 2; markerCore.position.set(0, 0.99, -0.035); board.add(markerCore);
+  // De chef: low-poly kok met koksmuts, in snowboardhouding (zijwaarts, door de knieën).
+  const chef = new THREE.Group();
+  const white = mat(0xf7f9fb, 0.6), skin = mat(0xf0c39a, 0.7), pants = mat(0x1d3557, 0.7), scarf = mat(0xe63946, 0.5), dark = mat(0x22303c, 0.6);
+  for (const x of [-0.3, 0.3]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.55, 8), pants);
+    leg.position.set(x * 1.2, 0.86, 0); leg.rotation.z = x > 0 ? -0.22 : 0.22; chef.add(leg);
+  }
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.62, 10), white);
+  torso.position.y = 1.42; chef.add(torso);
+  for (const y of [1.3, 1.45, 1.6]) {
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), dark); btn.position.set(0, y, 0.27); chef.add(btn);
+  }
+  const neck = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.06, 6, 12), scarf);
+  neck.rotation.x = Math.PI / 2; neck.position.y = 1.74; chef.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), skin); head.position.y = 1.93; chef.add(head);
+  const toqueBand = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.16, 12), white); toqueBand.position.y = 2.14; chef.add(toqueBand);
+  for (const [x, z] of [[0, 0], [-0.1, 0.06], [0.1, 0.06], [0, -0.1]]) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), white); puff.position.set(x, 2.3, z); chef.add(puff);
+  }
+  // Armen gespreid voor balans.
+  for (const sgn of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.55, 8), white);
+    arm.position.set(sgn * 0.42, 1.5, 0); arm.rotation.z = sgn * 1.1; chef.add(arm);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), skin); hand.position.set(sgn * 0.66, 1.38, 0); chef.add(hand);
+  }
+  chef.rotation.y = -Math.PI / 2; // benen in de rijrichting, borst naar de zijkant
+  chef.scale.setScalar(0.95);
+  board.add(chef);
 
   // Poortjes
   const poleGeo = new THREE.CylinderGeometry(0.055, 0.055, 1.7, 8);
@@ -148,8 +172,26 @@ export function createWorld(canvas) {
   const flagShape = new THREE.Shape();
   flagShape.moveTo(-0.78, 1.58); flagShape.lineTo(-0.05, 1.58); flagShape.lineTo(-0.18, 1.22); flagShape.lineTo(-0.78, 1.58);
   const flagGeo = new THREE.ShapeGeometry(flagShape);
+  // Ingrediënten als emoji-sprites boven de poortjes. Texturen worden per emoji hergebruikt.
+  const emojiTex = new Map();
+  function emojiTexture(emoji) {
+    if (!emojiTex.has(emoji)) {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.beginPath(); ctx.arc(64, 64, 60, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '80px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(emoji, 64, 70);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      emojiTex.set(emoji, t);
+    }
+    return emojiTex.get(emoji);
+  }
+
   function makeGate() {
     const g = new THREE.Group();
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
+    sprite.scale.set(0.85, 0.85, 1); sprite.position.y = 2.35; sprite.visible = false;
+    g.add(sprite); g.userData.sprite = sprite; g.userData.emoji = null;
     const left = new THREE.Mesh(poleGeo, M.poleRed); left.position.set(-GATES.poleHalfWidth, 0.85, 0); g.add(left);
     const right = new THREE.Mesh(poleGeo, M.poleBlue); right.position.set(GATES.poleHalfWidth, 0.85, 0); g.add(right);
     const bar = new THREE.Mesh(barGeo, M.bar.clone()); bar.position.y = 1.65; g.add(bar);
@@ -186,11 +228,21 @@ export function createWorld(canvas) {
   else window.addEventListener('resize', resize, { passive: true });
 
   // Zet de wereld in lijn met de spelstaat en tekent één frame.
-  function render(state, dt, now) {
+  function render(state, dt, now, emojiFor = () => null) {
     while (gateMeshes.length < state.gates.length) gateMeshes.push(makeGate());
     state.gates.forEach((g, i) => {
       const mesh = gateMeshes[i];
       mesh.position.set(g.x, 0, g.z);
+      // Ingrediënt boven het poortje; verdwijnt als het gepakt is.
+      const emoji = g.result && g.result !== 'miss' ? null : emojiFor(g.item);
+      const sp = mesh.userData.sprite;
+      if (emoji !== mesh.userData.emoji) {
+        mesh.userData.emoji = emoji;
+        sp.visible = !!emoji;
+        if (emoji) { sp.material.map = emojiTexture(emoji); sp.material.needsUpdate = true; }
+      }
+      if (emoji) sp.position.y = 2.35 + Math.sin(now * 0.004 + i) * 0.08;
+      sp.material.opacity = g.result === 'miss' ? 0.35 : 1;
       // Kleur en 'pop' na beoordeling: groen gehaald, goud perfect, rood gemist.
       const bar = mesh.userData.bar;
       const since = state.distance - g.resultAt;

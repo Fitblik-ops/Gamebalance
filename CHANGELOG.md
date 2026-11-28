@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.5.0-fase4 – Mount Chef kookt (2026-11-28)
+
+- Elke afdaling heeft een recept (8 gerechten, van pannenkoeken tot aardbeiencrêpes). Boven elk poortje zweeft een ingrediënt; rijd je erdoor, dan heb je het.
+- Receptkaart in beeld met per ingrediënt hoeveel je er nog nodig hebt. Is het gerecht klaar, dan komen er bonussterren (+50 met je vermenigvuldiger).
+- Eindscherm toont of je gerecht gelukt is en hoeveel gerechten er in je kookboek staan. Het startscherm toont je kookboek.
+- De speler is nu een kok op een snowboard.
+- Board-menu op de tv verschijnt direct zodra de telefoon gekalibreerd is, niet pas na het meten van het kantelbereik.
+
 ## 2.4.0-fase3c – Startscherm, oefenronde en oefenreeks (2026-11-28)
 
 - Startscherm volgt de echte opstelling: 'Dit is het grote scherm' staat voorop, daarna 'Dit is mijn controller' en 'Alleen dit apparaat'. De kaarten noemen de rol van het apparaat in plaats van het apparaat waarmee je verbindt.

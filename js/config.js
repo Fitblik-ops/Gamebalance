@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.4.0-fase3';
+export const VERSION = '2.5.0-fase4';
 
 export const GAME = {
   runSeconds: 60,

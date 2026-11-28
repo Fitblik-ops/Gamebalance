@@ -31,6 +31,8 @@ export function createGame(rng = Math.random) {
     gates: [],
   };
   let pattern = null;
+  let itemProvider = null; // levert per poortje een ingrediënt (zie kitchen.js)
+  const nextItem = () => (itemProvider && !state.practice ? itemProvider() : null);
 
   const levelInt = () => clamp(Math.round(state.level), DIFFICULTY.min, DIFFICULTY.max);
   const progress = () => (state.level - DIFFICULTY.min) / (DIFFICULTY.max - DIFFICULTY.min);
@@ -80,7 +82,7 @@ export function createGame(rng = Math.random) {
     for (let i = 0; i < GATES.count; i++) {
       const n = nextGate();
       if (i > 0) z -= n.gap;
-      state.gates.push({ x: n.x, z, passed: false, result: null, resultAt: 0, id: i });
+      state.gates.push({ x: n.x, z, passed: false, result: null, resultAt: 0, id: i, item: nextItem() });
     }
   }
 
@@ -91,7 +93,7 @@ export function createGame(rng = Math.random) {
     reset();
     state.practice = true;
     state.speed = PRACTICE.speed;
-    state.gates = PRACTICE.gates.map((x, i) => ({ x, z: GATES.firstZ - i * PRACTICE.spacing, passed: false, result: null, resultAt: 0, id: i }));
+    state.gates = PRACTICE.gates.map((x, i) => ({ x, z: GATES.firstZ - i * PRACTICE.spacing, passed: false, result: null, resultAt: 0, id: i, item: null }));
     state.running = true;
   }
 
@@ -120,8 +122,15 @@ export function createGame(rng = Math.random) {
     const after = levelInt();
     return {
       type: 'gate', hit, perfect, points, streak: state.streak, multiplier: multiplierFor(state.streak),
-      levelChange: Math.sign(after - before), level: after, gateId: gate.id,
+      levelChange: Math.sign(after - before), level: after, gateId: gate.id, item: gate.item,
     };
+  }
+
+  // Bonuspunten van buitenaf (bijvoorbeeld een bonusster), met de huidige vermenigvuldiger.
+  function addBonus(points) {
+    const p = points * multiplierFor(state.streak);
+    state.score += p;
+    return p;
   }
 
   // input: { lr: -1..1, fb: -1..1 }. Geeft een lijst gebeurtenissen terug voor UI en audio.
@@ -165,6 +174,7 @@ export function createGame(rng = Math.random) {
         g.x = n.x;
         g.passed = false;
         g.result = null;
+        g.item = nextItem();
       }
     }
 
@@ -192,5 +202,5 @@ export function createGame(rng = Math.random) {
   }
 
   reset();
-  return { state, reset, start, startPractice, step, levelInt, snapshot, restore };
+  return { state, reset, start, startPractice, step, levelInt, snapshot, restore, addBonus, setItemProvider(fn) { itemProvider = fn; } };
 }
