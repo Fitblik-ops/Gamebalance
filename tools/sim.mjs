@@ -26,6 +26,12 @@ const players = {
     const wobble = Math.sin(s.distance * 0.37) * 0.12 + Math.sin(s.distance * 0.11 + 1) * 0.08;
     return { lr: Math.max(-1, Math.min(1, next.x / (4.7 * gain) + wobble)), fb: 0 };
   },
+  // Zoals de thuisspeler, maar met het snelle gewiebel van een echt balance board erbovenop.
+  wiebelig: (s, rng) => {
+    const p = players.thuisspeler(s, rng);
+    const jitter = Math.sin(s.distance * 1.9) * 0.14 + Math.sin(s.distance * 3.3 + 2) * 0.09;
+    return { lr: Math.max(-1, Math.min(1, p.lr + jitter)), fb: Math.sin(s.distance * 0.8) * 0.3 };
+  },
   slordig: (s, rng) => {
     const p = players.perfect(s);
     return { lr: p.lr + (rng() - 0.5) * 0.35, fb: 0 };
@@ -48,7 +54,7 @@ function mulberry(seed) {
   };
 }
 
-const DELAYS = { thuisspeler: 0.35, slordig: 0.25 };
+const DELAYS = { thuisspeler: 0.35, wiebelig: 0.35, slordig: 0.25 };
 
 const rows = [];
 for (const [name, play] of Object.entries(players)) {

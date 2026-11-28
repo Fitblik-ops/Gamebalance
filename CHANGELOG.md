@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.6.0 – Rustiger kalibreren en stuurhulp (2026-11-28)
+
+Feedback van Stephan na de eerste echte test.
+
+- Kantelbereik meten neemt de tijd: de meting wacht tot je echt op het board staat (of tot je op 'Ik sta klaar' tikt). Daarna 5 seconden aftellen, 5 seconden naar links, 5 seconden naar rechts, en de uitslag blijft 5 seconden in beeld. Ligt de telefoon tijdens het aftellen toch weer stil, dan wacht de meting opnieuw.
+- Het gemeten bereik bepaalt de maximale kantelhoek op basis van je zwakste kant, zodat je beide randen haalt. Tv en telefoon tonen de uitslag ('Links 15°, rechts 19°. Bij 12° kantelen ben je aan de rand.'). De kantelhoek kan nu tot 2° omlaag voor boards met weinig uitslag.
+- Stuurhulp tegen wiebelen: stuur je richting een ingrediënt, dan trekt het board je koers een deel van de afstand ernaartoe. Op niveau 1 sterk (60%), op niveau 10 nog maar 15%, dus je groeit vanzelf naar meer eigen controle. Stilstaan krijgt geen hulp. Balanstest: een thuisspeler pakt 91% in plaats van 73% en haalt gemiddeld niveau 6 in plaats van 2; een wiebelige speler gaat van 74% naar 81%. Stilstaan blijft op 2% van de perfecte score.
+
 ## 2.5.0-fase4 – Mount Chef kookt (2026-11-28)
 
 - Elke afdaling heeft een recept (8 gerechten, van pannenkoeken tot aardbeiencrêpes).

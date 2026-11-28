@@ -1,5 +1,5 @@
 // Pure spellogica: geen DOM, geen Three.js. Zo is de balans los te testen (zie tools/sim.mjs).
-import { GAME, GATES, PATTERNS, DIFFICULTY, COMBO, PISTE, SPEED, STEER, PRACTICE } from './config.js';
+import { GAME, GATES, PATTERNS, DIFFICULTY, COMBO, PISTE, SPEED, STEER, PRACTICE, ASSIST } from './config.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -144,7 +144,14 @@ export function createGame(rng = Math.random) {
     state.speed += (targetSpeed - state.speed) * Math.min(1, dt * SPEED.response);
 
     const steer = lr * (STEER.speedGainBase + state.speed / STEER.speedGainDiv);
-    const targetX = clamp(steer * STEER.range, -PISTE.halfWidth, PISTE.halfWidth);
+    let targetX = clamp(steer * STEER.range, -PISTE.halfWidth, PISTE.halfWidth);
+    // Stuurhulp: trek de koers naar het eerstvolgende ingrediënt als je die kant op stuurt.
+    const help = state.practice ? ASSIST.start : lerp(ASSIST.start, ASSIST.end, progress());
+    if (help > 0 && Math.abs(lr) >= ASSIST.minInput) {
+      let next = null;
+      for (const g of state.gates) if (!g.passed && g.z > GATES.passZ - ASSIST.lookAhead && (!next || g.z > next.z)) next = g;
+      if (next && Math.abs(next.x - targetX) < ASSIST.radius) targetX += (next.x - targetX) * help;
+    }
     state.boardX += (targetX - state.boardX) * Math.min(1, dt * (STEER.followBase + state.speed * STEER.followPerSpeed));
     state.roll += (-lr * STEER.rollAmount - state.roll) * Math.min(1, dt * STEER.rollResponse);
     state.pitch += (fb * STEER.pitchAmount - state.pitch) * Math.min(1, dt * STEER.pitchResponse);

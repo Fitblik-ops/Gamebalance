@@ -167,20 +167,29 @@ const inViewport = (page, sel) => page.evaluate(s => {
     check(await visible(phone.page, '#controllerRangeStep'), 'telefoon start kantelbereik-meting');
     check((await tv.page.textContent('#tvCalStep')).includes('✓'), 'tv ziet kalibratie');
     check(!(await visible(tv.page, '#tiltMenu')), 'geen board-menu tijdens het meten van het kantelbereik');
-    // 5 s opstappen, daarna 6 s meten terwijl we links en rechts kantelen (±18°).
-    await phone.page.waitForTimeout(5200);
-    check(await visible(tv.page, '#tvRange'), 'tv toont instructie voor kantelbereik');
-    await tv.page.screenshot({ path: `${OUT}/tv-range.png` });
-    for (let i = 0; i < 70; i++) { await orient(0, 18 * Math.sin(i / 6)); await phone.page.waitForTimeout(90); }
-    await phone.page.waitForTimeout(400);
-    check(await visible(phone.page, '#controllerMain'), 'telefoon toont bediening na meting');
-    check((await tv.page.textContent('#tvRangeStep')).includes('✓'), 'tv ziet dat kantelbereik gemeten is');
-    const maxTilt = await phone.page.evaluate(() => window.__mountChef.input.settings.maxTilt);
-    check(maxTilt >= 5 && maxTilt <= 20, `maximale kantelhoek aangepast aan gemeten bereik (${maxTilt}°)`);
-    await phone.page.screenshot({ path: `${OUT}/controller.png` });
     // Op het board staan = continu kleine bewegingen. Stil = geen bewegingen.
     await phone.page.bringToFront();
     const stand = async (ms, gamma = 0) => { const n = Math.round(ms / 50); for (let i = 0; i < n; i++) { await orient(Math.sin(i * 1.7) * 1.2, gamma + Math.sin(i * 2.3) * 1.2); await phone.page.waitForTimeout(50); } };
+    // Telefoon ligt nog stil: de meting wacht tot je op het board staat.
+    await phone.page.waitForTimeout(2500);
+    check((await tv.page.textContent('#tvRangeText')).includes('stap rustig op'), 'meting wacht tot je op het board staat');
+    check(await visible(phone.page, '#controllerRangeReady'), "telefoon toont 'Ik sta klaar'");
+    await stand(2500);
+    check((await tv.page.textContent('#tvRangeText')).includes('Sta rustig'), 'opstappen start het aftellen voor de meting');
+    await tv.page.screenshot({ path: `${OUT}/tv-range.png` });
+    await stand(4800);
+    // 5 s links (−14°), 5 s rechts (+18°).
+    await stand(5000, -14);
+    check((await tv.page.textContent('#tvRangeText')).includes('rechts'), 'tv vraagt na links om rechts te kantelen');
+    await stand(5000, 18);
+    await phone.page.waitForTimeout(500);
+    check((await tv.page.textContent('#tvRangeText')).includes('Links'), `tv toont de uitslag (${await tv.page.textContent('#tvRangeText')})`);
+    await stand(5200);
+    check(await visible(phone.page, '#controllerMain'), 'telefoon toont bediening na meting');
+    check((await tv.page.textContent('#tvRangeStep')).includes('✓'), 'tv ziet dat kantelbereik gemeten is');
+    const maxTilt = await phone.page.evaluate(() => window.__mountChef.input.settings.maxTilt);
+    check(maxTilt >= 3 && maxTilt <= 15, `maximale kantelhoek aangepast aan gemeten bereik (${maxTilt}°)`);
+    await phone.page.screenshot({ path: `${OUT}/controller.png` });
     const phase = () => tv.page.evaluate(() => window.__mountChef.phase);
     // Board-menu: eerst recht staan, dan 'voor' vasthouden = Start afdaling.
     const standTilt = async (ms, beta, gamma = 0) => { const n = Math.round(ms / 50); for (let i = 0; i < n; i++) { await orient(beta + Math.sin(i * 1.7) * 1.2, gamma + Math.sin(i * 2.3) * 1.2); await phone.page.waitForTimeout(50); } };

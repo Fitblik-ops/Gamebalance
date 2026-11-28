@@ -1,5 +1,5 @@
 // Mount Chef – opstart en schermflow. Verbindt invoer, spel, wereld, audio en koppeling.
-import { NET, PRESENCE, GAME } from './config.js';
+import { NET, PRESENCE, GAME, INPUT } from './config.js';
 import { createPresence } from './presence.js';
 import { createTiltMenu } from './tiltmenu.js';
 import { createKitchen, pickRecipe, loadCookbook, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
@@ -178,50 +178,102 @@ $('measureRange').onclick = async () => {
   if (rangeBusy || !input.sensor.receiving) return;
   rangeBusy = true;
   $('measureRange').disabled = true;
-  $('rangeStatus').textContent = 'Kantel nu rustig helemaal naar links en naar rechts…';
+  $('rangeStatus').textContent = 'Kantel eerst 5 seconden rustig naar links, daarna naar rechts…';
   const res = await input.measureRange(({ current, max }) => setMeter('rangeMeter', 'rangeMeterMax', current, max));
   $('rangeStatus').textContent = res.ok
-    ? `Gemeten: ${Math.round(res.max)}° naar elke kant. Maximale kantelhoek staat nu op ${res.maxTilt}°.`
+    ? `Links ${Math.round(res.left)}°, rechts ${Math.round(res.right)}°. Bij ${res.fullAt}° kantelen ben je aan de rand van de piste (maximale kantelhoek ${res.maxTilt}°).`
     : 'Te weinig beweging gemeten. Probeer het opnieuw en kantel verder.';
   renderSettings();
   $('measureRange').disabled = false;
   rangeBusy = false;
 };
 
-// Controller: na kalibreren eerst opstappen (aftellen), dan meten. De tv toont de instructies.
+// Controller: na kalibreren rustig opstappen, aftellen, dan links en rechts meten. De tv toont alles groot.
+// Stappen: wachten tot je op het board staat → 5 s aftellen → 5 s links → 5 s rechts → uitslag.
 let rangeCancel = null;
 function startControllerRange() {
   controllerStep('range');
   let cancelled = false;
-  rangeCancel = () => { cancelled = true; };
-  const PREP = 5;
-  let left = PREP;
-  const tick = () => {
+  let timer = null;
+  rangeCancel = () => { cancelled = true; clearInterval(timer); };
+  const say = (title, text, msg) => {
+    $('controllerRangeTitle').textContent = title;
+    $('controllerRangeText').textContent = text;
+    link?.send({ type: 'range', ...msg });
+  };
+  $('controllerRangeReady').hidden = false;
+  setMeter('controllerRangeMeter', 'controllerRangeMax', 0, 0);
+
+  // 1. Wachten tot er iemand op het board staat (of op 'Ik sta klaar' tikt).
+  let activeFor = 0, stillFor = 0, mode = 'wait', left = 0;
+  const wait = () => {
+    mode = 'wait'; activeFor = 0;
+    say('Stap op je board', 'Leg je telefoon op het board, stap op en zoek rustig je balans. Neem de tijd: we beginnen pas als je staat.', { phase: 'wait' });
+  };
+  const prep = () => {
+    mode = 'prep'; left = INPUT.rangePrepSeconds; stillFor = 0; ticks = 0;
+    $('controllerRangeReady').hidden = true;
+  };
+  $('controllerRangeReady').onclick = () => { if (mode === 'wait') prep(); };
+  wait();
+  let ticks = 0;
+  timer = setInterval(() => {
     if (cancelled) return;
-    if (left > 0) {
-      $('controllerRangeTitle').textContent = 'Stap op je board';
-      $('controllerRangeText').textContent = `Meten begint over ${left}… Kijk naar de tv.`;
-      link?.send({ type: 'range', phase: 'prep', left });
-      left--;
-      setTimeout(tick, 1000);
+    const act = input.activity() || 0;
+    if (mode === 'wait') {
+      activeFor = act >= PRESENCE.activeThreshold ? activeFor + 0.1 : 0;
+      if (activeFor >= INPUT.rangeReadySeconds) prep();
       return;
     }
-    $('controllerRangeTitle').textContent = 'Kantel links en rechts';
-    $('controllerRangeText').textContent = 'Kantel rustig zo ver als je veilig kunt naar links en naar rechts.';
-    input.measureRange(({ current, max }) => {
+    if (mode !== 'prep') return;
+    // Ligt de telefoon toch nog stil (niemand op het board)? Dan terug naar wachten.
+    stillFor = act < PRESENCE.stillThreshold ? stillFor + 0.1 : 0;
+    if (stillFor >= 1.5) { $('controllerRangeReady').hidden = false; wait(); return; }
+    if (ticks++ % 10 !== 0) return; // één keer per seconde
+    if (left > 0) {
+      say('Sta rustig', `Mooi, je staat. Over ${left} seconden kantel je eerst naar links, daarna naar rechts.`, { phase: 'prep', left });
+      left--;
+      return;
+    }
+    mode = 'measure';
+    clearInterval(timer);
+    measure();
+  }, 100);
+
+  // 2. Meten: eerst links, dan rechts.
+  function measure() {
+    let side = null;
+    input.measureRange(r => {
       if (cancelled) return;
-      setMeter('controllerRangeMeter', 'controllerRangeMax', current, max);
-      link?.send({ type: 'range', phase: 'measure', current, max });
+      const now = r.t < 0.5 ? 'left' : 'right';
+      if (now !== side) {
+        side = now;
+        audio.tone(now === 'left' ? 523 : 659, 0.15, 'triangle', 0.05);
+        $('controllerRangeTitle').textContent = now === 'left' ? '← Kantel naar links' : 'Kantel naar rechts →';
+        $('controllerRangeText').textContent = 'Langzaam, zo ver als je veilig kunt. Houd het even vast en kom terug.';
+      }
+      const max = now === 'left' ? r.left : r.right;
+      setMeter('controllerRangeMeter', 'controllerRangeMax', r.current, max);
+      link?.send({ type: 'range', phase: 'measure', side: now, current: r.current, max });
     }).then(res => {
       if (cancelled) return;
-      link?.send({ type: 'rangeDone', ok: res.ok, max: res.max });
-      finishControllerRange();
+      // 3. Uitslag laten zien, dan pas verder.
+      const text = res.ok
+        ? `Links ${Math.round(res.left)}°, rechts ${Math.round(res.right)}°. Bij ${res.fullAt}° kantelen ben je nu aan de rand van de piste.`
+        : 'We hebben te weinig beweging gemeten. De standaardinstelling blijft staan; meet later opnieuw vanuit het menu.';
+      say(res.ok ? 'Gemeten ✓' : 'Niet gelukt', text, { phase: 'result', ok: res.ok, text });
+      renderSettings();
+      setTimeout(() => {
+        if (cancelled) return;
+        link?.send({ type: 'rangeDone', ok: res.ok, max: res.max });
+        finishControllerRange();
+      }, 5000);
     });
-  };
-  tick();
+  }
 }
 function finishControllerRange() {
   rangeCancel = null;
+  $('controllerRangeReady').hidden = true;
   controllerStep('main');
 }
 $('controllerRangeSkip').onclick = () => {
@@ -745,8 +797,10 @@ function onTvData(d) {
       clearTimeout(tvTitleTimer); $('tvReady').classList.remove('title-only');
       if (activeScreen() === 'tvReady' || activeScreen() === 'help') show('tvReady');
       $('tvRange').hidden = false;
-      if (d.phase === 'prep') { $('tvRangeText').textContent = `Stap op je board · meten begint over ${d.left}`; setMeter('tvRangeMeter', 'tvRangeMax', 0, 0); }
-      else { $('tvRangeText').textContent = 'Kantel rustig helemaal naar links en naar rechts'; setMeter('tvRangeMeter', 'tvRangeMax', Number(d.current) || 0, Number(d.max) || 0); }
+      if (d.phase === 'wait') { $('tvRangeText').textContent = 'Leg je telefoon op het board en stap rustig op. Neem de tijd.'; setMeter('tvRangeMeter', 'tvRangeMax', 0, 0); }
+      else if (d.phase === 'prep') { $('tvRangeText').textContent = `Sta rustig · over ${d.left} s kantel je naar links`; setMeter('tvRangeMeter', 'tvRangeMax', 0, 0); }
+      else if (d.phase === 'result') { $('tvRangeText').textContent = String(d.text || ''); }
+      else { $('tvRangeText').textContent = d.side === 'right' ? 'Kantel langzaam naar rechts →' : '← Kantel langzaam naar links'; setMeter('tvRangeMeter', 'tvRangeMax', Number(d.current) || 0, Number(d.max) || 0); }
       break;
     case 'rangeDone':
       $('tvRange').hidden = true;

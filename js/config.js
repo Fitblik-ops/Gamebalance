@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.5.0-fase4';
+export const VERSION = '2.6.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -72,11 +72,24 @@ export const STEER = {
   pitchResponse: 2.5,
 };
 
+// Stuurhulp tegen wiebelen: als je stuurt en het volgende ingrediënt binnen bereik is, trekt het board
+// er een deel van de afstand naartoe. Sterk op niveau 1, zwakker naarmate je beter wordt.
+// Stilstaan krijgt geen hulp (minInput), zodat de score vaardigheid blijft meten.
+export const ASSIST = {
+  start: 0.6,      // deel van de afstand dat de hulp overbrugt op niveau 1
+  end: 0.15,       // en op niveau 10
+  radius: 1.8,     // alleen als het ingrediënt binnen deze zijwaartse afstand van je koers ligt
+  lookAhead: 14,   // en niet verder dan dit vooruit ligt
+  minInput: 0.08,  // je moet zelf sturen
+};
+
 export const INPUT = {
   // Smoothing was oorspronkelijk per frame bij 30 fps; we rekenen het tijdgebaseerd om.
   smoothingReferenceFps: 30,
   keyboardRamp: 6,        // hoe snel toetsenbordinvoer naar volle uitslag gaat (per seconde)
-  rangeMeasureSeconds: 6, // duur van de bereikmeting
+  rangeMeasureSeconds: 10, // duur van de bereikmeting (eerst links, dan rechts)
+  rangeReadySeconds: 1.5, // zo lang moet iemand op het board staan voordat het aftellen begint
+  rangePrepSeconds: 5,    // aftellen voordat het meten begint
   rangeUse: 0.8,          // volle uitslag bij 80% van het gemeten bereik
 };
 

@@ -107,29 +107,34 @@ export function createInput() {
     return { x: x * (settings.invertLR ? -1 : 1), y: y * (settings.invertFB ? -1 : 1) };
   }
 
-  // Meet hoe ver de speler links en rechts kan kantelen, en zet de maximale kantelhoek daarop.
-  // onTick krijgt { t (0..1), current (graden), max (graden) }.
-  function measureRange(onTick) {
+  // Meet hoe ver de speler naar links en naar rechts kan kantelen, en zet de maximale kantelhoek
+  // op de zwakste kant, zodat beide randen van de piste haalbaar zijn.
+  // onTick krijgt { t (0..1), current (graden), left, right, max (graden, huidige kant) }.
+  function measureRange(onTick, seconds = INPUT.rangeMeasureSeconds) {
     return new Promise(resolve => {
-      const ms = INPUT.rangeMeasureSeconds * 1000;
+      const ms = seconds * 1000;
       const t0 = performance.now();
-      let max = 0;
+      let left = 0, right = 0;
       const timer = setInterval(() => {
         const { x } = tiltDegrees();
-        max = Math.max(max, Math.abs(x));
+        if (x < 0) left = Math.max(left, -x); else right = Math.max(right, x);
         const t = Math.min(1, (performance.now() - t0) / ms);
-        onTick?.({ t, current: x, max });
+        onTick?.({ t, current: x, left, right, max: Math.max(left, right) });
         if (t >= 1) {
           clearInterval(timer);
+          const weakest = Math.min(left, right);
           // Te weinig beweging gemeten: niets aanpassen.
-          if (max < 4) return resolve({ ok: false, max });
-          // Volle uitslag bij rangeUse × het gemeten bereik, rekening houdend met dode zone en gevoeligheid.
-          const maxTilt = Math.round(Math.max(5, Math.min(45, (max * INPUT.rangeUse - settings.dead) * settings.lrSens)));
+          if (weakest < 4) return resolve({ ok: false, left, right, max: weakest });
+          const maxTilt = tiltForRange(weakest);
           setSetting('maxTilt', maxTilt);
-          resolve({ ok: true, max, maxTilt });
+          resolve({ ok: true, left, right, max: weakest, maxTilt, fullAt: Math.round(weakest * INPUT.rangeUse) });
         }
       }, 50);
     });
+  }
+  // Volle uitslag bij rangeUse × het gemeten bereik, rekening houdend met dode zone en gevoeligheid.
+  function tiltForRange(deg) {
+    return Math.round(Math.max(2, Math.min(45, (deg * INPUT.rangeUse - settings.dead) * settings.lrSens)));
   }
 
   function updateSensor(dt) {
