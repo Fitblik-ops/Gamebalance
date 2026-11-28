@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07182b"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>Balance Board Arcade v1.0</title>
+<title>Balance Board Arcade v1.1</title>
 <style>
 :root{color-scheme:dark;--bg:#07182b;--panel:#102b47;--line:#355673;--mint:#6ce0d0;--muted:#b8cadd}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:#f4f8ff;font:16px system-ui,-apple-system,Segoe UI,sans-serif;touch-action:pan-x pan-y}
@@ -28,9 +28,8 @@ h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:c
 #eventToast.show{opacity:1;transform:translate(-50%,0) scale(1)}
 #eventPoints{font-size:clamp(19px,3.4vw,30px);text-shadow:none}
 #eventLabel{font-size:clamp(9px,1.4vw,12px);letter-spacing:.07em}
-#eventToast.show{opacity:1;transform:translate(-50%,0) scale(1)}
-#eventPoints{display:block;font-size:clamp(30px,6vw,54px);color:#8cebd5;font-weight:950;text-shadow:0 2px 16px #8cebd566}
-#eventLabel{display:block;font-size:clamp(12px,2vw,17px);font-weight:850;letter-spacing:.1em}
+#eventPoints{display:block;font-size:clamp(18px,3vw,26px);color:#8cebd5;font-weight:900;text-shadow:none}
+#eventLabel{display:block;font-size:clamp(9px,1.3vw,12px);font-weight:800;letter-spacing:.07em}
 @media(orientation:portrait){.hud{flex-wrap:wrap}.hud b{padding:6px 8px}}
 .gameControls{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:12px;right:12px;display:flex;justify-content:center;pointer-events:none}
 .gameControls button{pointer-events:auto}
@@ -76,8 +75,8 @@ h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:c
 <div class="row"><label><input id="invertLR" type="checkbox"> Links/rechts omkeren</label><label><input id="invertFB" type="checkbox"> Voor/achter omkeren</label></div>
 <div class="row" style="margin-top:18px"><button id="backHome">HOOfDMENU</button></div>
 </div></section>
-<section id="help" class="screen"><div class="panel"><h2>ⓘ Zo speel je</h2><p><b>1.</b> Bevestig je telefoon stevig op het board, scherm naar boven.</p><p><b>2.</b> Verbind de sensor en kalibreer met het board stil in neutrale stand.</p><p><b>3.</b> Kantel links/rechts om te sturen. Leun licht voor/achter om de snelheid te beïnvloeden.</p><p><b>4.</b> Passeer de poortjes: een zuivere passage levert 100 punten op. Je ziet een korte, subtiele puntenmelding en hoort een geluidseffect. Gemiste poortjes leveren geen punten op.</p><p><b>Op tv spelen:</b> start eerst Scherm casten via Google Home op je Samsung. De tv toont daarna hetzelfde beeld als je telefoon.</p><p class="sub">Veiligheid: begin met steun binnen handbereik en maak kleine bewegingen. Dit spel is geen medisch trainingsmiddel.</p><button class="primary" id="helpBack">TERUG NAAR MENU</button></div></section>
-<section id="gameScreen" class="screen"><canvas id="gameCanvas"></canvas><div class="hud"><b>🏂 <span id="score">0</span> pts</b><b>⏱ <span id="time">60</span>s</b><b>⚡ <span id="speed">32</span> km/u</b><button id="soundToggle" aria-label="Geluid aan of uit">🔊</button><button id="musicToggle" aria-label="Muziek aan of uit">♫</button><button id="pause">Ⅱ PAUZE</button><button id="quickMenu">⌂ MENU</button></div>
+<section id="help" class="screen"><div class="panel"><h2>ⓘ Zo speel je</h2><p><b>1.</b> Bevestig je telefoon stevig op het board, scherm naar boven.</p><p><b>2.</b> Verbind de sensor en kalibreer met het board stil in neutrale stand.</p><p><b>3.</b> Kantel links/rechts om te sturen. Leun licht voor/achter om de snelheid te beïnvloeden.</p><p><b>4.</b> Passeer de poortjes: een zuivere passage levert 100 punten op. Je ziet een korte, subtiele puntenmelding en hoort een geluidseffect. Gemiste poortjes leveren geen punten op. Het level past zich automatisch aan: meer punten betekent scherpere bochten en sneller volgende poortjes; een gemist poortje verlaagt het niveau.</p><p><b>Op tv spelen:</b> start eerst Scherm casten via Google Home op je Samsung. De tv toont daarna hetzelfde beeld als je telefoon.</p><p class="sub">Veiligheid: begin met steun binnen handbereik en maak kleine bewegingen. Dit spel is geen medisch trainingsmiddel.</p><button class="primary" id="helpBack">TERUG NAAR MENU</button></div></section>
+<section id="gameScreen" class="screen"><canvas id="gameCanvas"></canvas><div class="hud"><b>🏂 <span id="score">0</span> pts</b><b>LEVEL <span id="level">1</span></b><b>⏱ <span id="time">60</span>s</b><b>⚡ <span id="speed">32</span> km/u</b><button id="soundToggle" aria-label="Geluid aan of uit">🔊</button><button id="musicToggle" aria-label="Muziek aan of uit">♫</button><button id="pause">Ⅱ PAUZE</button><button id="quickMenu">⌂ MENU</button></div>
 <div id="eventToast" aria-live="polite"><strong id="eventPoints">+100</strong><span id="eventLabel">POORTJE GEHAALD!</span></div><div id="rotateHint"><div class="panel"><h2>↻ Draai je telefoon</h2><p>Voor het beste beeld speel je liggend in landscape.</p><button id="dismissRotate">Begrepen</button></div></div>
 <div id="pauseOverlay" class="overlay"><div class="panel"><h2>Gepauzeerd</h2><p>Neem even rust.</p><div class="menu"><button class="primary" id="resume">▶ VERDER</button><button id="restart">↻ OPNIEUW</button><button class="danger" id="stop">■ STOP & MENU</button></div></div></div>
 <div id="finishOverlay" class="overlay"><div class="panel"><h2>Afdaling klaar!</h2><p>Jouw score: <b id="finalScore">0</b></p><div class="menu"><button class="primary" id="again">▶ OPNIEUW</button><button id="finishMenu">HOOFDMENU</button></div></div></div>
@@ -99,12 +98,12 @@ function ui(){for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).va
 for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).oninput=e=>{cfg[k]=+e.target.value;ui();saveCfg()};for(let k of ['invertLR','invertFB'])$(k).onchange=e=>{cfg[k]=e.target.checked;saveCfg()};
 $('openSettings').onclick=()=>show('settings');$('openHelp').onclick=()=>show('help');$('castHelp').onclick=()=>show('castGuide');$('castBack').onclick=()=>show('home');$('castStart').onclick=()=>{if(!got||!calibrated){show('settings');sensorStatus(got?'Stap 2 van 2 · Leg je telefoon horizontaal en kalibreer.':'Stap 1 van 2 · Verbind eerst de sensor.');return}enterGame()};$('backHome').onclick=$('helpBack').onclick=()=>show('home');function saveCfg(){try{localStorage.setItem('balanceBoardSettings',JSON.stringify(cfg))}catch{}}
 
-let rawG=0,rawB=0,baseG=0,baseB=0,got=false,calibrated=false,hasSavedCalibration=false,lr=0,fb=0,fLR=0,fFB=0;
-try{const saved=JSON.parse(localStorage.getItem('balanceBoardCalibration')||'null');if(saved&&Number.isFinite(saved.baseG)&&Number.isFinite(saved.baseB)){baseG=saved.baseG;baseB=saved.baseB;hasSavedCalibration=true}}catch{}
+let rawG=0,rawB=0,baseG=0,baseB=0,got=false,calibrated=false,lr=0,fb=0,fLR=0,fFB=0;
+try{const saved=JSON.parse(localStorage.getItem('balanceBoardCalibration')||'null');if(saved&&Number.isFinite(saved.baseG)&&Number.isFinite(saved.baseB)){baseG=saved.baseG;baseB=saved.baseB}}catch{}
 function sensorStatus(s){$('sensorStatus').textContent=s}
-function orientation(e){if(e.gamma==null||e.beta==null)return;rawG=e.gamma;rawB=e.beta;got=true;$('calibrate').disabled=false;if(hasSavedCalibration&&!calibrated){calibrated=true;sensorStatus('Sensor verbonden ✓ · Eerder opgeslagen kalibratie geladen. Je kunt direct starten of opnieuw kalibreren.')}else sensorStatus('Sensor verbonden ✓ · Leg je telefoon horizontaal op het board en kalibreer.') }
+function orientation(e){if(e.gamma==null||e.beta==null)return;rawG=e.gamma;rawB=e.beta;got=true;$('calibrate').disabled=false;sensorStatus('Sensor verbonden ✓ · Leg je telefoon horizontaal op het board en kalibreer.') }
 async function connect(){try{if(!isSecureContext){sensorStatus('Open de website via HTTPS.');return}if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){if(await DeviceOrientationEvent.requestPermission()!=='granted')throw Error('Toestemming geweigerd')}addEventListener('deviceorientation',orientation,true);sensorStatus('Stap 1 van 2 · Sensor zoekt verbinding…');setTimeout(()=>{if(!got)sensorStatus('Geen sensordata. Controleer toestemming en probeer opnieuw.')},5000)}catch(e){sensorStatus('Sensorfout: '+e.message)}}
-function calibrate(){if(!got){sensorStatus('Verbind eerst de sensor.');return}baseG=rawG;baseB=rawB;fLR=fFB=lr=fb=0;calibrated=true;hasSavedCalibration=true;try{localStorage.setItem('balanceBoardCalibration',JSON.stringify({baseG,baseB,updatedAt:Date.now()}));localStorage.setItem('balanceBoardSettings',JSON.stringify(cfg))}catch{}sensorStatus('Stap 2 van 2 · Gekalibreerd en automatisch opgeslagen ✓');$('calibrationSaved').textContent='Kalibratie opgeslagen ✓ · Bij opnieuw kalibreren wordt deze automatisch vervangen.';$('play').textContent='▶ START SNOWBOARDGAME'}
+function calibrate(){if(!got){sensorStatus('Verbind eerst de sensor.');return}baseG=rawG;baseB=rawB;fLR=fFB=lr=fb=0;calibrated=true;try{localStorage.setItem('balanceBoardCalibration',JSON.stringify({baseG,baseB,updatedAt:Date.now()}));localStorage.setItem('balanceBoardSettings',JSON.stringify(cfg))}catch{}sensorStatus('Stap 2 van 2 · Gekalibreerd en automatisch opgeslagen ✓');$('calibrationSaved').textContent='Kalibratie opgeslagen ✓ · Bij opnieuw kalibreren wordt deze automatisch vervangen.';$('play').textContent='▶ START SNOWBOARDGAME'}
 function dead(v,d){return Math.abs(v)<=d?0:Math.sign(v)*(Math.abs(v)-d)}
 function getScreenAngle(){let a=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(typeof window.orientation==='number'?window.orientation:0);return ((a%360)+360)%360}
 function updateInput(){
@@ -124,24 +123,34 @@ async function lockLandscape(){try{if(!document.fullscreenElement)await document
 function enterGame(){show('gameScreen');lockLandscape();startRun()}
 $('play').onclick=()=>{if(!got||!calibrated){show('settings');sensorStatus(got?'Stap 2 van 2 · Leg je telefoon horizontaal en kalibreer.':'Stap 1 van 2 · Verbind eerst de sensor.');return}enterGame()};
 let renderer,scene,camera,boardGroup,gates=[],running=false,score=0,time=60,boardX=0,last=0,gateCount=0,currentSpeed=30;
+let difficultyLevel=1,missStreak=0;
+function gateGap(){return 16-(difficultyLevel-1)*1.65}
+function gateAmplitude(){return .9+(difficultyLevel-1)*.58}
+function nextGateX(){const a=gateAmplitude();return (Math.random()*2-1)*a}
+function updateDifficulty(hit){
+ if(hit){difficultyLevel=Math.min(6,difficultyLevel+.32);missStreak=0}
+ else{missStreak++;difficultyLevel=Math.max(1,difficultyLevel-1.05)}
+ $('level').textContent=String(Math.max(1,Math.round(difficultyLevel)));
+}
 const canvas=$('gameCanvas');
 try{
-renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;
+renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));renderer.shadowMap.enabled=false;
 scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc8e8);scene.fog=new THREE.Fog(0x8bc8e8,30,110);
 camera=new THREE.PerspectiveCamera(62,1,.1,180);camera.position.set(0,6,11);
-scene.add(new THREE.HemisphereLight(0xe4f7ff,0x65758b,2));let sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(-8,15,8);sun.castShadow=true;scene.add(sun);
-let snow=new THREE.Mesh(new THREE.PlaneGeometry(42,170),new THREE.MeshStandardMaterial({color:0xf4faff,roughness:.95}));snow.rotation.x=-Math.PI/2;snow.position.set(0,-.05,-50);snow.receiveShadow=true;scene.add(snow);
+scene.add(new THREE.HemisphereLight(0xe4f7ff,0x65758b,2));let sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(-8,15,8);sun.castShadow=false;scene.add(sun);
+let snow=new THREE.Mesh(new THREE.PlaneGeometry(42,170),new THREE.MeshStandardMaterial({color:0xf4faff,roughness:.95}));snow.rotation.x=-Math.PI/2;snow.position.set(0,-.05,-50);snow.receiveShadow=false;scene.add(snow);
 function mountain(x,z,sx,sy,sz,c){let m=new THREE.Mesh(new THREE.ConeGeometry(1,1,5),new THREE.MeshStandardMaterial({color:c,flatShading:true}));m.position.set(x,sy/2-1,z);m.scale.set(sx,sy,sz);scene.add(m)}
-for(let i=0;i<18;i++){let z=-15-i*7;mountain(-18,z,9,14+(i%4)*3,9,0x789db5);mountain(18,z-2,10,15+(i%5)*2,10,0x668ca8)}
+for(let i=0;i<12;i++){let z=-15-i*10;mountain(-18,z,9,14+(i%4)*3,9,0x789db5);mountain(18,z-2,10,15+(i%5)*2,10,0x668ca8)}
 // Sneeuwhelling krijgt subtiele glooiing en dennen aan de piste-randen.
-for(let i=0;i<34;i++){let z=-8-i*4.8;for(let side of [-1,1]){let x=side*(8.5+(i%3)*1.2);let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,.8,6),new THREE.MeshStandardMaterial({color:0x604a3c}));trunk.position.set(x,.4,z);scene.add(trunk);for(let k=0;k<3;k++){let cone=new THREE.Mesh(new THREE.ConeGeometry(.75-k*.13,1.65,7),new THREE.MeshStandardMaterial({color:k===0?0x245443:0x2f6952,roughness:1}));cone.position.set(x,1.05+k*.65,z);scene.add(cone)}}}
+for(let i=0;i<20;i++){let z=-8-i*8.0;for(let side of [-1,1]){let x=side*(8.5+(i%3)*1.2);let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,.8,6),new THREE.MeshStandardMaterial({color:0x604a3c}));trunk.position.set(x,.4,z);scene.add(trunk);for(let k=0;k<2;k++){let cone=new THREE.Mesh(new THREE.ConeGeometry(.75-k*.13,1.65,7),new THREE.MeshStandardMaterial({color:k===0?0x245443:0x2f6952,roughness:1}));cone.position.set(x,1.05+k*.65,z);scene.add(cone)}}}
 boardGroup=new THREE.Group();scene.add(boardGroup);
-let board=new THREE.Mesh(new THREE.BoxGeometry(1.7,.14,.48),new THREE.MeshStandardMaterial({color:0x183b57,metalness:.2,roughness:.45}));board.position.y=.55;board.castShadow=true;boardGroup.add(board);
+let board=new THREE.Mesh(new THREE.BoxGeometry(1.7,.14,.48),new THREE.MeshStandardMaterial({color:0x183b57,metalness:.2,roughness:.45}));board.position.y=.55;board.castShadow=false;boardGroup.add(board);
 let body=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.62,5,10),new THREE.MeshStandardMaterial({color:0xff9b45}));body.position.y=1.25;boardGroup.add(body);
 let head=new THREE.Mesh(new THREE.SphereGeometry(.2,16,12),new THREE.MeshStandardMaterial({color:0xf2c9a5}));head.position.y=1.78;boardGroup.add(head);
 let helmet=new THREE.Mesh(new THREE.SphereGeometry(.22,16,10,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0x173b5a}));helmet.position.y=1.85;boardGroup.add(helmet);
 function makeGate(x,z){let g=new THREE.Group();for(let [xx,col] of [[-.82,0xf05b55],[.82,0x289ce0]]){let pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,1.7,8),new THREE.MeshStandardMaterial({color:col}));pole.position.set(xx,.85,0);g.add(pole)}let bar=new THREE.Mesh(new THREE.BoxGeometry(1.7,.1,.12),new THREE.MeshStandardMaterial({color:0xffffff}));bar.position.y=1.65;g.add(bar);g.position.set(x,0,z);scene.add(g);return g}
-for(let i=0;i<9;i++)gates.push({obj:makeGate((Math.random()-.5)*5,-12-i*9),passed:false});
+for(let i=0;i<7;i++)gates.push({obj:makeGate((Math.random()-.5)*1.8,-20-i*16),passed:false});
 }catch(e){$('sensorStatus').textContent='3D-engine kon niet laden. Controleer internetverbinding: '+e.message}
 function resize(){if(!renderer)return;let w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);
 
@@ -166,12 +175,15 @@ function showEvent(points,label,good=true){
 $('soundToggle').onclick=()=>{soundOn=!soundOn;$('soundToggle').textContent=soundOn?'🔊':'🔇';if(soundOn){audioReady();tone(660,.1,'sine',.04);if(musicOn)startMusic()}else if(musicTimer){clearInterval(musicTimer);musicTimer=null}};
 $('menuMusic').onclick=$('musicToggle').onclick=()=>{musicOn=!musicOn;updateMusicButtons();if(musicOn&&soundOn)startMusic();else if(musicTimer){clearInterval(musicTimer);musicTimer=null}};
 updateMusicButtons();$('menuMusic').addEventListener('pointerdown',()=>{if(soundOn&&musicOn)audioReady()});
-function startRun(){audioReady();playStartSound();if(musicOn&&soundOn)startMusic();score=0;time=60;gateCount=0;boardX=0;currentSpeed=30;boardGroup.position.set(0,0,3);boardGroup.rotation.set(0,0,0);gates.forEach((g,i)=>{g.obj.position.set((Math.random()-.5)*4.6,0,-18-i*13);g.passed=false});running=true;last=performance.now();$('score').textContent='0';$('time').textContent='60';$('speed').textContent='30';$('eventToast').classList.remove('show');$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show')}
+function startRun(){audioReady();playStartSound();if(musicOn&&soundOn)startMusic();score=0;time=60;gateCount=0;boardX=0;currentSpeed=30;difficultyLevel=1;missStreak=0;$('level').textContent='1';boardGroup.position.set(0,0,3);boardGroup.rotation.set(0,0,0);gates.forEach((g,i)=>{g.obj.position.set((Math.random()-.5)*1.8,0,-20-i*16);g.passed=false});running=true;last=performance.now();$('score').textContent='0';$('time').textContent='60';$('speed').textContent='30';$('eventToast').classList.remove('show');$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show')}
 function pauseRun(){if(!running)return;running=false;$('pauseOverlay').classList.add('show')}
 function stopToMenu(){running=false;$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show');show('home');try{if(document.fullscreenElement)document.exitFullscreen()}catch{}}
 $('pause').onclick=pauseRun;$('quickMenu').onclick=stopToMenu;$('resume').onclick=()=>{$('pauseOverlay').classList.remove('show');running=true;last=performance.now()};$('restart').onclick=startRun;$('stop').onclick=stopToMenu;$('again').onclick=startRun;$('finishMenu').onclick=stopToMenu;
 $('dismissRotate').onclick=()=>$('rotateHint').style.display='none';
-function animate(now){requestAnimationFrame(animate);if(!renderer)return;let dt=Math.min((now-last)/1000,.04);if(running){updateInput();
+let lastRender=0;
+function animate(now){requestAnimationFrame(animate);if(!renderer)return;
+ if(now-lastRender<1000/30)return;const frameDt=(now-lastRender)/1000;lastRender=now;
+ let dt=Math.min(frameDt,.06);if(running){updateInput();
  // Voorover leunen versnelt, achterover leunen remt af. Snelheid bouwt geleidelijk op.
  const targetSpeed=30+Math.max(-.8,Math.min(.8,fb))*18;currentSpeed+=(targetSpeed-currentSpeed)*Math.min(1,dt*1.15);
  const steer=lr*(.9+currentSpeed/38);let target=steer*4.7;boardGroup.position.x+=(target-boardGroup.position.x)*Math.min(1,dt*(2.6+currentSpeed*.035));
@@ -180,13 +192,18 @@ function animate(now){requestAnimationFrame(animate);if(!renderer)return;let dt=
  boardGroup.rotation.x+=( fb*.055-boardGroup.rotation.x)*Math.min(1,dt*2.5);
  let speed=currentSpeed*.34;
  for(let g of gates){g.obj.position.z+=speed*dt;
-  if(!g.passed&&g.obj.position.z>2.7){g.passed=true;gateCount++;const clean=Math.abs(g.obj.position.x-boardGroup.position.x)<1.55;const pts=clean?100:0;score+=pts;$('score').textContent=score;showEvent(pts,clean?'POORTJE GEHAALD!':'POORTJE GEMIST',clean)}
-  if(g.obj.position.z>8){g.obj.position.z=-105;g.obj.position.x=(Math.random()-.5)*4.8;g.passed=false}
+  if(!g.passed&&g.obj.position.z>2.7){g.passed=true;gateCount++;const clean=Math.abs(g.obj.position.x-boardGroup.position.x)<1.55;const pts=clean?100:0;score+=pts;updateDifficulty(clean);$('score').textContent=score;showEvent(pts,clean?'POORTJE GEHAALD!':'POORTJE GEMIST',clean)}
+  if(g.obj.position.z>8){
+   const farthest=Math.min(...gates.map(q=>q.obj.position.z));
+   g.obj.position.z=farthest-gateGap();
+   g.obj.position.x=nextGateX();
+   g.passed=false;
+  }
  }
  time-=dt;$('time').textContent=Math.max(0,Math.ceil(time));$('speed').textContent=Math.round(currentSpeed);
  if(time<=0){running=false;$('finalScore').textContent=score;$('finishOverlay').classList.add('show');tone(523,.18,'triangle',.05);tone(392,.28,'triangle',.05,.2)}
  }
- last=now;if(boardGroup&&camera){camera.position.x+=(boardGroup.position.x*.30-camera.position.x)*.045;camera.position.y+=(6.2-camera.position.y)*.035;camera.lookAt(boardGroup.position.x*.25,1,-16);renderer.render(scene,camera)}}
+ last=now;if($('gameScreen').classList.contains('active')&&boardGroup&&camera){camera.position.x+=(boardGroup.position.x*.30-camera.position.x)*.045;camera.position.y+=(6.2-camera.position.y)*.035;camera.lookAt(boardGroup.position.x*.25,1,-16);renderer.render(scene,camera)}}
 requestAnimationFrame(animate);
 
 
