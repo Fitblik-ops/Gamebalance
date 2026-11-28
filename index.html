@@ -155,14 +155,44 @@ body.tv-mode .hud button,body.tv-mode .gameControls,body.tv-mode #pauseOverlay b
 #settings .row{gap:8px;margin-top:4px!important;font-size:clamp(10px,1.1vw,13px)}#settings .sub{font-size:10px;margin:3px 0}
 @media(max-width:620px){#home .launch-panel{gap:8px}.launch-grid{gap:8px}.launch-card{padding:10px;border-radius:14px}.launch-card button{font-size:10px;padding:8px 5px}.launch-footer{gap:5px}#settings .panel{gap:4px 8px}}
 @media(max-height:560px){#home .launch-panel{padding:10px;gap:6px}.launch-head h1{font-size:28px}.launch-head p{font-size:11px}.launch-card{padding:8px;gap:5px}.launch-card button{min-height:34px}#settings .panel{padding:8px;gap:2px 10px}#settings .status{padding:5px;margin:1px 0}#settings .control{margin:0}#settings .preset-row{margin:2px 0}}
+
+/* Mount Chef arcade launch + full-screen TV presentation */
+#home .launch-panel{width:min(1180px,100%)}
+.launch-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.launch-card{position:relative;overflow:hidden;min-height:clamp(190px,27vh,280px);justify-content:center;text-align:center;border:2px solid #6fe7dc66;background:linear-gradient(155deg,#194d6b,#0a1d35 78%);box-shadow:0 10px 0 #061323,0 18px 30px #0005,inset 0 0 28px #5be5d51a}
+.launch-card:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.15;background-image:linear-gradient(90deg,#aaf8ec 1px,transparent 1px),linear-gradient(#aaf8ec 1px,transparent 1px);background-size:16px 16px;mask-image:linear-gradient(135deg,#000,transparent 75%)}
+.launch-card>*{position:relative}.launch-card h2{font-size:clamp(18px,2vw,27px);text-shadow:0 3px 0 #061323}.launch-card p{font-size:clamp(12px,1.25vw,15px)}
+.launch-card .launch-icon{font-size:clamp(34px,4vw,54px);line-height:1;color:#a8f0df;text-shadow:4px 4px 0 #1b7183,7px 7px 0 #071522}
+.launch-card button{min-height:50px;font-size:clamp(11px,1.2vw,15px);letter-spacing:.04em}
+.launch-local{border-color:#ffcf78aa}.launch-local .launch-icon{color:#ffcf78}.launch-phone{border-color:#91baff99}.launch-phone .launch-icon{color:#91baff}
+#pairScreen{align-items:center;justify-content:center;padding:clamp(12px,3vw,36px);background-color:#071323;background-image:radial-gradient(ellipse at 50% 10%,#276b86 0%,#102d4b 45%,#050c1b 100%),linear-gradient(90deg,#a8f0df12 1px,transparent 1px),linear-gradient(#a8f0df12 1px,transparent 1px);background-size:auto,24px 24px,24px 24px}
+#pairScreen:before{content:"MOUNT CHEF  //  PLAYER CONNECT";position:absolute;top:3vh;left:0;right:0;text-align:center;font-weight:1000;letter-spacing:.22em;font-size:clamp(12px,2vw,22px);color:#a8f0df;text-shadow:3px 3px #14384e}
+#pairScreen .panel{width:min(760px,96vw);max-height:calc(100dvh - 8vh);overflow:auto;text-align:center;padding:clamp(16px,3vw,34px);border:3px solid #a8f0df;background:linear-gradient(145deg,#123b58f5,#071629f8);box-shadow:0 0 0 6px #163c55,0 0 50px #50e7d955,10px 10px 0 #030914}
+#pairScreen h2{font-size:clamp(22px,4vw,38px);color:#ffcf78;text-transform:uppercase;letter-spacing:.06em;text-shadow:3px 3px #071323}
+#pairScreen #qrCode{width:min( min(34vh,260px), 42vw);height:min( min(34vh,260px), 42vw);min-width:190px!important;min-height:190px!important;margin:4px auto;border:7px solid white;box-shadow:0 0 0 4px #a8f0df}
+#pairScreen #pairCode{font-size:clamp(38px,7vw,68px);color:#ffcf78;text-shadow:4px 4px #071323;letter-spacing:.22em}
+#pairScreen .status{background:#071629;border:1px solid #67dfd2;color:#c9fff4}
+#pairScreen .sub{font-size:clamp(11px,1.4vw,15px)}
+body.tv-mode #pairBack{display:inline-flex!important;visibility:visible!important;pointer-events:auto!important;position:relative;z-index:10}
+#tvReady{width:100%;height:100%;background-color:#071323;background-image:radial-gradient(ellipse at 50% 38%,#1e6b83 0%,#123653 45%,#050b19 100%),linear-gradient(90deg,#a8f0df12 1px,transparent 1px),linear-gradient(#a8f0df12 1px,transparent 1px);background-size:auto,24px 24px,24px 24px}
+#tvReady:before{left:-5%;right:-5%;bottom:-8%;height:68%;background:linear-gradient(160deg,#7dded0 0 8%,#23617b 8% 35%,#102e4d 35% 100%);clip-path:polygon(0 100%,0 62%,14% 20%,26% 57%,42% 0,57% 58%,72% 12%,86% 58%,100% 20%,100% 100%);opacity:.9;filter:drop-shadow(0 -8px 12px #a8f0df66)}
+#tvReady:after{left:0;right:0;bottom:0;height:44%;background:repeating-linear-gradient(90deg,transparent 0 38px,#a8f0df16 39px 41px),linear-gradient(180deg,#dffaff,#6ba9c1 72%,#28516b);clip-path:polygon(0 100%,0 58%,18% 8%,32% 58%,49% 0,66% 58%,82% 12%,100% 60%,100% 100%);opacity:.94}
+#tvReady .tv-ready-card{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:4vw;}
+#tvReady .tv-checklist{font-size:clamp(20px,3vw,34px);line-height:1.9;background:#071629eF;border:3px solid #a8f0df;box-shadow:8px 8px 0 #030914,0 0 45px #59e3d655;padding:clamp(20px,4vw,48px);}
+#tvReady .tv-title-only{padding:clamp(24px,5vw,70px);border:4px solid #ffcf78;background:#071629eF;box-shadow:12px 12px 0 #030914,0 0 60px #55e6d866;transform:rotate(-1deg)}
+#tvReady .tv-title-only h1{font-size:clamp(54px,12vw,150px);font-weight:1000;letter-spacing:.08em;color:#ffcf78;text-shadow:5px 5px 0 #b34f5c,10px 10px 0 #071323;animation:arcadePulse 1.8s steps(2,end) infinite alternate}
+@keyframes arcadePulse{from{filter:drop-shadow(0 0 0 #a8f0df)}to{filter:drop-shadow(0 0 18px #a8f0df)}}
+@media(orientation:portrait),(max-width:700px){.launch-grid{grid-template-columns:1fr;grid-template-rows:repeat(3,minmax(0,1fr));overflow:auto}.launch-card{min-height:0;padding:clamp(8px,2vh,16px);gap:5px}.launch-card .launch-icon{font-size:clamp(22px,4vh,34px)}.launch-card h2{font-size:clamp(16px,2.4vh,21px)}.launch-card p{font-size:clamp(10px,1.7vh,13px)}.launch-card button{min-height:36px;padding:6px 10px}.launch-card input{font-size:20px;padding:5px}.launch-footer button{font-size:8px;white-space:normal}}
+@media(max-height:560px) and (orientation:landscape){.launch-grid{gap:8px}.launch-card{min-height:0;padding:8px;gap:5px}.launch-card .launch-icon{font-size:24px}.launch-card button{min-height:34px}}
 </style>
 </head>
 <body><div id="app">
 <section id="home" class="screen active"><div class="panel launch-panel">
 <header class="launch-head"><div class="logo">MOUNT CHEF</div><div class="launch-tag">ALPINE ARCADE</div><h1>De berg roept<span style="color:var(--mint)">.</span></h1></header>
 <div class="launch-grid">
-<section class="launch-card"><div class="launch-icon">▣</div><h2>Verbind met je telefoon</h2><p>Toon een QR-code en koppelcode op dit apparaat.</p><button class="primary" id="showTvQr">TOON QR-CODE OP DIT SCHERM</button><button id="openLocalGame">GA NAAR DE GAME</button></section>
-<section class="launch-card"><div class="launch-icon">⌁</div><h2>Verbind met tv</h2><p>Vul de zescijferige code in die op je tv staat.</p><input id="homeTvCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="Tv-koppelcode"><button class="primary" id="homeJoinTv">VERBIND MET TV</button><p class="sub" id="homeJoinStatus">Of scan de QR-code met je camera.</p></section>
+<section class="launch-card launch-local"><div class="launch-icon">▶</div><h2>Speel op dit apparaat</h2><p>Start Mount Chef direct op dit scherm.</p><button class="primary" id="openLocalGame">SPEEL DE GAME</button></section>
+<section class="launch-card launch-tv"><div class="launch-icon">▣</div><h2>Verbind met je telefoon</h2><p>Toon op dit scherm een QR-code en koppelcode.</p><button class="primary" id="showTvQr">TOON QR-CODE</button></section>
+<section class="launch-card launch-phone"><div class="launch-icon">⌁</div><h2>Verbind met je tv</h2><p>Vul de zescijferige code van je tv in.</p><input id="homeTvCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="Tv-koppelcode"><button class="primary" id="homeJoinTv">VERBIND MET TV</button><p class="sub" id="homeJoinStatus">Of scan de QR-code met je camera.</p></section>
 </div>
 <footer class="launch-footer"><button id="castHelp">SCHERM CASTEN VIA GOOGLE HOME</button><button id="openSettings">INSTELLINGEN</button><button id="openHelp">UITLEG</button><button id="menuMusic">♫ MUZIEK AAN</button></footer>
 </div></section>
