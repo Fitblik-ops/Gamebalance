@@ -126,7 +126,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     const { page, errors } = await open(ctx, base, { onboarded: false });
     await page.waitForTimeout(800);
     // Stuur automatisch naar het volgende poortje.
-    await page.evaluate(() => { const mc = window.__mountChef; mc.input.read = () => { const s = mc.game.state; const n = s.gates.filter(g => !g.passed).sort((a, b) => b.z - a.z)[0]; if (!n) return { lr: 0, fb: 0 }; return { lr: Math.max(-1, Math.min(1, n.x / (4.7 * (0.9 + s.speed / 38)))), fb: 0 }; }; });
+    await page.evaluate(() => { const mc = window.__mountChef; mc.input.read = () => { const s = mc.game.state; const n = s.gates.filter(g => !g.passed).sort((a, b) => b.z - a.z)[0]; if (!n) return { lr: 0, fb: 0 }; return { lr: Math.max(-1, Math.min(1, n.x / 5.9)), fb: 0 }; }; });
     await page.click('#openLocalGame');
     await page.waitForTimeout(600);
     check(await page.evaluate(() => window.__mountChef.game.state.practice), 'eerste keer start een oefenronde');
@@ -182,9 +182,16 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await stand(5000, -14);
     check((await tv.page.textContent('#tvRangeText')).includes('rechts'), 'tv vraagt na links om rechts te kantelen');
     await stand(5000, 18);
+    check((await tv.page.textContent('#tvRangeText')).includes('voren'), 'daarna naar voren');
+    const standFB = async (ms, beta) => { const n = Math.round(ms / 50); for (let i = 0; i < n; i++) { await orient(beta + Math.sin(i * 1.7) * 1.2, Math.sin(i * 2.3) * 1.2); await phone.page.waitForTimeout(50); } };
+    await standFB(5000, 12);
+    check((await tv.page.textContent('#tvRangeText')).includes('achteren'), 'daarna naar achteren');
+    await standFB(5000, -10);
     await phone.page.waitForTimeout(500);
     check((await tv.page.textContent('#tvRangeText')).includes('Links'), `tv toont de uitslag (${await tv.page.textContent('#tvRangeText')})`);
-    await stand(5200);
+    const fbTilt = await phone.page.evaluate(() => window.__mountChef.input.settings.maxTiltFB);
+    check(fbTilt >= 2 && fbTilt <= 10, `kantelhoek voor/achter aangepast (${fbTilt}°)`);
+    await stand(8200);
     check(await visible(phone.page, '#controllerMain'), 'telefoon toont bediening na meting');
     check((await tv.page.textContent('#tvRangeStep')).includes('✓'), 'tv ziet dat kantelbereik gemeten is');
     const maxTilt = await phone.page.evaluate(() => window.__mountChef.input.settings.maxTilt);
@@ -258,6 +265,22 @@ const inViewport = (page, sel) => page.evaluate(s => {
     // Direct daarna mag dezelfde knop niets doen: eerst recht staan.
     await standTilt(2500, -16);
     check(await visible(tv.page, '#tvReady') && await phase() === 'idle', 'knop schiet niet door naar het volgende scherm');
+    // Kookboek via het board: eerst recht staan, dan links vasthouden.
+    await stand(800);
+    await standTilt(2500, 0, -16);
+    check(await visible(tv.page, '#cookbook'), "'links' in tv-menu opent het kookboek");
+    await stand(800);
+    await tv.page.screenshot({ path: `${OUT}/tv-cookbook.png` });
+    await standTilt(2500, -16);
+    check(await visible(tv.page, '#tvReady'), "'achter' in kookboek = terug");
+    // Meer → Uitleg: ringen mogen niet over de tekst vallen.
+    await stand(800);
+    await standTilt(2500, -16);
+    await stand(800);
+    await standTilt(2500, 16);
+    check(await visible(tv.page, '#help'), "'Meer' → 'Uitleg' opent de uitleg");
+    await stand(600);
+    await tv.page.screenshot({ path: `${OUT}/tv-help.png` });
     await phone.page.click('#disconnectTv');
     await tv.page.waitForTimeout(900);
     check(await visible(tv.page, '#pairScreen'), 'tv gaat terug naar koppelscherm na verbreken');

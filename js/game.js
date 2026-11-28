@@ -1,5 +1,5 @@
 // Pure spellogica: geen DOM, geen Three.js. Zo is de balans los te testen (zie tools/sim.mjs).
-import { GAME, GATES, PATTERNS, DIFFICULTY, COMBO, PISTE, SPEED, STEER, PRACTICE, ASSIST } from './config.js';
+import { GAME, GATES, PATTERNS, DIFFICULTY, COMBO, PISTE, SPEED, STEER, PRACTICE, ASSIST, EASY } from './config.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -28,6 +28,8 @@ export function createGame(rng = Math.random) {
     bestStreak: 0,
     distance: 0,
     practice: false,
+    easy: false,     // super easy: leunen = met vaste snelheid opzij
+    vx: 0,
     gates: [],
   };
   let pattern = null;
@@ -74,7 +76,7 @@ export function createGame(rng = Math.random) {
     Object.assign(state, {
       running: false, finished: false, score: 0, time: GAME.runSeconds, speed: SPEED.base,
       boardX: 0, roll: 0, pitch: 0, level: DIFFICULTY.min, hits: 0, perfects: 0, misses: 0,
-      streak: 0, bestStreak: 0, distance: 0, practice: false,
+      streak: 0, bestStreak: 0, distance: 0, practice: false, vx: 0,
     });
     pattern = null;
     state.gates = [];
@@ -133,6 +135,13 @@ export function createGame(rng = Math.random) {
     return p;
   }
 
+  // Het eerstvolgende ingrediënt binnen het bereik van de stuurhulp.
+  function nextAhead() {
+    let next = null;
+    for (const g of state.gates) if (!g.passed && g.z > GATES.passZ - ASSIST.lookAhead && (!next || g.z > next.z)) next = g;
+    return next;
+  }
+
   // input: { lr: -1..1, fb: -1..1 }. Geeft een lijst gebeurtenissen terug voor UI en audio.
   function step(dt, input) {
     const events = [];
@@ -140,19 +149,29 @@ export function createGame(rng = Math.random) {
     const lr = clamp(input.lr || 0, -1, 1);
     const fb = clamp(input.fb || 0, -1, 1);
 
-    const targetSpeed = state.practice ? PRACTICE.speed : SPEED.base + clamp(fb, -SPEED.fbClamp, SPEED.fbClamp) * SPEED.fbRange;
+    const targetSpeed = state.practice ? PRACTICE.speed : state.easy ? SPEED.base : SPEED.base + clamp(fb, -SPEED.fbClamp, SPEED.fbClamp) * SPEED.fbRange;
     state.speed += (targetSpeed - state.speed) * Math.min(1, dt * SPEED.response);
 
-    const steer = lr * (STEER.speedGainBase + state.speed / STEER.speedGainDiv);
-    let targetX = clamp(steer * STEER.range, -PISTE.halfWidth, PISTE.halfWidth);
+    let targetX = clamp(lr * STEER.range, -PISTE.halfWidth, PISTE.halfWidth);
     // Stuurhulp: trek de koers naar het eerstvolgende ingrediënt als je die kant op stuurt.
     const help = state.practice ? ASSIST.start : lerp(ASSIST.start, ASSIST.end, progress());
-    if (help > 0 && Math.abs(lr) >= ASSIST.minInput) {
-      let next = null;
-      for (const g of state.gates) if (!g.passed && g.z > GATES.passZ - ASSIST.lookAhead && (!next || g.z > next.z)) next = g;
+    if (state.easy) {
+      // Super easy: richting telt, niet hoe ver je leunt.
+      const dir = Math.abs(lr) >= EASY.threshold ? Math.sign(lr) : 0;
+      let want = dir * EASY.speed;
+      // Sta je recht en ligt er een ingrediënt vlakbij je koers? Dan glijd je er vanzelf naartoe.
+      if (!dir) {
+        const next = nextAhead();
+        if (next && Math.abs(next.x - state.boardX) < ASSIST.radius) want = clamp((next.x - state.boardX) * 3, -EASY.speed, EASY.speed);
+      }
+      state.vx += (want - state.vx) * Math.min(1, dt * EASY.response);
+      targetX = clamp(state.boardX + state.vx * dt, -PISTE.halfWidth, PISTE.halfWidth);
+    } else if (help > 0 && Math.abs(lr) >= ASSIST.minInput) {
+      const next = nextAhead();
       if (next && Math.abs(next.x - targetX) < ASSIST.radius) targetX += (next.x - targetX) * help;
     }
-    state.boardX += (targetX - state.boardX) * Math.min(1, dt * (STEER.followBase + state.speed * STEER.followPerSpeed));
+    if (state.easy) state.boardX = targetX;
+    else state.boardX += (targetX - state.boardX) * Math.min(1, dt * (STEER.followBase + state.speed * STEER.followPerSpeed));
     state.roll += (-lr * STEER.rollAmount - state.roll) * Math.min(1, dt * STEER.rollResponse);
     state.pitch += (fb * STEER.pitchAmount - state.pitch) * Math.min(1, dt * STEER.pitchResponse);
 

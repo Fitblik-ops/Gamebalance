@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.8.0 – Kookboek, super easy en minder tekst (2026-11-28)
+
+- Kookboek in het hoofdmenu (en op de tv via 'links'): alle gerechten met beste score en hoe vaak gekookt. Gekookte gerechten kun je opnieuw spelen om je score per gerecht te verbeteren. De beste score telt alleen als het gerecht lukt.
+- Super easy: geen balans nodig. Leun je naar een kant, dan schuift de kok met vaste snelheid die kant op. Sta je recht vlak bij een ingrediënt, dan glijdt hij er vanzelf heen. De snelheid ligt vast. Aan/uit via 'rechts' in het tv-menu of in de instellingen.
+- Tv-menu: voor = Start, links = Kookboek, rechts = Super easy, achter = Meer (uitleg, kantelbereik, muziek).
+- Kantelbereik meten nu in vier richtingen: links, rechts, voor en achter, elk 5 seconden. Voor/achter krijgt een eigen kantelhoek (ook als schuifje in de instellingen).
+- Rustiger sturen: de stuurverhouding hangt niet meer af van je snelheid, en volle uitslag ligt bij je volledig gemeten bereik in plaats van 80%.
+- Ingrediënten liggen in het begin verder uit elkaar (26 in plaats van 19).
+- De kok staat regular (linkervoet voor).
+- Kantelringen vallen niet meer over tekst: buiten het spel krijgen schermen ruimte aan de randen.
+- Veel minder tekst: slogans weg, startscherm met korte kaarten, uitleg als lijstje met iconen, korter koppel- en controllerscherm.
+
 ## 2.7.0 – Mooiere berg (2026-11-28)
 
 - Lucht met een verloop van diepblauw naar licht bij de horizon; de nevel heeft dezelfde kleur, zodat alles in elkaar overloopt.

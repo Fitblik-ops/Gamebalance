@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.7.0';
+export const VERSION = '2.8.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -16,7 +16,7 @@ export const GATES = {
   passZ: 2.7,          // hier wordt een poortje beoordeeld
   recycleZ: 8,         // hier wordt een poortje naar achteren verplaatst
   // Afstand tussen poortjes (wereld-eenheden), korter naarmate het niveau stijgt
-  gapStart: 19,
+  gapStart: 26,
   gapEnd: 9,
   // Hoe ver poortjes uit het midden mogen staan, breder naarmate het niveau stijgt
   ampStart: 1.6,
@@ -61,9 +61,7 @@ export const SPEED = {
 };
 
 export const STEER = {
-  range: 4.7,        // maximale zijwaartse positie van het board
-  speedGainBase: 0.9,
-  speedGainDiv: 38,
+  range: 5.9,        // zijwaartse positie bij volle uitslag (niet meer afhankelijk van snelheid)
   followBase: 2.6,
   followPerSpeed: 0.035,
   rollAmount: 0.24,
@@ -83,26 +81,34 @@ export const ASSIST = {
   minInput: 0.08,  // je moet zelf sturen
 };
 
+// Super easy: geen balans nodig. Leun je voorbij de drempel naar een kant, dan schuift de kok
+// met vaste snelheid die kant op; sta je recht, dan blijft hij waar hij is. Snelheid ligt vast.
+export const EASY = {
+  threshold: 0.3,  // hoe ver je moet leunen (deel van de volle uitslag)
+  speed: 4.2,      // zijwaartse snelheid in wereld-eenheden per seconde
+  response: 9,     // hoe snel hij op gang komt en stopt
+};
+
 export const INPUT = {
   // Smoothing was oorspronkelijk per frame bij 30 fps; we rekenen het tijdgebaseerd om.
   smoothingReferenceFps: 30,
   keyboardRamp: 6,        // hoe snel toetsenbordinvoer naar volle uitslag gaat (per seconde)
-  rangeMeasureSeconds: 10, // duur van de bereikmeting (eerst links, dan rechts)
+  rangeMeasureSeconds: 20, // duur van de bereikmeting (5 s links, rechts, voor en achter)
   rangeReadySeconds: 1.5, // zo lang moet iemand op het board staan voordat het aftellen begint
   rangePrepSeconds: 5,    // aftellen voordat het meten begint
-  rangeUse: 0.8,          // volle uitslag bij 80% van het gemeten bereik
+  rangeUse: 1.0,          // volle uitslag bij het volledig gemeten bereik
 };
 
 export const SENSOR_DEFAULTS = {
-  lrSens: 0.8, fbSens: 0.55, dead: 3.5, smooth: 65, maxTilt: 22,
+  lrSens: 0.8, fbSens: 0.55, dead: 3.5, smooth: 65, maxTilt: 22, maxTiltFB: 22,
   invertLR: false, invertFB: false, swapAxes: false,
 };
 
 // Stabilisatie is lager dan in 1.x: directe respons is belangrijker dan vloeiendheid.
 export const PRESETS = {
-  easy: { lrSens: 0.8, fbSens: 0.55, dead: 3.5, smooth: 65, maxTilt: 22 },
-  normal: { lrSens: 1.0, fbSens: 0.75, dead: 2.5, smooth: 55, maxTilt: 18 },
-  pro: { lrSens: 1.2, fbSens: 1.0, dead: 1.5, smooth: 40, maxTilt: 15 },
+  easy: { lrSens: 0.8, fbSens: 0.55, dead: 3.5, smooth: 65, maxTilt: 22, maxTiltFB: 22 },
+  normal: { lrSens: 1.0, fbSens: 0.75, dead: 2.5, smooth: 55, maxTilt: 18, maxTiltFB: 18 },
+  pro: { lrSens: 1.2, fbSens: 1.0, dead: 1.5, smooth: 40, maxTilt: 15, maxTiltFB: 15 },
 };
 
 // Verhoog dit getal als bewaarde instellingen van spelers opnieuw op een profiel moeten worden gezet.

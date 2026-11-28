@@ -33,8 +33,31 @@ export const RECIPES = [
 ];
 
 const BOOK_KEY = 'mountChefCookbook';
+const BEST_KEY = 'mountChefDishBest';
 
 export function loadCookbook() { return load(BOOK_KEY, {}) || {}; }
+export function loadDishBest() { return load(BEST_KEY, {}) || {}; }
+
+// Bewaart de score van een afdaling bij het gerecht. Geeft { best, previous, isBest } terug.
+export function saveDishScore(id, score) {
+  const all = loadDishBest();
+  const previous = all[id] || 0;
+  const isBest = score > previous;
+  if (isBest) { all[id] = score; save(BEST_KEY, all); }
+  return { best: Math.max(previous, score), previous, isBest };
+}
+
+// Welke gerechten je kunt spelen: alles wat je al gekookt hebt, plus het eerstvolgende nieuwe.
+export function dishList(book = loadCookbook(), best = loadDishBest()) {
+  const next = pickRecipe(book);
+  return RECIPES.map(r => ({
+    recipe: r,
+    cooked: book[r.id] || 0,
+    best: best[r.id] || 0,
+    playable: !!book[r.id] || r.id === next.id,
+    isNext: !book[r.id] && r.id === next.id,
+  }));
+}
 
 // Het eerstvolgende recept dat nog niet gekookt is; daarna het minst vaak gekookte.
 export function pickRecipe(book = loadCookbook()) {

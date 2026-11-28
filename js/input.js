@@ -107,40 +107,44 @@ export function createInput() {
     return { x: x * (settings.invertLR ? -1 : 1), y: y * (settings.invertFB ? -1 : 1) };
   }
 
-  // Meet hoe ver de speler naar links en naar rechts kan kantelen, en zet de maximale kantelhoek
-  // op de zwakste kant, zodat beide randen van de piste haalbaar zijn.
-  // onTick krijgt { t (0..1), current (graden), left, right, max (graden, huidige kant) }.
+  // Meet hoe ver de speler kan kantelen: links, rechts, voor en achter (elk een kwart van de tijd).
+  // Links/rechts en voor/achter krijgen elk een eigen maximale kantelhoek, op basis van de zwakste kant,
+  // zodat je alle randen haalt. onTick krijgt { t (0..1), side, current, max } voor de huidige kant.
+  const SIDES = ['left', 'right', 'forward', 'back'];
   function measureRange(onTick, seconds = INPUT.rangeMeasureSeconds) {
     return new Promise(resolve => {
       const ms = seconds * 1000;
       const t0 = performance.now();
-      let left = 0, right = 0;
+      const m = { left: 0, right: 0, forward: 0, back: 0 };
       const timer = setInterval(() => {
-        const { x } = tiltDegrees();
-        if (x < 0) left = Math.max(left, -x); else right = Math.max(right, x);
+        const { x, y } = tiltDegrees();
         const t = Math.min(1, (performance.now() - t0) / ms);
-        onTick?.({ t, current: x, left, right, max: Math.max(left, right) });
+        const side = SIDES[Math.min(3, Math.floor(t * 4))];
+        // Alleen de kant die we nu vragen telt, zodat per ongeluk wiebelen de andere kanten niet vervuilt.
+        const v = { left: -x, right: x, forward: y, back: -y }[side];
+        m[side] = Math.max(m[side], v);
+        onTick?.({ t, side, current: side === 'left' || side === 'right' ? x : y, max: m[side], ...m });
         if (t >= 1) {
           clearInterval(timer);
-          const weakest = Math.min(left, right);
-          // Te weinig beweging gemeten: niets aanpassen.
-          if (weakest < 4) return resolve({ ok: false, left, right, max: weakest });
-          const maxTilt = tiltForRange(weakest);
-          setSetting('maxTilt', maxTilt);
-          resolve({ ok: true, left, right, max: weakest, maxTilt, fullAt: Math.round(weakest * INPUT.rangeUse) });
+          const lr = Math.min(m.left, m.right);
+          const fb = Math.min(m.forward, m.back);
+          const res = { ...m, ok: lr >= 4, okFB: fb >= 3, max: lr };
+          if (res.ok) { res.maxTilt = tiltFor(lr, settings.lrSens); res.fullAt = Math.round(lr * INPUT.rangeUse); setSetting('maxTilt', res.maxTilt); }
+          if (res.okFB) { res.maxTiltFB = tiltFor(fb, settings.fbSens); res.fullAtFB = Math.round(fb * INPUT.rangeUse); setSetting('maxTiltFB', res.maxTiltFB); }
+          resolve(res);
         }
       }, 50);
     });
   }
   // Volle uitslag bij rangeUse × het gemeten bereik, rekening houdend met dode zone en gevoeligheid.
-  function tiltForRange(deg) {
-    return Math.round(Math.max(2, Math.min(45, (deg * INPUT.rangeUse - settings.dead) * settings.lrSens)));
+  function tiltFor(deg, sens) {
+    return Math.round(Math.max(2, Math.min(45, (deg * INPUT.rangeUse - settings.dead) * sens)));
   }
 
   function updateSensor(dt) {
     let { x: g, y: b } = tiltDegrees();
     g = deadzone(g, settings.dead) * settings.lrSens / settings.maxTilt;
-    b = deadzone(b, settings.dead) * settings.fbSens / settings.maxTilt;
+    b = deadzone(b, settings.dead) * settings.fbSens / (settings.maxTiltFB || settings.maxTilt);
     // Tijdgebaseerde smoothing, gelijkwaardig aan de oude per-frame-waarde bij 30 fps.
     const perFrame = Math.max(0.03, 1 - settings.smooth / 100);
     const a = 1 - Math.pow(1 - perFrame, dt * INPUT.smoothingReferenceFps);

@@ -2,7 +2,7 @@
 // Gebruik: node tools/sim.mjs [aantal runs]
 // Doel: stilstaan moet duidelijk slechter scoren dan goed spelen.
 import { createGame } from '../js/game.js';
-import { GAME } from '../js/config.js';
+import { GAME, STEER } from '../js/config.js';
 
 const RUNS = Number(process.argv[2]) || 1000;
 const DT = 1 / 60;
@@ -14,23 +14,28 @@ const players = {
     const next = s.gates.filter(g => !g.passed).sort((a, b) => b.z - a.z)[0];
     if (!next) return { lr: 0, fb: 0.8 };
     // Stuur rechtstreeks naar de positie van het poortje (benadering van de inverse besturing).
-    const gain = 0.9 + s.speed / 38;
-    return { lr: Math.max(-1, Math.min(1, next.x / (4.7 * gain))), fb: 0.8 };
+    return { lr: Math.max(-1, Math.min(1, next.x / STEER.range)), fb: 0.8 };
   },
   // Een redelijke thuisspeler: kijkt pas vooruit als het poortje dichtbij is, stuurt met ruis, neutrale snelheid.
   thuisspeler: (s, rng) => {
     const next = s.gates.filter(g => !g.passed && g.z > -16).sort((a, b) => b.z - a.z)[0];
     if (!next) return { lr: 0, fb: 0 };
-    const gain = 0.9 + s.speed / 38;
     // Balansfout: langzaam slingeren rond het doel, zoals op een echt board.
     const wobble = Math.sin(s.distance * 0.37) * 0.12 + Math.sin(s.distance * 0.11 + 1) * 0.08;
-    return { lr: Math.max(-1, Math.min(1, next.x / (4.7 * gain) + wobble)), fb: 0 };
+    return { lr: Math.max(-1, Math.min(1, next.x / STEER.range + wobble)), fb: 0 };
   },
   // Zoals de thuisspeler, maar met het snelle gewiebel van een echt balance board erbovenop.
   wiebelig: (s, rng) => {
     const p = players.thuisspeler(s, rng);
     const jitter = Math.sin(s.distance * 1.9) * 0.14 + Math.sin(s.distance * 3.3 + 2) * 0.09;
     return { lr: Math.max(-1, Math.min(1, p.lr + jitter)), fb: Math.sin(s.distance * 0.8) * 0.3 };
+  },
+  // Super easy: leunt naar de kant van het ingrediënt en staat recht als hij erboven zit.
+  supereasy: (s) => {
+    const next = s.gates.filter(g => !g.passed && g.z > -16).sort((a, b) => b.z - a.z)[0];
+    if (!next) return { lr: 0, fb: 0 };
+    const dx = next.x - s.boardX;
+    return { lr: Math.abs(dx) > 1.2 ? Math.sign(dx) * 0.6 : 0, fb: 0 }; // stopt met leunen als hij dichtbij is
   },
   slordig: (s, rng) => {
     const p = players.perfect(s);
@@ -40,8 +45,7 @@ const players = {
     // Reageert pas als het poortje dichtbij is.
     const next = s.gates.filter(g => !g.passed && g.z > -12).sort((a, b) => b.z - a.z)[0];
     if (!next) return { lr: 0, fb: 0 };
-    const gain = 0.9 + s.speed / 38;
-    return { lr: Math.max(-1, Math.min(1, next.x / (4.7 * gain))), fb: 0 };
+    return { lr: Math.max(-1, Math.min(1, next.x / STEER.range)), fb: 0 };
   },
 };
 
@@ -54,7 +58,7 @@ function mulberry(seed) {
   };
 }
 
-const DELAYS = { thuisspeler: 0.35, wiebelig: 0.35, slordig: 0.25 };
+const DELAYS = { thuisspeler: 0.35, wiebelig: 0.35, supereasy: 0.35, slordig: 0.25 };
 
 const rows = [];
 for (const [name, play] of Object.entries(players)) {
@@ -63,6 +67,7 @@ for (const [name, play] of Object.entries(players)) {
     const rng = mulberry(r + 1);
     const game = createGame(rng);
     game.start();
+    game.state.easy = name === 'supereasy';
     let fin = null;
     // Menselijke reactietijd: de invoer komt pas na `delay` seconden aan.
     const delay = DELAYS[name] || 0;

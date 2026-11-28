@@ -2,7 +2,7 @@
 import { NET, PRESENCE, GAME, INPUT } from './config.js';
 import { createPresence } from './presence.js';
 import { createTiltMenu } from './tiltmenu.js';
-import { createKitchen, pickRecipe, loadCookbook, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
+import { createKitchen, pickRecipe, loadCookbook, loadDishBest, saveDishScore, dishList, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
 import { load, save } from './storage.js';
 import { createGame, multiplierFor } from './game.js';
 import { createInput } from './input.js';
@@ -10,7 +10,7 @@ import { createAudio } from './audio.js';
 import { makeCode, host, join } from './net.js';
 
 const $ = id => document.getElementById(id);
-const SCREENS = ['home', 'settings', 'help', 'gameScreen', 'castGuide', 'pairScreen', 'tvReady', 'controllerScreen'];
+const SCREENS = ['home', 'settings', 'help', 'cookbook', 'gameScreen', 'castGuide', 'pairScreen', 'tvReady', 'controllerScreen'];
 
 const input = createInput();
 const audio = createAudio();
@@ -22,8 +22,10 @@ const tiltMenu = createTiltMenu(document.getElementById('tiltMenu'));
 let kitchen = null;
 const emojiFor = item => (!item ? null : item === 'bonus' ? BONUS.emoji : item === 'oefen' ? '🍎' : INGREDIENTS[item]?.emoji || null);
 
+// Gekozen gerecht uit het kookboek (opnieuw spelen); null = het eerstvolgende nieuwe gerecht.
+let chosenRecipe = null;
 function newKitchen() {
-  kitchen = createKitchen(pickRecipe());
+  kitchen = createKitchen(chosenRecipe || pickRecipe());
   game.setItemProvider(kitchen.nextItem);
   renderRecipe();
 }
@@ -91,8 +93,8 @@ $('gameEngineBack').onclick = () => { $('gameEngineError').classList.remove('sho
 $('gameEngineRetry').onclick = () => location.reload();
 
 // ---------- Instellingen ----------
-const SLIDERS = { lrSens: v => v.toFixed(1) + '×', fbSens: v => v.toFixed(1) + '×', dead: v => v + '°', smooth: v => v + '%', maxTilt: v => v + '°' };
-const LABELS = { lrSens: 'lrVal', fbSens: 'fbVal', dead: 'deadVal', smooth: 'smoothVal', maxTilt: 'maxVal' };
+const SLIDERS = { lrSens: v => v.toFixed(1) + '×', fbSens: v => v.toFixed(1) + '×', dead: v => v + '°', smooth: v => v + '%', maxTilt: v => v + '°', maxTiltFB: v => v + '°' };
+const LABELS = { lrSens: 'lrVal', fbSens: 'fbVal', dead: 'deadVal', smooth: 'smoothVal', maxTilt: 'maxVal', maxTiltFB: 'maxFBVal' };
 const CHECKS = ['invertLR', 'invertFB', 'swapAxes'];
 
 function renderSettings() {
@@ -143,10 +145,10 @@ input.onSensorData(({ first }) => {
   if (!first) return;
   $('calibrate').disabled = false;
   $('measureRange').disabled = false;
-  sensorStatus('Sensor verbonden ✓ · Leg je telefoon horizontaal en leg de kalibratie vast.');
+  sensorStatus('Sensor ✓ · Leg je telefoon plat en kalibreer.');
   if (role === 'controller') {
     $('controllerCalibrate').disabled = false;
-    $('controllerCalStatus').textContent = 'Sensor verbonden ✓ Leg je telefoon horizontaal.';
+    $('controllerCalStatus').textContent = 'Sensor ✓';
     controllerStep(input.sensor.calibrated ? 'main' : 'cal');
     link?.send({ type: 'sensor', connected: true });
   }
@@ -154,8 +156,8 @@ input.onSensorData(({ first }) => {
 
 function calibrate() {
   if (!input.calibrate()) { sensorStatus('Verbind eerst de sensor.'); return; }
-  sensorStatus('Gekalibreerd en automatisch opgeslagen ✓');
-  $('calibrationSaved').textContent = 'Kalibratie opgeslagen ✓ · Bij opnieuw kalibreren wordt deze automatisch vervangen.';
+  sensorStatus('Gekalibreerd ✓');
+  $('calibrationSaved').textContent = '';
   if (role === 'controller') {
     show('controllerScreen');
     link?.send({ type: 'calibrated', done: true });
@@ -174,14 +176,23 @@ function setMeter(fillId, maxId, current, max) {
 }
 
 let rangeBusy = false;
+const SIDE_WORD = { left: 'links', right: 'rechts', forward: 'voren', back: 'achteren' };
+const SIDE_TITLE = { left: '← Kantel naar links', right: 'Kantel naar rechts →', forward: '↑ Kantel naar voren', back: '↓ Kantel naar achteren' };
+function rangeSummary(r) {
+  const parts = [`Links ${Math.round(r.left)}°, rechts ${Math.round(r.right)}°, voor ${Math.round(r.forward)}°, achter ${Math.round(r.back)}°.`];
+  parts.push(`Bij ${r.fullAt}° opzij ben je aan de rand van de piste.`);
+  if (r.okFB) parts.push(`Voor/achter: volle uitslag bij ${r.fullAtFB}°.`);
+  else parts.push('Voor/achter te weinig gemeten; daar blijft de standaard staan.');
+  return parts.join(' ');
+}
 $('measureRange').onclick = async () => {
   if (rangeBusy || !input.sensor.receiving) return;
   rangeBusy = true;
   $('measureRange').disabled = true;
-  $('rangeStatus').textContent = 'Kantel eerst 5 seconden rustig naar links, daarna naar rechts…';
-  const res = await input.measureRange(({ current, max }) => setMeter('rangeMeter', 'rangeMeterMax', current, max));
+  $('rangeStatus').textContent = 'Kantel steeds 5 seconden rustig: links, rechts, voor, achter…';
+  const res = await input.measureRange(({ side, current, max }) => { $('rangeStatus').textContent = 'Kantel nu rustig naar ' + SIDE_WORD[side] + '…'; setMeter('rangeMeter', 'rangeMeterMax', current, max); });
   $('rangeStatus').textContent = res.ok
-    ? `Links ${Math.round(res.left)}°, rechts ${Math.round(res.right)}°. Bij ${res.fullAt}° kantelen ben je aan de rand van de piste (maximale kantelhoek ${res.maxTilt}°).`
+    ? rangeSummary(res)
     : 'Te weinig beweging gemeten. Probeer het opnieuw en kantel verder.';
   renderSettings();
   $('measureRange').disabled = false;
@@ -231,7 +242,7 @@ function startControllerRange() {
     if (stillFor >= 1.5) { $('controllerRangeReady').hidden = false; wait(); return; }
     if (ticks++ % 10 !== 0) return; // één keer per seconde
     if (left > 0) {
-      say('Sta rustig', `Mooi, je staat. Over ${left} seconden kantel je eerst naar links, daarna naar rechts.`, { phase: 'prep', left });
+      say('Sta rustig', `Mooi, je staat. Over ${left} seconden kantel je steeds 5 seconden: links, rechts, voor en achter.`, { phase: 'prep', left });
       left--;
       return;
     }
@@ -245,21 +256,20 @@ function startControllerRange() {
     let side = null;
     input.measureRange(r => {
       if (cancelled) return;
-      const now = r.t < 0.5 ? 'left' : 'right';
+      const now = r.side;
       if (now !== side) {
         side = now;
-        audio.tone(now === 'left' ? 523 : 659, 0.15, 'triangle', 0.05);
-        $('controllerRangeTitle').textContent = now === 'left' ? '← Kantel naar links' : 'Kantel naar rechts →';
-        $('controllerRangeText').textContent = 'Langzaam, zo ver als je veilig kunt. Houd het even vast en kom terug.';
+        audio.tone({ left: 523, right: 587, forward: 659, back: 698 }[now], 0.15, 'triangle', 0.05);
+        $('controllerRangeTitle').textContent = SIDE_TITLE[now];
+        $('controllerRangeText').textContent = 'Langzaam, zo ver als je veilig kunt. Houd het even vast en kom terug naar het midden.';
       }
-      const max = now === 'left' ? r.left : r.right;
-      setMeter('controllerRangeMeter', 'controllerRangeMax', r.current, max);
-      link?.send({ type: 'range', phase: 'measure', side: now, current: r.current, max });
+      setMeter('controllerRangeMeter', 'controllerRangeMax', r.current, r.max);
+      link?.send({ type: 'range', phase: 'measure', side: now, current: r.current, max: r.max });
     }).then(res => {
       if (cancelled) return;
       // 3. Uitslag laten zien, dan pas verder.
       const text = res.ok
-        ? `Links ${Math.round(res.left)}°, rechts ${Math.round(res.right)}°. Bij ${res.fullAt}° kantelen ben je nu aan de rand van de piste.`
+        ? rangeSummary(res)
         : 'We hebben te weinig beweging gemeten. De standaardinstelling blijft staan; meet later opnieuw vanuit het menu.';
       say(res.ok ? 'Gemeten ✓' : 'Niet gelukt', text, { phase: 'result', ok: res.ok, text });
       renderSettings();
@@ -267,7 +277,7 @@ function startControllerRange() {
         if (cancelled) return;
         link?.send({ type: 'rangeDone', ok: res.ok, max: res.max });
         finishControllerRange();
-      }, 5000);
+      }, 8000);
     });
   }
 }
@@ -339,6 +349,7 @@ let tvHandsfreeReady = false;
 let remoteAct = null;
 let remoteActAt = 0;
 let rangeOnTv = false;
+let tvMore = false; // tv-menu: tweede laag met uitleg, kantelbereik en muziek
 
 function setPhase(p) {
   phase = p;
@@ -364,6 +375,7 @@ function prepareRun() {
   audio.ready();
   newKitchen();
   game.reset();
+  game.state.easy = superEasy();
   $('practiceHint').hidden = true;
   $('recipeCard').hidden = needsPractice();
   $('dishBanner').classList.remove('show');
@@ -500,6 +512,7 @@ function stopToMenu() {
   $('pauseOverlay').classList.remove('show');
   $('finishOverlay').classList.remove('show');
   setPhase('idle');
+  chosenRecipe = null;
   show('home');
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch { /* */ }
 }
@@ -516,6 +529,8 @@ function onPresence(ev) {
 function toBoardMenu() {
   resetGameView();
   setPhase('idle');
+  chosenRecipe = null;
+  tvMore = false;
   if (role === 'tv') { show('tvReady'); $('tvReady').classList.add('title-only'); }
   else show('home');
 }
@@ -526,14 +541,31 @@ function menuOptions() {
   const scr = activeScreen();
   const music = [audio.musicOn ? 'Muziek uit' : 'Muziek aan', () => audio.setMusic(!audio.musicOn)];
   if (role === 'tv' && scr === 'tvReady' && phase === 'idle' && !rangeOnTv) {
+    if (tvMore) {
+      return {
+        up: ['Uitleg', () => show('help')],
+        left: ['Kantelbereik meten', () => { tvMore = false; link?.send({ type: 'remeasure' }); }],
+        right: music,
+        down: ['Terug', () => { tvMore = false; }],
+      };
+    }
     return {
-      up: ['Start afdaling', () => enterGame(true)],
-      left: ['Kantelbereik meten', () => link?.send({ type: 'remeasure' })],
-      right: music,
-      down: ['Uitleg', () => show('help')],
+      up: ['Start', () => { chosenRecipe = null; enterGame(true); }],
+      left: ['Kookboek', openCookbook],
+      right: [superEasy() ? 'Super easy: aan' : 'Super easy: uit', () => setSuperEasy(!superEasy())],
+      down: ['Meer', () => { tvMore = true; }],
     };
   }
   if (role === 'tv' && scr === 'help') return { down: ['Terug', () => show('tvReady')] };
+  if (role === 'tv' && scr === 'cookbook') {
+    const d = dishes[cbIndex];
+    return {
+      left: ['Vorige', () => moveCookbook(-1)],
+      right: ['Volgende', () => moveCookbook(1)],
+      ...(d?.playable ? { up: ['Speel ' + d.recipe.name, () => playDish(d.recipe)] } : {}),
+      down: ['Terug', () => show('tvReady')],
+    };
+  }
   if (scr === 'gameScreen' && (phase === 'paused' || phase === 'autoPaused')) {
     return {
       up: ['Verder', () => resumeRun(true)],
@@ -544,7 +576,7 @@ function menuOptions() {
   }
   if (scr === 'gameScreen' && phase === 'finished') {
     return {
-      up: ['Nieuwe afdaling', () => enterGame(true)],
+      up: [chosenRecipe ? 'Nog een keer' : 'Nieuwe afdaling', () => enterGame(true)],
       right: music,
       down: ['Menu', toBoardMenu],
     };
@@ -640,22 +672,25 @@ function renderLaunchStats() {
   $('launchStats').textContent = parts.join(' · ');
 }
 renderLaunchStats();
-function renderFinishDish() {
+function renderFinishDish(score) {
   if (!kitchen) { $('finishDish').textContent = ''; return; }
   const r = kitchen.recipe;
   const book = kitchen.saveToBook();
   const count = RECIPES.filter(x => book[x.id]).length;
+  // Beste score per gerecht telt alleen als het gerecht gelukt is.
+  const dish = kitchen.cooked ? saveDishScore(r.id, score) : null;
+  const best = dish ? (dish.isBest && dish.previous ? ` · 🏆 beste ooit (was ${dish.previous})` : dish.isBest ? '' : ` · beste ${dish.best}`) : '';
   if (kitchen.cooked) {
-    $('finishDish').innerHTML = `${r.emoji} <b>${r.name} gekookt!</b> · Kookboek ${count}/${RECIPES.length}`;
+    $('finishDish').innerHTML = `${r.emoji} <b>${r.name} ✓</b>${best} · 📖 ${count}/${RECIPES.length}`;
   } else {
     const p = kitchen.progress();
-    const left = Object.entries(r.needs).filter(([k, n]) => p.have[k] < n).map(([k, n]) => `${n - p.have[k]} ${INGREDIENTS[k].emoji}`).join(', ');
-    $('finishDish').innerHTML = `${r.emoji} ${r.name}: nog ${left} nodig · Kookboek ${count}/${RECIPES.length}`;
+    const left = Object.entries(r.needs).filter(([k, n]) => p.have[k] < n).map(([k, n]) => `${n - p.have[k]} ${INGREDIENTS[k].emoji}`).join(' ');
+    $('finishDish').innerHTML = `${r.emoji} ${r.name}: nog ${left} · 📖 ${count}/${RECIPES.length}`;
   }
 }
 
 function showFinish(ev) {
-  renderFinishDish();
+  renderFinishDish(ev.score);
   const prev = load(RECORD_KEY, null);
   const isRecord = ev.score > 0 && (!prev || ev.score > prev.score);
   if (isRecord) save(RECORD_KEY, { score: ev.score, date: new Date().toISOString().slice(0, 10) });
@@ -673,9 +708,9 @@ function showFinish(ev) {
   document.querySelector('.finish-card').classList.toggle('record', isRecord);
   const streak = registerPlayDay();
   $('finishStreak').hidden = streak < 1;
-  $('finishStreak').textContent = streak > 1 ? `🔥 ${streak} dagen op rij geoefend` : '🔥 Dag 1 van je oefenreeks. Kom morgen terug!';
+  $('finishStreak').textContent = streak > 1 ? `🔥 ${streak} dagen op rij` : '🔥 Dag 1';
   renderLaunchStats();
-  $('finishHint').textContent = handsfreeActive() ? 'Kies met je board: voor = nieuwe afdaling, achter = menu.' : '';
+  $('finishHint').textContent = '';
   $('finishOverlay').classList.add('show');
   audio.stopMusic();
   if (isRecord) audio.record(); else audio.finish();
@@ -699,7 +734,7 @@ window.addEventListener('keydown', e => {
 
 // ---------- Tv-modus (dit scherm is de host) ----------
 function tvStep(id, done) {
-  const labels = { tvPhoneStep: '1. Telefoon verbonden', tvSensorStep: '2. Sensor verbonden', tvCalStep: '3. Sensor gekalibreerd', tvRangeStep: '4. Kantelbereik gemeten' };
+  const labels = { tvPhoneStep: 'Telefoon', tvSensorStep: 'Sensor', tvCalStep: 'Kalibratie', tvRangeStep: 'Kantelbereik' };
   $(id).textContent = labels[id] + ' ' + (done ? '✓' : '○');
   if (done && id === 'tvRangeStep') {
     clearTimeout(tvTitleTimer);
@@ -800,12 +835,12 @@ function onTvData(d) {
       if (d.phase === 'wait') { $('tvRangeText').textContent = 'Leg je telefoon op het board en stap rustig op. Neem de tijd.'; setMeter('tvRangeMeter', 'tvRangeMax', 0, 0); }
       else if (d.phase === 'prep') { $('tvRangeText').textContent = `Sta rustig · over ${d.left} s kantel je naar links`; setMeter('tvRangeMeter', 'tvRangeMax', 0, 0); }
       else if (d.phase === 'result') { $('tvRangeText').textContent = String(d.text || ''); }
-      else { $('tvRangeText').textContent = d.side === 'right' ? 'Kantel langzaam naar rechts →' : '← Kantel langzaam naar links'; setMeter('tvRangeMeter', 'tvRangeMax', Number(d.current) || 0, Number(d.max) || 0); }
+      else { $('tvRangeText').textContent = SIDE_TITLE[d.side] || SIDE_TITLE.left; setMeter('tvRangeMeter', 'tvRangeMax', Number(d.current) || 0, Number(d.max) || 0); }
       break;
     case 'rangeDone':
       $('tvRange').hidden = true;
       tvStep('tvRangeStep', true);
-      if (d.skipped) $('tvRangeStep').textContent = '4. Kantelbereik overgeslagen ✓';
+      if (d.skipped) $('tvRangeStep').textContent = 'Kantelbereik overgeslagen';
       tvHandsfreeReady = true;
       rangeOnTv = false;
       break;
@@ -814,6 +849,7 @@ function onTvData(d) {
     case 'pause': if (phase === 'countdown') cancelCountdown(); else pauseRun(false); break;
     case 'resume': resumeRun(true); break;
     case 'music': audio.setMusic(!!d.enabled); break;
+    case 'easy': save(EASY_KEY, !!d.on); break;
     case 'sound': audio.setSound(!!d.enabled); break;
     case 'menu': resetGameView(); setPhase('idle'); show('tvReady'); break;
     case 'disconnect': resetGameView(); startTvPairing(); break;
@@ -907,7 +943,55 @@ $('disconnectTv').onclick = () => { link?.send({ type: 'disconnect' }); setTimeo
 
 // ---------- Overige navigatie ----------
 $('openHelp').onclick = () => show('help');
-$('helpBack').onclick = () => show('home');
+$('helpBack').onclick = () => show(role === 'tv' ? 'tvReady' : 'home');
+$('openCookbook').onclick = openCookbook;
+$('cookbookBack').onclick = () => show(role === 'tv' ? 'tvReady' : 'home');
+
+// ---------- Kookboek ----------
+let dishes = [];
+let cbIndex = 0;
+function openCookbook() {
+  dishes = dishList();
+  const next = dishes.findIndex(d => d.isNext);
+  cbIndex = Math.max(0, next >= 0 ? next : 0);
+  renderCookbook();
+  show('cookbook');
+}
+function moveCookbook(step) {
+  cbIndex = (cbIndex + step + dishes.length) % dishes.length;
+  renderCookbook();
+}
+function renderCookbook() {
+  const cooked = dishes.filter(d => d.cooked).length;
+  $('cbCount').textContent = `${cooked}/${dishes.length}`;
+  $('cbGrid').innerHTML = dishes.map((d, i) => {
+    const r = d.recipe;
+    const cls = ['cb-dish', d.cooked ? 'cooked' : '', d.playable ? '' : 'locked', d.isNext ? 'next' : '', i === cbIndex ? 'sel' : ''].join(' ');
+    const info = d.cooked ? `<b>🏆 ${d.best}</b><small>${d.cooked}× gekookt</small>` : d.isNext ? '<b>Nieuw</b>' : '<b>🔒</b>';
+    const items = Object.keys(r.needs).map(k => INGREDIENTS[k].emoji).join('');
+    return `<button class="${cls}" data-i="${i}"${d.playable ? '' : ' disabled'}><span class="cb-emoji">${d.playable ? r.emoji : '❔'}</span><span class="cb-name">${d.playable ? r.name : '???'}</span><span class="cb-items">${d.playable ? items : ''}</span><span class="cb-info">${info}</span></button>`;
+  }).join('');
+  $('cbGrid').querySelectorAll('button[data-i]').forEach(b => {
+    b.onclick = () => { const d = dishes[Number(b.dataset.i)]; if (d.playable) playDish(d.recipe); };
+  });
+  $('cbGrid').querySelector('.sel')?.scrollIntoView?.({ block: 'nearest' });
+}
+function playDish(recipe) {
+  chosenRecipe = recipe;
+  if (role !== 'tv') role = null;
+  enterGame(handsfreeActive());
+}
+
+// ---------- Super easy ----------
+const EASY_KEY = 'mountChefSuperEasy';
+const superEasy = () => !!load(EASY_KEY, false);
+function setSuperEasy(on) {
+  save(EASY_KEY, !!on);
+  $('superEasy').checked = !!on;
+  if (role === 'controller') link?.send({ type: 'easy', on: !!on });
+}
+$('superEasy').checked = superEasy();
+$('superEasy').addEventListener('change', e => setSuperEasy(e.target.checked));
 $('castHelp').onclick = () => show('castGuide');
 $('castBack').onclick = () => show('home');
 $('castStart').onclick = () => {

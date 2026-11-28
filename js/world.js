@@ -228,7 +228,7 @@ export function createWorld(canvas) {
   const shadowBlob = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(blob), transparent: true, depthWrite: false }));
   shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.01;
   scene.add(shadowBlob);
-  chef.rotation.y = -Math.PI / 2; // benen in de rijrichting, borst naar de zijkant
+  chef.rotation.y = Math.PI / 2; // regular: linkervoet voor, borst naar rechts
   chef.scale.setScalar(0.95);
   board.add(chef);
 
