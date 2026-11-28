@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.9.0 – Mount Chef-stijl, nieuwe muziek en effecten (2026-11-28)
+
+- Menu's in Mount Chef-stijl: avondlucht met sterren en zon, bergketens, sneeuwval, en in het midden de grote berg met een koksmuts. Startscherm zonder grote doos: titel in de lucht, glazen kaarten eronder. Tv-titel met koksmuts.
+- Nieuwe muziek, zelf gegenereerd. Menu: rustig en stoer (84 bpm, pads en diepe bas). Afdaling: stuwend maar niet hyper (100 bpm, kick, snare, gefilterde bas, akkoordstoten, korte lage hook). In de pauze en na de finish speelt de menumuziek.
+- Menumuziek start vanzelf zodra je de pagina voor het eerst aanraakt (eerder mag de browser geen geluid maken).
+- Effecten: sneeuwspray achter het board (meer als je hard stuurt), een kleurige explosie als je een ingrediënt pakt (goud bij perfect), een gouden flits bij perfect en bij een klaar gerecht.
+- Kookboek: de beste score per gerecht staat groot en goudkleurig op elke kaart.
+
 ## 2.8.0 – Kookboek, super easy en minder tekst (2026-11-28)
 
 - Kookboek in het hoofdmenu (en op de tv via 'links'): alle gerechten met beste score en hoe vaak gekookt. Gekookte gerechten kun je opnieuw spelen om je score per gerecht te verbeteren. De beste score telt alleen als het gerecht lukt.

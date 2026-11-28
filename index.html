@@ -13,12 +13,52 @@
 </head>
 <body>
 <div id="app">
+<div id="menuBg" aria-hidden="true">
+  <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+    <defs>
+      <linearGradient id="bgSky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#081629"/><stop offset=".45" stop-color="#163d63"/><stop offset=".75" stop-color="#3f7ea8"/><stop offset="1" stop-color="#9fcde3"/>
+      </linearGradient>
+      <radialGradient id="bgSun"><stop offset="0" stop-color="#fff1cf" stop-opacity=".9"/><stop offset=".25" stop-color="#ffd99a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd99a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="bgSnow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4fbff"/><stop offset="1" stop-color="#bcd8e8"/></linearGradient>
+      <linearGradient id="bgPeak" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b5579"/><stop offset=".5" stop-color="#2b5579"/><stop offset=".5" stop-color="#1b3c5c"/><stop offset="1" stop-color="#1b3c5c"/></linearGradient>
+    </defs>
+    <rect width="1600" height="900" fill="url(#bgSky)"/>
+    <g fill="#fff" opacity=".7"><circle cx="140" cy="90" r="1.6"/><circle cx="380" cy="160" r="1.2"/><circle cx="610" cy="70" r="1.4"/><circle cx="980" cy="120" r="1.2"/><circle cx="1330" cy="80" r="1.6"/><circle cx="1490" cy="190" r="1.1"/><circle cx="250" cy="250" r="1"/><circle cx="1210" cy="230" r="1"/></g>
+    <circle cx="1210" cy="330" r="260" fill="url(#bgSun)"/>
+    <circle cx="1210" cy="330" r="44" fill="#fff4dc"/>
+    <!-- verre keten -->
+    <path d="M0 600 L120 470 L210 540 L330 420 L450 530 L560 450 L660 520 L760 440 L880 540 L1000 430 L1120 520 L1240 410 L1360 510 L1480 440 L1600 520 L1600 900 L0 900Z" fill="#5f88a9" opacity=".85"/>
+    <path d="M330 420 L370 455 L345 450 L318 468 L300 452Z M1000 430 L1040 466 L1012 460 L985 478 L968 462Z M1240 410 L1282 448 L1255 442 L1226 462 L1206 446Z M120 470 L150 500 L128 496 L104 512 L92 500Z" fill="#dcebf4"/>
+    <!-- middenketen -->
+    <path d="M0 700 L170 540 L300 640 L420 560 L520 650 L1060 650 L1180 540 L1300 630 L1440 520 L1600 640 L1600 900 L0 900Z" fill="#33607f"/>
+    <path d="M170 540 L215 585 L188 578 L160 600 L135 576Z M1440 520 L1490 568 L1458 560 L1428 584 L1400 560Z M1180 540 L1220 578 L1195 572 L1168 590 L1150 574Z" fill="#e6f1f7"/>
+    <!-- Mount Chef: de grote berg met koksmuts -->
+    <path d="M520 900 L800 300 L1080 900Z" fill="url(#bgPeak)"/>
+    <path d="M800 300 L905 525 L862 505 L828 545 L796 505 L758 548 L728 508 L695 525Z" fill="#f4fbff"/>
+    <path d="M800 300 L905 525 L862 505 L828 545 L800 300Z" fill="#cfe2ee"/>
+    <g transform="translate(748 222) scale(.87)">
+      <g fill="#fff"><circle cx="34" cy="44" r="26"/><circle cx="86" cy="44" r="26"/><circle cx="60" cy="30" r="30"/><rect x="28" y="48" width="64" height="34" rx="6"/></g>
+      <rect x="28" y="70" width="64" height="16" rx="5" fill="#e6eef5"/>
+    </g>
+    <!-- voorgrond: piste en bomen -->
+    <path d="M0 760 C300 700 520 720 800 735 C1080 750 1300 700 1600 740 L1600 900 L0 900Z" fill="url(#bgSnow)"/>
+    <path d="M640 900 C700 830 760 790 800 760 M960 900 C900 830 840 790 800 760" stroke="#a9cadd" stroke-width="3" fill="none" opacity=".8"/>
+    <g fill="#123d3a">
+      <path d="M90 760 L120 690 L150 760Z M120 735 L145 680 L170 735Z M60 790 L95 700 L130 790Z"/>
+      <path d="M1460 770 L1495 685 L1530 770Z M1510 750 L1540 690 L1570 750Z M1420 800 L1450 730 L1480 800Z"/>
+      <path d="M300 770 L320 725 L340 770Z M1250 775 L1272 728 L1294 775Z"/>
+    </g>
+    <g fill="#e8f4fa"><path d="M106 722 L120 690 L134 722Z M78 745 L95 700 L112 745Z M1481 718 L1495 685 L1509 718Z M1438 760 L1450 730 L1462 760Z"/></g>
+  </svg>
+  <div class="snowfall"></div><div class="snowfall s2"></div>
+</div>
 
 <!-- Startscherm -->
 <section id="home" class="screen active">
   <div class="panel launch-panel">
     <header class="launch-head">
-      <h1 class="brand">MOUNT CHEF</h1>
+      <h1 class="brand"><span>MOUNT CHEF</span></h1>
       <p class="launch-stats" id="launchStats" hidden></p>
     </header>
     <div class="launch-grid">
@@ -123,7 +163,7 @@
         <div class="meter big"><div class="meter-fill" id="tvRangeMeter"></div><div class="meter-max" id="tvRangeMax"></div></div>
       </div>
     </div>
-    <div class="tv-title-only"><h1>MOUNT CHEF</h1></div>
+    <div class="tv-title-only"><svg class="toque" viewBox="0 0 120 100" aria-hidden="true"><g fill="#fff"><circle cx="34" cy="44" r="26"/><circle cx="86" cy="44" r="26"/><circle cx="60" cy="30" r="30"/><rect x="28" y="48" width="64" height="34" rx="6"/></g><rect x="28" y="70" width="64" height="16" rx="5" fill="#e6eef5"/><path d="M40 52v18M60 50v20M80 52v18" stroke="#d3dfe8" stroke-width="3" stroke-linecap="round"/></svg><h1>MOUNT CHEF</h1></div>
   </div>
 </section>
 
@@ -191,6 +231,7 @@
 <!-- Het spel -->
 <section id="gameScreen" class="screen">
   <canvas id="gameCanvas"></canvas>
+  <div id="flash" aria-hidden="true"></div>
   <div class="hud">
     <b class="hud-score">🏂 <span id="score">0</span> pts <span id="combo" class="hud-combo" hidden>×2</span></b>
     <b class="hud-level">NIVEAU <span id="level">1</span></b>

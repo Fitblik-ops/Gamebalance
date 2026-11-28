@@ -43,6 +43,11 @@ function renderRecipe(bumpItem = null) {
   }).join('');
 }
 
+function flash(kind) {
+  const el = $('flash');
+  el.className = ''; void el.offsetWidth; el.className = kind;
+}
+
 let dishTimer = null;
 function showDishBanner(text) {
   const el = $('dishBanner');
@@ -66,6 +71,8 @@ let tvTitleTimer = null;
 function show(id) {
   for (const s of SCREENS) $(s).classList.toggle('active', s === id);
   document.body.classList.toggle('tv-mode', role === 'tv');
+  document.body.classList.toggle('in-game', id === 'gameScreen');
+  if (id !== 'gameScreen') menuMusic();
   if (id === 'gameScreen' && world) requestAnimationFrame(() => world.resize());
 }
 const activeScreen = () => SCREENS.find(s => $(s).classList.contains('active'));
@@ -386,10 +393,18 @@ function prepareRun() {
   $('finishOverlay').classList.remove('show');
 }
 
+// Menumuziek op alle schermen buiten de afdaling. De telefoon op het board blijft stil.
+function menuMusic() {
+  if (role === 'controller' || !audio.musicOn || !audio.soundOn) return;
+  // Zonder eerdere tik of toets mag de browser geen geluid starten; dan wachten we op de eerste.
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  audio.startMusic('menu');
+}
+
 function go() {
   game.state.running = true;
   audio.start();
-  if (audio.musicOn && audio.soundOn) audio.startMusic();
+  if (audio.musicOn && audio.soundOn) audio.startMusic('game');
   setPhase('running');
 }
 
@@ -474,7 +489,7 @@ function pauseRun(auto = false) {
   if (auto) rewind();
   setPauseText(auto);
   $('pauseOverlay').classList.add('show');
-  audio.stopMusic();
+  menuMusic();
   setPhase(auto ? 'autoPaused' : 'paused');
 }
 
@@ -498,7 +513,7 @@ function resumeRun(withCountdown = false) {
   $('pauseOverlay').classList.remove('show');
   const cont = () => {
     game.state.running = true;
-    if (audio.musicOn && audio.soundOn) audio.startMusic();
+    if (audio.musicOn && audio.soundOn) audio.startMusic('game');
     setPhase('running');
   };
   if (withCountdown) countdown(cont, () => { setPhase(back); $('pauseOverlay').classList.add('show'); });
@@ -611,7 +626,8 @@ function showGateEvent(ev) {
       extra = ' · ' + INGREDIENTS[res.item].emoji;
       renderRecipe(res.item);
       if (res.justCooked) {
-        showDishBanner(`${kitchen.recipe.emoji} Gerecht klaar: ${kitchen.recipe.name}!`);
+        showDishBanner(`${kitchen.recipe.emoji} ${kitchen.recipe.name} klaar!`);
+        flash('dish');
         audio.record();
       }
     }
@@ -629,6 +645,7 @@ function showGateEvent(ev) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 1050);
   if (ev.perfect) audio.perfect(); else audio.gate(ev.hit);
+  if (ev.perfect) flash('perfect');
   if (ev.levelChange) {
     const lc = $('levelChange');
     const up = ev.levelChange > 0;
@@ -713,6 +730,7 @@ function showFinish(ev) {
   $('finishHint').textContent = '';
   $('finishOverlay').classList.add('show');
   audio.stopMusic();
+  setTimeout(() => { if (phase === 'finished') menuMusic(); }, 2200);
   if (isRecord) audio.record(); else audio.finish();
   setPhase('finished');
   if (role === 'tv') link?.send({ type: 'finished', score: ev.score, skill: ev.level });
@@ -967,7 +985,9 @@ function renderCookbook() {
   $('cbGrid').innerHTML = dishes.map((d, i) => {
     const r = d.recipe;
     const cls = ['cb-dish', d.cooked ? 'cooked' : '', d.playable ? '' : 'locked', d.isNext ? 'next' : '', i === cbIndex ? 'sel' : ''].join(' ');
-    const info = d.cooked ? `<b>🏆 ${d.best}</b><small>${d.cooked}× gekookt</small>` : d.isNext ? '<b>Nieuw</b>' : '<b>🔒</b>';
+    const info = d.cooked
+      ? `<span class="cb-score">${d.best ? d.best.toLocaleString('nl-NL') : '–'}</span><small>beste score · ${d.cooked}× gekookt</small>`
+      : d.isNext ? '<span class="cb-new">NIEUW</span>' : '<span class="cb-lock">🔒</span>';
     const items = Object.keys(r.needs).map(k => INGREDIENTS[k].emoji).join('');
     return `<button class="${cls}" data-i="${i}"${d.playable ? '' : ' disabled'}><span class="cb-emoji">${d.playable ? r.emoji : '❔'}</span><span class="cb-name">${d.playable ? r.name : '???'}</span><span class="cb-items">${d.playable ? items : ''}</span><span class="cb-info">${info}</span></button>`;
   }).join('');
@@ -1006,7 +1026,14 @@ $('castStart').onclick = () => {
 
 document.addEventListener('visibilitychange', () => { if (document.hidden && role === 'tv') resetGameView(); });
 window.addEventListener('pagehide', () => { if (role === 'tv') audio.stopMusic(); });
-window.addEventListener('pointerdown', () => { if (audio.soundOn && audio.musicOn) audio.ready(); }, { once: true });
+// Browsers starten geluid pas na een tik of toets: dan begint de menumuziek.
+for (const ev of ['pointerdown', 'keydown']) {
+  window.addEventListener(ev, () => {
+    if (role === 'controller' || !audio.soundOn) return;
+    audio.ready();
+    if (activeScreen() !== 'gameScreen') menuMusic();
+  });
+}
 
 // ---------- Hoofdlus ----------
 let last = performance.now();

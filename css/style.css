@@ -428,11 +428,69 @@ body.tv-mode .tv-pause-text { display: block; color: var(--mint); font-size: cla
 .cb-emoji { font-size: clamp(30px, 4vw, 48px); line-height: 1.1; }
 .cb-name { font-weight: 900; font-size: clamp(12px, 1.4vw, 16px); }
 .cb-items { font-size: 14px; letter-spacing: 2px; }
-.cb-info { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
-.cb-info b { color: var(--gold); }
-.cb-info small { color: var(--muted); }
+.cb-info { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 4px; padding-top: 8px; border-top: 1px solid #ffffff1a; width: 100%; }
+.cb-score { color: var(--gold); font-weight: 900; font-size: clamp(22px, 2.6vw, 32px); line-height: 1; text-shadow: 0 2px 12px #ffcf7855; font-variant-numeric: tabular-nums; }
+.cb-info small { color: var(--muted); font-size: 11px; letter-spacing: .04em; }
+.cb-new { color: var(--gold); font-weight: 900; letter-spacing: .14em; font-size: 14px; }
+.cb-lock { font-size: 18px; }
 @media (max-width: 700px) { .cb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Board-menu buiten het spel: ruimte aan de randen, zodat de ringen nooit over tekst vallen. */
 body.board-menu .screen.active:not(#gameScreen) { padding: 16vh 19vw; box-sizing: border-box; }
 body.board-menu .screen.active:not(#gameScreen) .panel { transform: none; max-height: 100%; }
+
+
+/* ---------- Mount Chef-thema voor alle menu's ---------- */
+#menuBg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+#menuBg svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+body.in-game #menuBg { display: none; }
+#home, #settings, #help, #castGuide, #controllerScreen, #pairScreen, #tvReady, #cookbook { background: transparent !important; }
+#cookbook { align-items: center; justify-content: center; padding: clamp(10px, 2.4vw, 28px); }
+#pairScreen::before, #tvReady::before, #tvReady::after { display: none !important; }
+.panel, .tv-checklist, .tv-title-only {
+  background: linear-gradient(150deg, #0b2440d9, #071629e6) !important;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.snowfall {
+  position: absolute; inset: -100% 0 0; pointer-events: none;
+  background-image: radial-gradient(2px 2px at 20px 30px, #fff, transparent), radial-gradient(2px 2px at 140px 90px, #ffffffcc, transparent),
+    radial-gradient(1.5px 1.5px at 260px 160px, #fff, transparent), radial-gradient(2.5px 2.5px at 80px 210px, #ffffffaa, transparent),
+    radial-gradient(1.5px 1.5px at 210px 260px, #fff, transparent);
+  background-size: 300px 300px; animation: snowfall 14s linear infinite; opacity: .8;
+}
+.snowfall.s2 { background-size: 420px 420px; animation-duration: 22s; opacity: .5; filter: blur(.6px); }
+@keyframes snowfall { to { transform: translateY(50%); } }
+@media (prefers-reduced-motion: reduce) { .snowfall { animation: none; } }
+
+.toque { display: block; width: clamp(54px, 7vw, 92px); height: auto; margin: 0 auto -6px; filter: drop-shadow(0 6px 14px #0007); }
+.launch-head h1.brand { display: flex; flex-direction: column; align-items: center; color: #fff; }
+.launch-head h1.brand span { background: linear-gradient(180deg, #fff 30%, #bfe6f5); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #0b2a44) drop-shadow(0 10px 24px #000a); }
+.tv-title-only { text-align: center; }
+.tv-title-only .toque { width: clamp(80px, 10vw, 150px); margin-bottom: 4px; }
+
+/* Startscherm: geen grote doos meer; titel in de lucht, de berg met koksmuts eronder, kaarten als glas. */
+#home .launch-panel {
+  background: none !important; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  height: 100%; max-height: 100dvh; grid-template-rows: auto 1fr auto auto; padding-top: clamp(12px, 5vh, 50px);
+}
+#home .launch-grid { grid-row: 3; align-self: end; }
+#home .launch-footer { grid-row: 4; }
+#home .launch-head h1.brand { font-size: clamp(40px, 8vw, 96px); letter-spacing: .08em; }
+#home .launch-card {
+  min-height: clamp(150px, 22vh, 220px);
+  background: #0a2440b8; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border: 1px solid #b8eaff40; box-shadow: 0 18px 40px #0007;
+}
+#home .launch-card::before { display: none; }
+#home .launch-footer button { background: #0a2440b8; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+@media (max-width: 700px) {
+  #home .launch-grid { grid-template-rows: none; overflow: visible; align-self: end; gap: 10px; }
+  #home .launch-card { min-height: 0; padding: 12px; gap: 6px; }
+  #home .launch-icon { display: none; }
+}
+
+/* Flits bij perfect en bij een klaar gerecht */
+#flash { position: absolute; inset: 0; pointer-events: none; z-index: 5; opacity: 0; }
+#flash.perfect { background: radial-gradient(ellipse at 50% 70%, transparent 45%, #ffc24a55 100%); animation: flash .5s ease-out; }
+#flash.dish { background: radial-gradient(ellipse at 50% 60%, #fff3 0%, transparent 40%, #ffc24a88 100%); animation: flash 1.1s ease-out; }
+@keyframes flash { 0% { opacity: 1; } 100% { opacity: 0; } }

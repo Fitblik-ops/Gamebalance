@@ -1,7 +1,7 @@
 // 3D-wereld met Three.js: piste, decor, speler, poortjes, sneeuw en camera.
 // Leest alleen de spelstaat; past die nooit aan.
 import * as THREE from '../vendor/three.module.min.js';
-import { GATES } from './config.js';
+import { GATES, SPEED } from './config.js';
 
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -286,18 +286,109 @@ export function createWorld(canvas) {
   flakeGeo.setAttribute('position', new THREE.BufferAttribute(flakePos, 3));
   scene.add(new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.055, transparent: true, opacity: 0.7, depthWrite: false })));
 
+  let pMatRef = null; // deeltjesmateriaal, wordt hieronder aangemaakt
   function resize() {
     const w = Math.max(1, canvas.clientWidth);
     const h = Math.max(1, canvas.clientHeight);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    if (pMatRef) pMatRef.uniforms.scale.value = h * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360));
   }
   if ('ResizeObserver' in window) new ResizeObserver(resize).observe(canvas);
   else window.addEventListener('resize', resize, { passive: true });
 
   // Zet de wereld in lijn met de spelstaat en tekent één frame.
+  // Deeltjes: sneeuwspray achter het board en een explosie als je een ingrediënt pakt.
+  const MAXP = 420;
+  const pPos = new Float32Array(MAXP * 3), pCol = new Float32Array(MAXP * 3), pAlpha = new Float32Array(MAXP), pSize = new Float32Array(MAXP);
+  const parts = Array.from({ length: MAXP }, () => ({ life: 0, max: 1, vx: 0, vy: 0, vz: 0, g: 0 }));
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+  pGeo.setAttribute('alpha', new THREE.BufferAttribute(pAlpha, 1));
+  pGeo.setAttribute('psize', new THREE.BufferAttribute(pSize, 1));
+  const dot = document.createElement('canvas'); dot.width = dot.height = 32;
+  const dctx = dot.getContext('2d');
+  const dg = dctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  dg.addColorStop(0, 'rgba(255,255,255,1)'); dg.addColorStop(0.4, 'rgba(255,255,255,.8)'); dg.addColorStop(1, 'rgba(255,255,255,0)');
+  dctx.fillStyle = dg; dctx.fillRect(0, 0, 32, 32);
+  // Eigen shader: per deeltje kleur, doorzichtigheid en grootte (op wit sneeuw werkt optellend licht niet).
+  const pMat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: new THREE.CanvasTexture(dot) }, scale: { value: 300 } },
+    vertexShader: 'attribute vec3 color; attribute float alpha; attribute float psize; varying vec3 vC; varying float vA; uniform float scale; void main(){ vC = color; vA = alpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = psize * scale / -mv.z; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform sampler2D map; varying vec3 vC; varying float vA; void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vC, t.a * vA); if (gl_FragColor.a < 0.01) discard; }',
+    transparent: true, depthWrite: false,
+  });
+  pMatRef = pMat; resize();
+  const pSys = new THREE.Points(pGeo, pMat);
+  pSys.frustumCulled = false;
+  scene.add(pSys);
+  for (let i = 0; i < MAXP; i++) pPos[i * 3 + 1] = -50;
+  let pNext = 0;
+  const tmpC = new THREE.Color();
+  function emit(x, y, z, vx, vy, vz, life, color, gravity = 6, size = 0.22) {
+    const k = pNext; pNext = (pNext + 1) % MAXP;
+    const q = parts[k];
+    pSize[k] = size;
+    Object.assign(q, { life, max: life, vx, vy, vz, g: gravity, r: color.r, gg: color.g, b: color.b });
+    pPos[k * 3] = x; pPos[k * 3 + 1] = y; pPos[k * 3 + 2] = z;
+  }
+  const SPRAY = new THREE.Color(0xcfe3f1);
+  const BURST = { hit: new THREE.Color(0x1fc98e), perfect: new THREE.Color(0xffb020) };
+  let lastBoardX = 0, sprayAcc = 0;
+  const seen = new Map(); // welke poortjes we al hebben laten ontploffen
+
+  function updateParticles(state, dt) {
+    const worldMove = state.running ? state.speed * SPEED.worldScale * dt : 0;
+    // Sneeuwspray: meer als je hard stuurt, altijd een beetje als je rijdt.
+    const vx = dt > 0 ? (state.boardX - lastBoardX) / dt : 0;
+    lastBoardX = state.boardX;
+    if (state.running) {
+      sprayAcc += dt * (18 + Math.min(110, Math.abs(vx) * 30));
+      while (sprayAcc >= 1) {
+        sprayAcc--;
+        const side = vx === 0 ? (Math.random() < 0.5 ? -1 : 1) : -Math.sign(vx);
+        emit(state.boardX + side * 0.25 + (Math.random() - 0.5) * 0.3, 0.2, 2.6 + Math.random() * 1.2,
+          side * (0.8 + Math.random() * 2.2) + vx * 0.2, 1.2 + Math.random() * 2.2, Math.random() * 1.2, 0.45 + Math.random() * 0.35, SPRAY, 5, 0.16 + Math.random() * 0.14);
+      }
+    }
+    // Explosie bij een gepakt ingrediënt.
+    for (const g of state.gates) {
+      const key = g.id;
+      const was = seen.get(key);
+      if (g.result !== was) {
+        seen.set(key, g.result);
+        if (g.result === 'hit' || g.result === 'perfect') {
+          const n = g.result === "perfect" ? 60 : 36;
+          for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 3.5;
+            tmpC.copy(BURST[g.result]).lerp(SPRAY, Math.random() * 0.35);
+            emit(g.x, 1.0, g.z, Math.cos(a) * sp, 2 + Math.random() * 4, Math.sin(a) * sp * 0.6, 0.6 + Math.random() * 0.5, tmpC, 7, 0.1 + Math.random() * 0.18);
+          }
+        }
+      }
+    }
+    for (let k = 0; k < MAXP; k++) {
+      const q = parts[k];
+      if (q.life <= 0) continue;
+      q.life -= dt;
+      const i = k * 3;
+      if (q.life <= 0) { pPos[i + 1] = -50; pAlpha[k] = 0; continue; }
+      q.vy -= q.g * dt;
+      pPos[i] += q.vx * dt; pPos[i + 1] = Math.max(0.03, pPos[i + 1] + q.vy * dt); pPos[i + 2] += q.vz * dt + worldMove * 0.3; // half in de lucht: blijven langer in beeld
+      const f = q.life / q.max;
+      pCol[i] = q.r; pCol[i + 1] = q.gg; pCol[i + 2] = q.b;
+      pAlpha[k] = Math.min(1, f * 1.6);
+    }
+    pGeo.attributes.position.needsUpdate = true;
+    pGeo.attributes.color.needsUpdate = true;
+    pGeo.attributes.alpha.needsUpdate = true;
+    pGeo.attributes.psize.needsUpdate = true;
+  }
+
   function render(state, dt, now, emojiFor = () => null) {
+    updateParticles(state, dt);
     while (gateMeshes.length < state.gates.length) gateMeshes.push(makeGate());
     state.gates.forEach((g, i) => {
       const mesh = gateMeshes[i];
