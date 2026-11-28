@@ -93,7 +93,7 @@ export function createGame(rng = Math.random) {
     reset();
     state.practice = true;
     state.speed = PRACTICE.speed;
-    state.gates = PRACTICE.gates.map((x, i) => ({ x, z: GATES.firstZ - i * PRACTICE.spacing, passed: false, result: null, resultAt: 0, id: i, item: null }));
+    state.gates = PRACTICE.gates.map((x, i) => ({ x, z: GATES.firstZ - i * PRACTICE.spacing, passed: false, result: null, resultAt: 0, id: i, item: 'oefen' }));
     state.running = true;
   }
 

@@ -20,7 +20,7 @@ const tiltMenu = createTiltMenu(document.getElementById('tiltMenu'));
 
 // ---------- Keuken ----------
 let kitchen = null;
-const emojiFor = item => (!item ? null : item === 'bonus' ? BONUS.emoji : INGREDIENTS[item]?.emoji || null);
+const emojiFor = item => (!item ? null : item === 'bonus' ? BONUS.emoji : item === 'oefen' ? '🍎' : INGREDIENTS[item]?.emoji || null);
 
 function newKitchen() {
   kitchen = createKitchen(pickRecipe());
@@ -414,7 +414,7 @@ function pauseRun(auto = false) {
   setPhase(auto ? 'autoPaused' : 'paused');
 }
 
-// Terug naar het moment vóór het afstappen, zodat misgelopen poortjes niet meetellen.
+// Terug naar het moment vóór het afstappen, zodat gemiste ingrediënten niet meetellen.
 function rewind() {
   const elapsed = GAME.runSeconds - game.state.time;
   // Detectie duurt ongeveer een half meetvenster plus de stilte-tijd; daarvóór nog rewindSeconds terug.
@@ -538,7 +538,7 @@ function showGateEvent(ev) {
   const prevMult = $('combo').hidden ? 1 : Number($('combo').textContent.replace('×', ''));
   renderCombo(ev.multiplier, ev.multiplier > prevMult);
   $('eventPoints').textContent = ev.hit ? '+' + ev.points : '0';
-  $('eventLabel').textContent = !ev.hit ? 'GEMIST · REEKS VOORBIJ' : (ev.perfect ? 'PERFECT!' : 'GEHAALD') + (ev.multiplier > 1 ? ' · ×' + ev.multiplier : '') + extra;
+  $('eventLabel').textContent = !ev.hit ? 'GEMIST · REEKS VOORBIJ' : (ev.perfect ? 'PERFECT!' : 'GEPAKT') + (ev.multiplier > 1 ? ' · ×' + ev.multiplier : '') + extra;
   el.classList.toggle('miss', !ev.hit);
   el.classList.toggle('perfect', !!ev.perfect);
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');

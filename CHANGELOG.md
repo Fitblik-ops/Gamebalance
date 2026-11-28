@@ -2,7 +2,8 @@
 
 ## 2.5.0-fase4 – Mount Chef kookt (2026-11-28)
 
-- Elke afdaling heeft een recept (8 gerechten, van pannenkoeken tot aardbeiencrêpes). Boven elk poortje zweeft een ingrediënt; rijd je erdoor, dan heb je het.
+- Elke afdaling heeft een recept (8 gerechten, van pannenkoeken tot aardbeiencrêpes).
+- Geen poortjes meer: de ingrediënten liggen op de piste (idee van Stephan). Een blauwe ring op de sneeuw laat zien waar je moet rijden, het gouden midden is perfect. Gepakt ingrediënt springt naar de kok; gemist kleurt de ring rood. Ook de oefenronde gebruikt ingrediënten. Raakvenster en balans zijn gelijk gebleven.
 - Receptkaart in beeld met per ingrediënt hoeveel je er nog nodig hebt. Is het gerecht klaar, dan komen er bonussterren (+50 met je vermenigvuldiger).
 - Eindscherm toont of je gerecht gelukt is en hoeveel gerechten er in je kookboek staan. Het startscherm toont je kookboek.
 - De speler is nu een kok op een snowboard.

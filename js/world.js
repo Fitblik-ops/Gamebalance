@@ -29,11 +29,6 @@ export function createWorld(canvas) {
     trunk: new THREE.MeshStandardMaterial({ color: 0x55483e }),
     leaves: [0x174b43, 0x236454, 0x2e725f].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 })),
     treeSnow: new THREE.MeshStandardMaterial({ color: 0xeaf6f8, roughness: 1 }),
-    poleRed: new THREE.MeshStandardMaterial({ color: 0xf05b55 }),
-    poleBlue: new THREE.MeshStandardMaterial({ color: 0x289ce0 }),
-    bar: new THREE.MeshStandardMaterial({ color: 0xffffff }),
-    flag: new THREE.MeshStandardMaterial({ color: 0xf2f8fb, side: THREE.DoubleSide, roughness: 0.8 }),
-    gateBase: new THREE.MeshStandardMaterial({ color: 0xdcecf2, roughness: 0.95 }),
   };
 
   // Piste
@@ -165,14 +160,14 @@ export function createWorld(canvas) {
   chef.scale.setScalar(0.95);
   board.add(chef);
 
-  // Poortjes
-  const poleGeo = new THREE.CylinderGeometry(0.055, 0.055, 1.7, 8);
-  const barGeo = new THREE.BoxGeometry(GATES.poleHalfWidth * 2 + 0.06, 0.1, 0.12);
-  const baseGeo = new THREE.CylinderGeometry(0.22, 0.27, 0.09, 10);
-  const flagShape = new THREE.Shape();
-  flagShape.moveTo(-0.78, 1.58); flagShape.lineTo(-0.05, 1.58); flagShape.lineTo(-0.18, 1.22); flagShape.lineTo(-0.78, 1.58);
-  const flagGeo = new THREE.ShapeGeometry(flagShape);
-  // Ingrediënten als emoji-sprites boven de poortjes. Texturen worden per emoji hergebruikt.
+  // Ingrediënten op de piste: een emoji die boven de sneeuw zweeft, met een ring die laat zien
+  // waar je moet rijden om hem te pakken (straal = raakvenster, binnenste cirkel = perfect).
+  const RING_COLOR = 0x1e9fd0;
+  const ringGeo = new THREE.RingGeometry(GATES.poleHalfWidth - 0.16, GATES.poleHalfWidth, 40);
+  const coreGeo = new THREE.CircleGeometry(GATES.perfectHalfWidth, 28);
+  const shadowGeo = new THREE.CircleGeometry(0.42, 20);
+  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x5b7a99, transparent: true, opacity: 0.28, depthWrite: false });
+  // Emoji-texturen worden per emoji hergebruikt.
   const emojiTex = new Map();
   function emojiTexture(emoji) {
     if (!emojiTex.has(emoji)) {
@@ -189,15 +184,16 @@ export function createWorld(canvas) {
 
   function makeGate() {
     const g = new THREE.Group();
+    const flat = m => { m.rotation.x = -Math.PI / 2; return m; };
+    const ring = flat(new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: RING_COLOR, transparent: true, opacity: 0.85, depthWrite: false })));
+    ring.position.y = 0.03; g.add(ring);
+    const core = flat(new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: 0xffcf78, transparent: true, opacity: 0.6, depthWrite: false })));
+    core.position.y = 0.025; g.add(core);
+    const shadow = flat(new THREE.Mesh(shadowGeo, shadowMat)); shadow.position.y = 0.02; g.add(shadow);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
-    sprite.scale.set(0.85, 0.85, 1); sprite.position.y = 2.35; sprite.visible = false;
-    g.add(sprite); g.userData.sprite = sprite; g.userData.emoji = null;
-    const left = new THREE.Mesh(poleGeo, M.poleRed); left.position.set(-GATES.poleHalfWidth, 0.85, 0); g.add(left);
-    const right = new THREE.Mesh(poleGeo, M.poleBlue); right.position.set(GATES.poleHalfWidth, 0.85, 0); g.add(right);
-    const bar = new THREE.Mesh(barGeo, M.bar.clone()); bar.position.y = 1.65; g.add(bar);
-    g.userData.bar = bar;
-    const flag = new THREE.Mesh(flagGeo, M.flag); flag.position.z = 0.07; g.add(flag);
-    const base = new THREE.Mesh(baseGeo, M.gateBase); base.position.set(-GATES.poleHalfWidth, 0.05, 0); g.add(base);
+    sprite.scale.set(1.5, 1.5, 1); sprite.position.y = 1.05; sprite.visible = false;
+    g.add(sprite);
+    Object.assign(g.userData, { sprite, ring, core, shadow, emoji: null });
     scene.add(g);
     return g;
   }
@@ -233,26 +229,40 @@ export function createWorld(canvas) {
     state.gates.forEach((g, i) => {
       const mesh = gateMeshes[i];
       mesh.position.set(g.x, 0, g.z);
-      // Ingrediënt boven het poortje; verdwijnt als het gepakt is.
-      const emoji = g.result && g.result !== 'miss' ? null : emojiFor(g.item);
-      const sp = mesh.userData.sprite;
+      const { sprite: sp, ring, core, shadow } = mesh.userData;
+      const emoji = emojiFor(g.item);
       if (emoji !== mesh.userData.emoji) {
         mesh.userData.emoji = emoji;
         sp.visible = !!emoji;
         if (emoji) { sp.material.map = emojiTexture(emoji); sp.material.needsUpdate = true; }
       }
-      if (emoji) sp.position.y = 2.35 + Math.sin(now * 0.004 + i) * 0.08;
-      sp.material.opacity = g.result === 'miss' ? 0.35 : 1;
-      // Kleur en 'pop' na beoordeling: groen gehaald, goud perfect, rood gemist.
-      const bar = mesh.userData.bar;
-      const since = state.distance - g.resultAt;
-      if (g.result && since < 6) {
-        bar.material.color.setHex(RESULT_COLORS[g.result]);
-        const pop = g.result === 'miss' ? 1 : 1 + Math.max(0, 0.35 - since * 0.12);
-        mesh.scale.set(pop, pop, pop);
+      const since = g.result ? state.distance - g.resultAt : 0;
+      const bob = Math.sin(now * 0.004 + i) * 0.1;
+      if (g.result === 'hit' || g.result === 'perfect') {
+        // Gepakt: het ingrediënt springt omhoog naar de kok en verdwijnt.
+        const t = Math.min(1, since / 5);
+        sp.position.y = 1.05 + t * 2.2;
+        sp.scale.setScalar(1.5 * (1 - t * 0.7));
+        sp.material.opacity = 1 - t;
+        sp.visible = !!emoji && t < 1;
+        shadow.visible = false;
+        ring.material.color.setHex(RESULT_COLORS[g.result]);
+        ring.material.opacity = 0.9 * (1 - t);
+        ring.scale.setScalar(1 + t * 0.6);
+        core.visible = false;
+      } else if (g.result === 'miss') {
+        sp.position.y = 1.05; sp.scale.setScalar(1.2);
+        sp.material.opacity = 0.35;
+        ring.material.color.setHex(RESULT_COLORS.miss);
+        ring.material.opacity = 0.5; ring.scale.setScalar(1);
+        core.visible = false; shadow.visible = true;
       } else {
-        bar.material.color.setHex(0xffffff);
-        mesh.scale.set(1, 1, 1);
+        sp.position.y = 1.05 + bob; sp.scale.setScalar(1.5);
+        sp.material.opacity = 1;
+        sp.visible = !!emoji;
+        ring.material.color.setHex(RING_COLOR);
+        ring.material.opacity = 0.85; ring.scale.setScalar(1);
+        core.visible = true; shadow.visible = !!emoji;
       }
     });
 
