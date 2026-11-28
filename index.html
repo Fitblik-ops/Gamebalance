@@ -159,9 +159,9 @@ body.tv-mode .hud button,body.tv-mode .gameControls,body.tv-mode #pauseOverlay b
 </head>
 <body><div id="app">
 <section id="home" class="screen active"><div class="panel launch-panel">
-<header class="launch-head"><div class="logo">MOUNT CHEF</div><div class="launch-tag">ALPINE ARCADE</div><h1>De berg roept<span style="color:var(--mint)">.</span></h1><p>Kies hoe je wilt spelen. Dit startscherm werkt op telefoon, tablet, computer én tv.</p></header>
+<header class="launch-head"><div class="logo">MOUNT CHEF</div><div class="launch-tag">ALPINE ARCADE</div><h1>De berg roept<span style="color:var(--mint)">.</span></h1></header>
 <div class="launch-grid">
-<section class="launch-card"><div class="launch-icon">▣</div><h2>Tv-scherm</h2><p>Toon een QR-code en koppelcode op dit apparaat.</p><button class="primary" id="showTvQr">TOON QR-CODE OP DIT SCHERM</button><button id="openLocalGame">GA NAAR DE GAME</button></section>
+<section class="launch-card"><div class="launch-icon">▣</div><h2>Verbind met je telefoon</h2><p>Toon een QR-code en koppelcode op dit apparaat.</p><button class="primary" id="showTvQr">TOON QR-CODE OP DIT SCHERM</button><button id="openLocalGame">GA NAAR DE GAME</button></section>
 <section class="launch-card"><div class="launch-icon">⌁</div><h2>Verbind met tv</h2><p>Vul de zescijferige code in die op je tv staat.</p><input id="homeTvCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="Tv-koppelcode"><button class="primary" id="homeJoinTv">VERBIND MET TV</button><p class="sub" id="homeJoinStatus">Of scan de QR-code met je camera.</p></section>
 </div>
 <footer class="launch-footer"><button id="castHelp">SCHERM CASTEN VIA GOOGLE HOME</button><button id="openSettings">INSTELLINGEN</button><button id="openHelp">UITLEG</button><button id="menuMusic">♫ MUZIEK AAN</button></footer>
@@ -207,6 +207,50 @@ body.tv-mode .hud button,body.tv-mode .gameControls,body.tv-mode #pauseOverlay b
 </section>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<script>
+/* Vroege UI-handler: QR-scherm blijft bedienbaar als een module-import hapert. */
+(function(){
+  function showPairFallback(){
+    const home=document.getElementById('home');
+    const pair=document.getElementById('pairScreen');
+    const codeEl=document.getElementById('pairCode');
+    const qr=document.getElementById('qrCode');
+    if(!pair||!codeEl||!qr)return;
+    document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
+    pair.classList.add('active');
+    document.body.classList.add('tv-mode');
+    const code=String(Math.floor(100000+Math.random()*900000));
+    codeEl.textContent=code;
+    qr.innerHTML='';
+    const status=document.getElementById('pairStatus');
+    if(status)status.textContent='Koppelcode aangemaakt. Verbinding wordt voorbereid…';
+    function render(){
+      if(window.QRCode){
+        try{
+          new window.QRCode(qr,{text:location.href.split('?')[0]+'?mode=controller&code='+code,width:220,height:220,colorDark:'#07182b',colorLight:'#ffffff'});
+          if(status)status.textContent='Scan de QR-code of voer de code handmatig in.';
+        }catch(e){if(status)status.textContent='QR-code kon niet worden getekend. Gebruik de koppelcode.';}
+      } else {
+        if(status)status.textContent='QR-codebibliotheek niet geladen. Gebruik de koppelcode; herlaad eventueel de pagina.';
+      }
+    }
+    render();
+  }
+  document.addEventListener('DOMContentLoaded',function(){
+    const btn=document.getElementById('showTvQr');
+    if(btn)btn.addEventListener('click',function(){
+      if(typeof window.__mountChefStartTvPairing==='function'){
+        window.__mountChefStartTvPairing();
+      } else {
+        showPairFallback();
+        const status=document.getElementById('pairStatus');
+        if(status)status.textContent='Het koppelonderdeel is niet geladen. Herlaad de pagina en probeer opnieuw.';
+      }
+    },true);
+  });
+})();
+</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import Peer from 'https://esm.sh/peerjs@1.5.4?bundle';
@@ -234,16 +278,16 @@ function stopMusic(){if(musicTimer){clearInterval(musicTimer);musicTimer=null}tr
 function closePair(){stopMusic();try{peerConn?.close()}catch{}try{peer?.destroy()}catch{}peerConn=null;peer=null;remoteTilt={lr:0,fb:0};controllerActive=false;pairRole=null;lastRemoteAt=0}
 function startTvPairing(){tvReconnecting=true;closePair();setTimeout(()=>{tvReconnecting=false},1500);running=false;$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show');stopMusic();pairRole='tv';document.body.classList.add('tv-mode');const code=makeCode();$('pairCode').textContent=code;$('qrCode').innerHTML='';show('pairScreen');setPairStatus('Verbinding wordt gestart…');
  const joinUrl=new URL(location.href);joinUrl.search='';joinUrl.searchParams.set('mode','controller');joinUrl.searchParams.set('code',code);
- if(window.QRCode){try{new QRCode($('qrCode'),{text:joinUrl.href,width:220,height:220,colorDark:'#07182b',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qrCode').textContent='QR-code kon niet worden gemaakt';setPairStatus('QR-fout: '+e.message)}}else{$('qrCode').textContent='QR-codebibliotheek niet geladen';setPairStatus('QR-code niet beschikbaar. Gebruik de koppelcode of herlaad de pagina.')}
+ const drawQr=()=>{if(window.QRCode){try{new window.QRCode($('qrCode'),{text:joinUrl.href,width:220,height:220,colorDark:'#07182b',colorLight:'#ffffff',correctLevel:window.QRCode.CorrectLevel?window.QRCode.CorrectLevel.M:0});setPairStatus('Wachten op telefoon… scan de QR-code of voer de code in.')}catch(e){$('qrCode').textContent='QR-code niet beschikbaar';setPairStatus('QR-fout: '+e.message)}}else{$('qrCode').textContent='Gebruik de code hieronder';setPairStatus('QR-codebibliotheek niet geladen. Je kunt de zescijferige code handmatig invoeren.')}};drawQr();
  $('pairCode').style.display='block';
  try{peer=new Peer('bba-'+code);peer.on('open',()=>setPairStatus('Wachten op telefoon… scan de QR-code'));peer.on('connection',conn=>{peerConn=conn;conn.on('open',()=>{lastRemoteAt=Date.now();clearTimeout(window.__tvTitleTimer);$('tvReady').classList.remove('title-only');tvStep('tvPhoneStep',true);tvStep('tvSensorStep',false);tvStep('tvCalStep',false);show('tvReady');remoteTilt={lr:0,fb:0}});conn.on('data',d=>{if(!d)return;lastRemoteAt=Date.now();if(d.type==='disconnect'){running=false;stopMusic();try{peerConn?.close()}catch{}startTvPairing();return}if(d.type==='tilt'){remoteTilt.lr=Number(d.lr)||0;remoteTilt.fb=Number(d.fb)||0}else if(d.type==='sensor'&&pairRole==='tv'){tvStep('tvSensorStep',!!d.connected)}else if(d.type==='calibrated'&&pairRole==='tv'){tvStep('tvCalStep',true)}else if(d.type==='start'&&pairRole==='tv'){if(!running){enterGame();setPairStatus('Spel gestart vanaf telefoon ✓')}}else if(d.type==='restart'&&pairRole==='tv'){enterGame()}else if(d.type==='music'&&pairRole==='tv'){setMusicState(!!d.enabled,true)}else if(d.type==='sound'&&pairRole==='tv'){setSoundState(!!d.enabled,true)}else if(d.type==='pause'&&pairRole==='tv'){if(running)pauseRun()}else if(d.type==='resume'&&pairRole==='tv'){if($('pauseOverlay').classList.contains('show')){$('pauseOverlay').classList.remove('show');running=true;last=performance.now()}}else if(d.type==='finished'&&pairRole==='controller'){setControllerGameState('finished')}else if(d.type==='menu'&&pairRole==='tv'){running=false;$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show');show('tvReady')}});conn.on('close',()=>{remoteTilt={lr:0,fb:0};running=false;stopMusic();$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show');if(pairRole==='tv'&&!tvReconnecting){tvReconnecting=true;setTimeout(()=>{tvReconnecting=false;if(pairRole==='tv')startTvPairing()},500)}})});peer.on('error',e=>setPairStatus('Koppelfout: '+e.type+'. Controleer internet en probeer opnieuw.'))}catch(e){setPairStatus('Koppelen niet gelukt: '+e.message)}
 }
 function startController(code){closePair();pairRole='controller';controllerActive=true;$('controllerConnectStep').style.display='block';$('controllerCalStep').style.display='none';$('controllerMain').style.display='none';$('controllerConnectStatus').textContent='Verbinding maken met tv…';show('controllerScreen');try{peer=new Peer();peer.on('open',()=>{peerConn=peer.connect('bba-'+code,{reliable:true});peerConn.on('open',()=>{$('controllerConnectStatus').textContent='Verbonden met tv ✓';$('disconnectTv').style.display='block'});peerConn.on('error',e=>$('controllerConnectStatus').textContent='Verbindingsfout: '+e.message);peerConn.on('close',()=>{$('controllerConnectStatus').textContent='Verbinding met tv verbroken. Scan de QR-code opnieuw.';$('disconnectTv').style.display='none';$('controllerConnectStep').style.display='block';$('controllerCalStep').style.display='none';$('controllerMain').style.display='none'})});peer.on('error',e=>$('controllerConnectStatus').textContent='Koppelfout: '+e.type+'. Controleer internet en scan opnieuw.')}catch(e){$('controllerConnectStatus').textContent='Koppelen niet gelukt: '+e.message}}
 // Koppelknoppen vroeg activeren, voordat de grafische engine wordt opgebouwd.
-$('showTvQr').addEventListener('click',()=>startTvPairing());
+window.__mountChefStartTvPairing=startTvPairing;
 $('homeJoinTv').addEventListener('click',()=>{const code=$('homeTvCode').value.replace(/\D/g,'').slice(0,6);if(!/^\d{6}$/.test(code)){$('homeJoinStatus').textContent='Vul een code van 6 cijfers in.';return}startController(code)});
 $('homeTvCode').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6)});
-$('openLocalGame').addEventListener('click',()=>{if(!got||!calibrated){show('settings');sensorStatus(got?'Leg je telefoon horizontaal en kalibreer.':'Verbind eerst de bewegingssensor.');return}pairRole=null;enterGame()});
+$('openLocalGame').addEventListener('click',()=>{pairRole=null;enterGame()});
 let rawG=0,rawB=0,baseG=0,baseB=0,got=false,calibrated=false,lr=0,fb=0,fLR=0,fFB=0;
 try{const saved=JSON.parse(localStorage.getItem('balanceBoardCalibration')||'null');if(saved&&Number.isFinite(saved.baseG)&&Number.isFinite(saved.baseB)){baseG=saved.baseG;baseB=saved.baseB}}catch{}
 function sensorStatus(s){$('sensorStatus').textContent=s}
