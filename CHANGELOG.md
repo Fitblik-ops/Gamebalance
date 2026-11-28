@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.7.0 – Mooiere berg (2026-11-28)
+
+- Lucht met een verloop van diepblauw naar licht bij de horizon; de nevel heeft dezelfde kleur, zodat alles in elkaar overloopt.
+- De zon staat hoog aan de hemel boven het dal, met een zachte gloed, in plaats van op een berg.
+- Bergen zijn nu grillige low-poly pieken met rots onder en sneeuw boven in één vorm. De losse witte kappen met rare randen zijn weg.
+- Een verre bergketen achter het dal geeft diepte.
+- De piste is helderwit, de poedersneeuw ernaast iets blauwer. Zachte schaduw onder de kok.
+- Ingrediënten hebben een blauwe rand, zodat ook witte ingrediënten (melk) opvallen op de sneeuw.
+
 ## 2.6.0 – Rustiger kalibreren en stuurhulp (2026-11-28)
 
 Feedback van Stephan na de eerste echte test.

@@ -7,23 +7,47 @@ export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
 
+  const HORIZON = 0xcfe6f2;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x8bc8e8);
-  scene.fog = new THREE.Fog(0x8bc8e8, 30, 110);
+  scene.background = new THREE.Color(HORIZON);
+  scene.fog = new THREE.Fog(HORIZON, 34, 150);
 
-  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 180);
+  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 320);
   camera.position.set(0, 6, 11);
 
-  scene.add(new THREE.HemisphereLight(0xe4f7ff, 0x65758b, 2));
-  const sun = new THREE.DirectionalLight(0xffffff, 2);
-  sun.position.set(-8, 15, 8);
+  scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x7d8fa6, 1.9));
+  const sun = new THREE.DirectionalLight(0xfff1dc, 2.3);
+  sun.position.set(-14, 18, -20);
   scene.add(sun);
+
+  // Lucht: verloop van diepblauw boven naar licht bij de horizon.
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(280, 24, 12), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new THREE.Color(0x3d8fd6) }, mid: { value: new THREE.Color(0x8cc4ea) }, bottom: { value: new THREE.Color(HORIZON) } },
+    vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 bottom; varying float h; void main(){ vec3 c = h < 0.12 ? mix(bottom, mid, smoothstep(0.0, 0.12, h)) : mix(mid, top, smoothstep(0.12, 0.6, h)); gl_FragColor = vec4(c, 1.0); }',
+  }));
+  sky.renderOrder = -1;
+  scene.add(sky);
+
+  // Zon met zachte gloed, hoog aan de hemel boven het dal.
+  const glow = document.createElement('canvas'); glow.width = glow.height = 256;
+  const gctx = glow.getContext('2d');
+  const grad = gctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0, 'rgba(255,253,240,1)'); grad.addColorStop(0.16, 'rgba(255,248,220,1)');
+  grad.addColorStop(0.22, 'rgba(255,236,190,0.55)'); grad.addColorStop(0.5, 'rgba(255,230,180,0.14)'); grad.addColorStop(1, 'rgba(255,230,180,0)');
+  gctx.fillStyle = grad; gctx.fillRect(0, 0, 256, 256);
+  const glowTex = new THREE.CanvasTexture(glow); glowTex.colorSpace = THREE.SRGBColorSpace;
+  const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, fog: false, depthWrite: false, transparent: true }));
+  sunSprite.scale.set(70, 70, 1);
+  sunSprite.position.set(-34, 62, -240);
+  sunSprite.renderOrder = 0;
+  scene.add(sunSprite);
 
   // Gedeelde materialen: scheelt honderden losse materialen en draw-state-wissels.
   const M = {
     snow: new THREE.MeshStandardMaterial({ color: 0xf5fbff, roughness: 0.96 }),
-    snowCap: new THREE.MeshStandardMaterial({ color: 0xf5fbff, flatShading: true, roughness: 0.9 }),
-    peaks: [0x6c91a9, 0x54768f, 0x8aaabd].map(c => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 1 })),
+    rock: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 }),
     edge: new THREE.MeshStandardMaterial({ color: 0xd5eaf2, roughness: 1 }),
     blueEdge: new THREE.MeshStandardMaterial({ color: 0xa9cbdc, roughness: 1 }),
     trunk: new THREE.MeshStandardMaterial({ color: 0x55483e }),
@@ -31,32 +55,71 @@ export function createWorld(canvas) {
     treeSnow: new THREE.MeshStandardMaterial({ color: 0xeaf6f8, roughness: 1 }),
   };
 
-  // Piste
-  const snow = new THREE.Mesh(new THREE.PlaneGeometry(42, 190, 1, 1), M.snow);
+  // Piste: geprepareerde sneeuw in het midden, iets blauwere poedersneeuw ernaast.
+  const snow = new THREE.Mesh(new THREE.PlaneGeometry(14.6, 190, 1, 1), M.snow);
   snow.rotation.x = -Math.PI / 2;
   snow.position.set(0, -0.05, -58);
   scene.add(snow);
+  const powder = new THREE.MeshStandardMaterial({ color: 0xe2eef6, roughness: 1 });
+  for (const side of [-1, 1]) {
+    const off = new THREE.Mesh(new THREE.PlaneGeometry(40, 190, 1, 1), powder);
+    off.rotation.x = -Math.PI / 2;
+    off.position.set(side * (7.3 + 20), -0.04, -58);
+    scene.add(off);
+  }
 
-  // Bergen
-  const peakGeo = new THREE.ConeGeometry(1, 1, 6);
-  const capGeo = new THREE.ConeGeometry(0.47, 0.43, 6);
-  function mountain(x, z, sx, sy, sz, mat) {
-    const group = new THREE.Group();
-    const m = new THREE.Mesh(peakGeo, mat);
-    m.scale.set(sx, sy, sz); m.position.y = sy * 0.48 - 1; group.add(m);
-    const cap = new THREE.Mesh(capGeo, M.snowCap);
-    cap.scale.set(sx * 1.05, sy * 0.35, sz * 1.05); cap.position.y = sy * 0.78 - 1; group.add(cap);
-    group.position.set(x, 0, z);
-    scene.add(group);
+  // Bergen: grillige low-poly pieken met rots onder en sneeuw boven, in één mesh (geen losse kap).
+  function rand(seed) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+  const ROCK = [0x7e98ae, 0x8ea6ba, 0x6d879e].map(c => new THREE.Color(c));
+  const SNOW = [0xf4f9fc, 0xe3eef5].map(c => new THREE.Color(c));
+  function mountainGeo(seed) {
+    const r = rand(seed);
+    const geo = new THREE.ConeGeometry(1, 1, 9, 5);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      if (y > 0.49) continue; // top blijft een punt
+      const k = 0.8 + r() * 0.4;
+      pos.setX(i, pos.getX(i) * k); pos.setZ(i, pos.getZ(i) * k);
+      if (y > -0.49) pos.setY(i, y + (r() - 0.5) * 0.08);
+    }
+    const g = geo.toNonIndexed();
+    const p = g.attributes.position;
+    const colors = new Float32Array(p.count * 3);
+    const snowLine = -0.08 + r() * 0.14;
+    for (let f = 0; f < p.count; f += 3) {
+      const cy = (p.getY(f) + p.getY(f + 1) + p.getY(f + 2)) / 3;
+      const c = cy > snowLine + (r() - 0.5) * 0.14 ? SNOW[f % 2] : ROCK[Math.floor(r() * ROCK.length)];
+      for (let v = 0; v < 3; v++) c.toArray(colors, (f + v) * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    g.computeVertexNormals();
+    return g;
+  }
+  const peakGeos = [11, 23, 37, 51, 67].map(mountainGeo);
+  function mountain(x, z, sx, sy, sz, i, mat = M.rock) {
+    const m = new THREE.Mesh(peakGeos[i % peakGeos.length], mat);
+    m.scale.set(sx, sy, sz);
+    m.position.set(x, sy * 0.5 - 1.2, z);
+    m.rotation.y = i * 0.7;
+    scene.add(m);
   }
   for (let i = 0; i < 15; i++) {
     const z = -12 - i * 9;
-    mountain(-19 - (i % 3) * 2, z, 10, 16 + (i % 4) * 4, 10, M.peaks[i % 3]);
-    mountain(19 + (i % 2) * 2, z - 3, 11, 18 + (i % 5) * 3, 11, M.peaks[(i + 1) % 3]);
+    mountain(-19 - (i % 3) * 2, z, 10, 16 + (i % 4) * 4, 10, i);
+    mountain(19 + (i % 2) * 2, z - 3, 11, 18 + (i % 5) * 3, 11, i + 2);
   }
-  const sunOrb = new THREE.Mesh(new THREE.SphereGeometry(2.1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff0d2 }));
-  sunOrb.position.set(-13, 13, -42);
-  scene.add(sunOrb);
+  // Verre bergketen in nevelige tinten, achter het dal: geeft diepte.
+  const farMat = new THREE.MeshBasicMaterial({ color: 0x9fbdd3, fog: false });
+  const farSnow = new THREE.MeshBasicMaterial({ color: 0xe6f1f7, fog: false });
+  for (let i = 0; i < 11; i++) {
+    const x = -110 + i * 22 + (i % 3) * 5;
+    const h = 38 + ((i * 37) % 5) * 9;
+    const far = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 7), farMat);
+    far.scale.set(22, h, 14); far.position.set(x, h / 2 - 3, -205); scene.add(far);
+    const top = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 7), farSnow);
+    top.scale.set(22 * 0.3, h * 0.3, 14 * 0.3); top.position.set(x, h - h * 0.15 - 3 + 0.01, -205 + 0.5); scene.add(top);
+  }
 
   // Pisteranden
   for (const side of [-1, 1]) {
@@ -156,6 +219,15 @@ export function createWorld(canvas) {
     arm.position.set(sgn * 0.42, 1.5, 0); arm.rotation.z = sgn * 1.1; chef.add(arm);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), skin); hand.position.set(sgn * 0.66, 1.38, 0); chef.add(hand);
   }
+  // Zachte schaduw onder board en kok.
+  const blob = document.createElement('canvas'); blob.width = blob.height = 64;
+  const bctx = blob.getContext('2d');
+  const bg = bctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  bg.addColorStop(0, 'rgba(40,70,100,0.45)'); bg.addColorStop(1, 'rgba(40,70,100,0)');
+  bctx.fillStyle = bg; bctx.fillRect(0, 0, 64, 64);
+  const shadowBlob = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(blob), transparent: true, depthWrite: false }));
+  shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.01;
+  scene.add(shadowBlob);
   chef.rotation.y = -Math.PI / 2; // benen in de rijrichting, borst naar de zijkant
   chef.scale.setScalar(0.95);
   board.add(chef);
@@ -173,7 +245,8 @@ export function createWorld(canvas) {
     if (!emojiTex.has(emoji)) {
       const c = document.createElement('canvas'); c.width = c.height = 128;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.beginPath(); ctx.arc(64, 64, 60, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(30,159,208,0.9)'; ctx.stroke();
       ctx.font = '80px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(emoji, 64, 70);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
@@ -273,6 +346,7 @@ export function createWorld(canvas) {
     grooves.position.z = d % GROOVE_PERIOD;
 
     board.position.set(state.boardX, 0, 3);
+    shadowBlob.position.set(state.boardX + 0.25, 0.01, 3.1);
     board.rotation.set(state.pitch, 0, state.roll);
 
     const p = flakeGeo.attributes.position;
