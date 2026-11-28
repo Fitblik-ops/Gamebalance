@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07182b"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>Balance Board Arcade v0.9</title>
+<title>Balance Board Arcade v0.9.1</title>
 <style>
 :root{color-scheme:dark;--bg:#07182b;--panel:#102b47;--line:#355673;--mint:#6ce0d0;--muted:#b8cadd}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:#f4f8ff;font:16px system-ui,-apple-system,Segoe UI,sans-serif;touch-action:pan-x pan-y}
@@ -39,7 +39,7 @@ h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:c
 </head>
 <body><div id="app">
 <section id="home" class="screen active"><div class="panel">
-<div class="logo">BALANCE BOARD ARCADE · V0.9</div><h1>Snowboard<br><span style="color:var(--mint)">Slalom</span></h1>
+<div class="logo">BALANCE BOARD ARCADE · V0.9.1</div><h1>Snowboard<br><span style="color:var(--mint)">Slalom</span></h1>
 <p>Bestuur je snowboard met je eigen balanceboard en de bewegingssensor van je Samsung. Kies een afdaling en probeer zoveel mogelijk poortjes te halen.</p>
 <div class="menu"><button class="primary" id="play">▶ START SNOWBOARDGAME</button><button id="castHelp">📺 HOE CAST IK NAAR MIJN TV?</button><button id="openSettings">⚙ INSTELLINGEN</button><button id="openHelp">ⓘ UITLEG</button></div>
 <p class="sub">Tip: cast eerst je telefoonscherm via Google Home naar je Philips-tv. De telefoon blijft de controller.</p>
@@ -64,7 +64,7 @@ h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:c
 <div class="row" style="margin-top:18px"><button class="primary" id="saveSettings">Instellingen opslaan</button><button id="backHome">Hoofdmenu</button></div>
 </div></section>
 <section id="help" class="screen"><div class="panel"><h2>ⓘ Zo speel je</h2><p><b>1.</b> Bevestig je telefoon stevig op het board, scherm naar boven.</p><p><b>2.</b> Verbind de sensor en kalibreer met het board stil in neutrale stand.</p><p><b>3.</b> Kantel links/rechts om te sturen. Leun licht voor/achter om de snelheid te beïnvloeden.</p><p><b>4.</b> Passeer de poortjes: een zuivere passage levert 100 punten op. Je ziet een grote puntenmelding en hoort een geluidseffect. Gemiste poortjes leveren geen punten op.</p><p><b>Op tv spelen:</b> start eerst Scherm casten via Google Home op je Samsung. De tv toont daarna hetzelfde beeld als je telefoon.</p><p class="sub">Veiligheid: begin met steun binnen handbereik en maak kleine bewegingen. Dit spel is geen medisch trainingsmiddel.</p><button class="primary" id="helpBack">TERUG NAAR MENU</button></div></section>
-<section id="gameScreen" class="screen"><canvas id="gameCanvas"></canvas><div class="hud"><b>🏂 <span id="score">0</span> pts</b><b>⏱ <span id="time">60</span>s</b><b>⚡ <span id="speed">32</span> km/u</b><button id="soundToggle" aria-label="Geluid aan of uit">🔊</button><button id="pause">Ⅱ PAUZE</button></div>
+<section id="gameScreen" class="screen"><canvas id="gameCanvas"></canvas><div class="hud"><b>🏂 <span id="score">0</span> pts</b><b>⏱ <span id="time">60</span>s</b><b>⚡ <span id="speed">32</span> km/u</b><button id="soundToggle" aria-label="Geluid aan of uit">🔊</button><button id="pause">Ⅱ PAUZE</button><button id="quickMenu">⌂ MENU</button></div>
 <div id="eventToast" aria-live="polite"><strong id="eventPoints">+100</strong><span id="eventLabel">POORTJE GEHAALD!</span></div><div id="rotateHint"><div class="panel"><h2>↻ Draai je telefoon</h2><p>Voor het beste beeld speel je liggend in landscape.</p><button id="dismissRotate">Begrepen</button></div></div>
 <div id="pauseOverlay" class="overlay"><div class="panel"><h2>Gepauzeerd</h2><p>Neem even rust.</p><div class="menu"><button class="primary" id="resume">▶ VERDER</button><button id="restart">↻ OPNIEUW</button><button class="danger" id="stop">■ STOP & MENU</button></div></div></div>
 <div id="finishOverlay" class="overlay"><div class="panel"><h2>Afdaling klaar!</h2><p>Jouw score: <b id="finalScore">0</b></p><div class="menu"><button class="primary" id="again">▶ OPNIEUW</button><button id="finishMenu">HOOFDMENU</button></div></div></div>
@@ -108,7 +108,7 @@ $('connect').onclick=connect;$('calibrate').onclick=calibrate;
 async function lockLandscape(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){/* browser may require installed PWA or fullscreen; visual hint remains */}}
 function enterGame(){show('gameScreen');lockLandscape();startRun()}
 $('play').onclick=()=>{if(!got){show('settings');sensorStatus('Verbind eerst de sensor en kalibreer.');return}enterGame()};
-let renderer,scene,camera,boardGroup,gates=[],running=false,score=0,time=60,boardX=0,last=0,gateCount=0;
+let renderer,scene,camera,boardGroup,gates=[],running=false,score=0,time=60,boardX=0,last=0,gateCount=0,currentSpeed=30;
 const canvas=$('gameCanvas');
 try{
 renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;
@@ -148,7 +148,7 @@ $('soundToggle').onclick=()=>{soundOn=!soundOn;$('soundToggle').textContent=soun
 function startRun(){audioReady();playStartSound();score=0;time=60;gateCount=0;boardX=0;currentSpeed=30;boardGroup.position.set(0,0,3);boardGroup.rotation.set(0,0,0);gates.forEach((g,i)=>{g.obj.position.set((Math.random()-.5)*4.6,0,-18-i*13);g.passed=false});running=true;last=performance.now();$('score').textContent='0';$('time').textContent='60';$('speed').textContent='30';$('eventToast').classList.remove('show');$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show')}
 function pauseRun(){if(!running)return;running=false;$('pauseOverlay').classList.add('show')}
 function stopToMenu(){running=false;$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show');show('home');try{if(document.fullscreenElement)document.exitFullscreen()}catch{}}
-$('pause').onclick=pauseRun;$('resume').onclick=()=>{$('pauseOverlay').classList.remove('show');running=true;last=performance.now()};$('restart').onclick=startRun;$('stop').onclick=stopToMenu;$('again').onclick=startRun;$('finishMenu').onclick=stopToMenu;
+$('pause').onclick=pauseRun;$('quickMenu').onclick=stopToMenu;$('resume').onclick=()=>{$('pauseOverlay').classList.remove('show');running=true;last=performance.now()};$('restart').onclick=startRun;$('stop').onclick=stopToMenu;$('again').onclick=startRun;$('finishMenu').onclick=stopToMenu;
 $('dismissRotate').onclick=()=>$('rotateHint').style.display='none';
 function animate(now){requestAnimationFrame(animate);if(!renderer)return;let dt=Math.min((now-last)/1000,.04);if(running){updateInput();
  // Voorover leunen versnelt, achterover leunen remt af. Snelheid bouwt geleidelijk op.
