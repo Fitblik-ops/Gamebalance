@@ -1,0 +1,177 @@
+// Rooktest in een echte (headless) browser.
+// Gebruik: node tools/smoke.cjs [map-voor-screenshots]
+// Vereist Playwright (require('playwright')). Start een lokale server en test:
+// - alle schermen op desktop, telefoon-landscape en telefoon-portrait
+// - lokaal spelen met toetsenbord tot het eindscherm
+// - koppeling tv <-> telefoon met een nagebootste PeerJS en sensor
+const { chromium } = require('playwright');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+const OUT = process.argv[2] || path.join(ROOT, '.smoke');
+fs.mkdirSync(OUT, { recursive: true });
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const server = http.createServer((req, res) => {
+  const p = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  const file = fs.existsSync(p) && fs.statSync(p).isDirectory() ? path.join(p, 'index.html') : p;
+  if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+});
+
+// Nagebootste PeerJS: twee tabbladen praten via BroadcastChannel.
+const FAKE_PEER = `
+class Conn{constructor(p,r){this.p=p;this.remote=r;this.h={};this.open=false}
+ on(e,f){this.h[e]=f}_emit(e,d){this.h[e]&&this.h[e](d)}
+ send(d){this.p.bc.postMessage({kind:'data',to:this.remote,from:this.p.id,data:d})}
+ close(){if(!this.open)return;this.open=false;try{this.p.bc.postMessage({kind:'close',to:this.remote,from:this.p.id})}catch(e){}this._emit('close')}}
+class Peer{constructor(id){this.id=id||('p'+Math.random());this.h={};this.conns={};this.bc=new BroadcastChannel('fakepeer');
+ this.bc.onmessage=e=>{const m=e.data;if(m.to!==this.id)return;
+  if(m.kind==='connect'){const c=new Conn(this,m.from);this.conns[m.from]=c;this.h.connection&&this.h.connection(c);setTimeout(()=>{c.open=true;c._emit('open');this.bc.postMessage({kind:'accept',to:m.from,from:this.id})},10)}
+  else if(m.kind==='accept'){const c=this.conns[m.from];if(c){c.open=true;c._emit('open')}}
+  else if(m.kind==='data'){this.conns[m.from]&&this.conns[m.from]._emit('data',m.data)}
+  else if(m.kind==='close'){const c=this.conns[m.from];if(c&&c.open){c.open=false;c._emit('close')}}};
+ setTimeout(()=>this.h.open&&this.h.open(this.id),20)}
+ on(e,f){this.h[e]=f}
+ connect(id){const c=new Conn(this,id);this.conns[id]=c;this.bc.postMessage({kind:'connect',to:id,from:this.id});return c}
+ destroy(){Object.values(this.conns).forEach(c=>c.close());this.bc.close()}}
+window.Peer=Peer;`;
+
+const failures = [];
+const check = (ok, msg) => { console.log((ok ? '  ✓ ' : '  ✗ ') + msg); if (!ok) failures.push(msg); };
+
+async function open(ctx, url) {
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.route('**/vendor/peerjs.min.js', r => r.fulfill({ body: FAKE_PEER, contentType: 'text/javascript' }));
+  await page.goto(url);
+  await page.waitForFunction(() => window.__mountChef, null, { timeout: 10000 });
+  await page.waitForTimeout(600);
+  return { page, errors };
+}
+
+const visible = (page, sel) => page.evaluate(s => {
+  const el = document.querySelector(s); if (!el) return false;
+  const r = el.getBoundingClientRect();
+  const st = getComputedStyle(el);
+  return st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+}, sel);
+const inViewport = (page, sel) => page.evaluate(s => {
+  const el = document.querySelector(s); const r = el.getBoundingClientRect();
+  return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1;
+}, sel);
+
+(async () => {
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://localhost:${server.address().port}/`;
+  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
+
+  console.log('Schermen');
+  for (const [name, vp] of [['desktop', { width: 1366, height: 768 }], ['landscape', { width: 844, height: 390 }], ['portrait', { width: 390, height: 844 }]]) {
+    const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, hasTouch: name !== 'desktop', isMobile: name !== 'desktop' });
+    const { page, errors } = await open(ctx, base);
+    await page.screenshot({ path: `${OUT}/home-${name}.png` });
+    check(await visible(page, '#openLocalGame'), `${name}: startscherm zichtbaar`);
+    await page.click('#openSettings');
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${OUT}/settings-${name}.png` });
+    await page.locator('#backHome').scrollIntoViewIfNeeded();
+    check(await inViewport(page, '#backHome'), `${name}: Terug-knop in instellingen bereikbaar`);
+    await page.click('#backHome');
+    check(await visible(page, '#openLocalGame'), `${name}: terug naar startscherm`);
+    await page.click('#openHelp'); await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/help-${name}.png` });
+    await page.click('#helpBack');
+    check(errors.length === 0, `${name}: geen fouten in console (${errors.join(' | ')})`);
+    await ctx.close();
+  }
+
+  console.log('Lokaal spelen met toetsenbord');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    const { page, errors } = await open(ctx, base);
+    await page.waitForFunction(() => document.querySelector('#gameCanvas') && window.__mountChef, null);
+    await page.waitForTimeout(800);
+    await page.click('#openLocalGame');
+    await page.waitForTimeout(500);
+    check(await page.evaluate(() => window.__mountChef.game.state.running), 'afdaling loopt');
+    await page.keyboard.down('ArrowRight');
+    await page.waitForTimeout(900);
+    const x = await page.evaluate(() => window.__mountChef.game.state.boardX);
+    await page.keyboard.up('ArrowRight');
+    check(x > 1.5, `pijl rechts stuurt naar rechts (x=${x.toFixed(2)})`);
+    await page.screenshot({ path: `${OUT}/game-desktop.png` });
+    await page.keyboard.press('Space');
+    check(await visible(page, '#pauseOverlay'), 'spatie pauzeert');
+    await page.keyboard.press('Space');
+    check(!(await visible(page, '#pauseOverlay')), 'spatie hervat');
+    await page.evaluate(() => { window.__mountChef.game.state.time = 0.05; });
+    await page.waitForTimeout(400);
+    check(await visible(page, '#finishOverlay'), 'eindscherm verschijnt');
+    await page.screenshot({ path: `${OUT}/finish-desktop.png` });
+    check(errors.length === 0, `geen fouten in console (${errors.join(' | ')})`);
+    await ctx.close();
+  }
+
+  console.log('Koppeling tv en telefoon');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    const tv = await open(ctx, base);
+    await tv.page.waitForTimeout(800);
+    await tv.page.click('#showTvQr');
+    await tv.page.waitForTimeout(300);
+    const code = (await tv.page.textContent('#pairCode')).trim();
+    check(/^\d{6}$/.test(code), `tv toont koppelcode (${code})`);
+    check(await tv.page.evaluate(() => !!document.querySelector('#qrCode img, #qrCode canvas')), 'tv toont QR-code');
+    await tv.page.screenshot({ path: `${OUT}/pair-tv.png` });
+
+    await ctx.grantPermissions(['accelerometer', 'gyroscope', 'magnetometer']);
+    const phone = await open(ctx, `${base}?mode=controller&code=${code}`);
+    await phone.page.setViewportSize({ width: 390, height: 844 });
+    await tv.page.waitForTimeout(500);
+    check(await visible(tv.page, '#tvReady'), 'tv toont checklist na koppelen');
+    const orient = (beta, gamma) => phone.page.evaluate(([b, g]) => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: b, gamma: g })), [beta, gamma]);
+    await phone.page.click('#controllerConnect');
+    await phone.page.waitForTimeout(300); // toestemming is asynchroon
+    await orient(0, 0);
+    await phone.page.waitForTimeout(200);
+    check(await visible(phone.page, '#controllerCalStep'), 'telefoon gaat naar kalibratiestap');
+    await phone.page.click('#controllerCalibrate');
+    await phone.page.waitForTimeout(300);
+    check(await visible(phone.page, '#controllerMain'), 'telefoon toont bediening');
+    check((await tv.page.textContent('#tvCalStep')).includes('✓'), 'tv ziet kalibratie');
+    await phone.page.screenshot({ path: `${OUT}/controller.png` });
+    await phone.page.click('#controllerStart');
+    await tv.page.waitForTimeout(400);
+    check(await tv.page.evaluate(() => window.__mountChef.game.state.running), 'tv start afdaling op commando van telefoon');
+    // Kantel 15° naar rechts en houd vast (sensor stuurt continu events)
+    for (let i = 0; i < 25; i++) { await orient(0, 15); await phone.page.waitForTimeout(40); }
+    const tx = await tv.page.evaluate(() => window.__mountChef.game.state.boardX);
+    check(tx > 0.4, `kanteling op telefoon stuurt board op tv (x=${tx.toFixed(2)})`);
+    await tv.page.screenshot({ path: `${OUT}/game-tv.png` });
+    await phone.page.click('#controllerStart');
+    await tv.page.waitForTimeout(300);
+    check(await visible(tv.page, '#pauseOverlay'), 'telefoon pauzeert tv');
+    await phone.page.click('#controllerStart');
+    await tv.page.waitForTimeout(300);
+    check(!(await visible(tv.page, '#pauseOverlay')), 'telefoon hervat tv');
+    await tv.page.evaluate(() => { window.__mountChef.game.state.time = 0.05; });
+    await tv.page.waitForTimeout(500);
+    check((await phone.page.textContent('#controllerStart')).includes('NIEUWE'), 'telefoon weet dat de afdaling klaar is');
+    await phone.page.click('#disconnectTv');
+    await tv.page.waitForTimeout(900);
+    check(await visible(tv.page, '#pairScreen'), 'tv gaat terug naar koppelscherm na verbreken');
+    check(tv.errors.length === 0 && phone.errors.length === 0, `geen fouten in console (${[...tv.errors, ...phone.errors].join(' | ')})`);
+    await ctx.close();
+  }
+
+  await browser.close();
+  server.close();
+  console.log(failures.length ? `\n${failures.length} controle(s) mislukt.` : '\nAlle controles geslaagd.');
+  process.exit(failures.length ? 1 : 0);
+})().catch(e => { console.error(e); server.close(); process.exit(1); });

@@ -1,495 +1,214 @@
 <!doctype html>
 <html lang="nl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#07182b"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071522">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Mount Chef</title>
-<style>
-:root{color-scheme:dark;--bg:#07182b;--panel:#102b47;--line:#355673;--mint:#6ce0d0;--muted:#b8cadd}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:#f4f8ff;font:16px system-ui,-apple-system,Segoe UI,sans-serif;touch-action:pan-x pan-y}
-body{position:fixed;inset:0}button,input,select{font:inherit}button{border:1px solid #55728c;border-radius:13px;padding:13px 17px;background:#244664;color:white;font-weight:700;cursor:pointer}button.primary{background:var(--mint);color:#06232c;border:0}button.danger{background:#813d48;border-color:#a65c66}button:active{transform:scale(.98)}
-#app{position:absolute;inset:0;overflow:hidden}
-.screen{position:absolute;inset:0;display:none;overflow:hidden}
-.screen.active{display:flex}
-#home,#settings,#help,#castGuide{align-items:center;justify-content:center;padding:clamp(12px,3vw,32px);background:radial-gradient(ellipse at 50% 8%,#2b7890 0%,#12334f 36%,#061323 78%)}
-#home:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.28;background:repeating-linear-gradient(125deg,transparent 0 42px,#b9f5ff18 43px 45px,transparent 46px 90px);mask-image:linear-gradient(transparent,#000)}
-#home .panel{position:relative;background:linear-gradient(145deg,#102d49f2,#071a30f2);border:1px solid #78d8df80;box-shadow:0 24px 90px #000a}
-#home h1{letter-spacing:-.045em;text-shadow:0 5px 30px #55d9e655}
-#home .logo{color:#8cf5e2}
-.panel{width:min(720px,100%);max-height:100%;overflow:auto;background:#102b47ed;border:1px solid #456783;border-radius:24px;padding:clamp(18px,4vw,34px);box-shadow:0 20px 80px #0008}
-h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:clamp(22px,3vw,32px);margin:0 0 14px}p{color:#d3e2ef;line-height:1.45}.sub{color:var(--muted);font-size:13px}.logo{font-size:13px;letter-spacing:.18em;color:var(--mint);font-weight:900}
-.menu{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}.menu button{min-height:58px;font-size:17px}.menu .primary{grid-column:1/-1;min-height:68px;font-size:21px}
-#gameScreen{background:#07182b;flex-direction:column}
-#tvReady{align-items:center;justify-content:center;text-align:center;padding:24px;background:linear-gradient(180deg,#77b9d0 0%,#d8edf0 52%,#f6fbfc 100%);position:relative;overflow:hidden}
-#tvReady:before,#tvReady:after{content:"";position:absolute;left:-8%;right:-8%;bottom:0;height:64%;background:#557b91;clip-path:polygon(0 100%,0 56%,13% 24%,25% 58%,39% 8%,54% 58%,69% 18%,84% 60%,100% 25%,100% 100%);opacity:.8}
-#tvReady:after{height:48%;background:#edf7fa;clip-path:polygon(0 100%,0 64%,18% 22%,31% 67%,49% 12%,66% 67%,81% 24%,100% 66%,100% 100%);opacity:1}
-#tvReady .tv-ready-card{position:relative;z-index:2;width:min(760px,96%);padding:clamp(24px,5vw,54px);border-radius:28px;background:#09243bd9;border:1px solid #ffffff66;box-shadow:0 24px 70px #15374b55}
-#tvReady h1{font-size:clamp(42px,8vw,92px);letter-spacing:.12em;text-shadow:0 5px 24px #163b5566}#tvReady p{font-size:clamp(17px,2.3vw,24px)}
-#tvReady .tv-ready-card{background:transparent;border:0;box-shadow:none;text-shadow:0 2px 12px #183b4c55}
-#tvReady .logo{display:none}#tvReady .tv-checklist{background:#08243bdc;border:1px solid #ffffff66;border-radius:20px;padding:20px 28px;display:inline-block;text-align:left;font-size:clamp(17px,2.4vw,25px);line-height:1.8;color:#fff}
-#tvReady .tv-checklist.done{display:none}#tvReady .tv-title-only{display:none}#tvReady.title-only .tv-checklist{display:none}#tvReady.title-only .tv-title-only{display:block}
-#tvReady .tv-title-only h1{color:#fff;margin:0}
-body.tv-mode #pauseOverlay{background:#06142655;backdrop-filter:none}
-body.tv-mode #pauseOverlay .panel{background:transparent;border:0;box-shadow:none;padding:0}
-body.tv-mode #pauseOverlay .panel h2{font-size:0;margin:0}
-body.tv-mode #pauseOverlay .panel h2:after{content:'Ⅱ';font-size:clamp(100px,22vw,220px);color:#fff;text-shadow:0 5px 30px #0009}
-body.tv-mode #pauseOverlay .panel p{display:none}
-body.tv-mode #finishOverlay .panel{background:#09243bd9}
-body.tv-mode #finishOverlay .panel .menu{display:none}
-.controller-screen{align-items:center;justify-content:center;padding:20px;background:radial-gradient(ellipse at 50% 10%,#28627b,#07182b 75%)}
-.controller-screen .panel{max-width:520px;text-align:center}
-#controllerCalStep,#controllerMain{display:none}
-.preset-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
-.preset-row button.selected{background:var(--mint);color:#06232c;border-color:var(--mint)}
-body.tv-mode .hud button,body.tv-mode .gameControls,body.tv-mode #pauseOverlay button,body.tv-mode #finishOverlay button{display:none!important}body.tv-mode #pairBack{display:none!important}body.tv-mode #gameScreen{cursor:none}
-body.tv-mode #pauseOverlay .panel,body.tv-mode #finishOverlay .panel{pointer-events:none}
-body.tv-mode #pauseOverlay .panel p:after{content:' Gebruik je telefoon om verder te gaan.';display:block;margin-top:10px;color:var(--mint)}
-
-body.tv-mode #rotateHint{display:none!important}
-
-#gameCanvas{display:block;width:100%;height:100%;touch-action:none}
-.hud{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;justify-content:space-between;gap:8px;pointer-events:none}
-.hud b{background:#07182bd9;border:1px solid #ffffff35;border-radius:12px;padding:8px 12px;font-size:clamp(12px,2vw,17px)}
-.hud button{pointer-events:auto;padding:8px 13px}
-#levelChange{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 48px);left:50%;transform:translate(-50%,-5px);opacity:0;pointer-events:none;padding:5px 10px;border-radius:9px;background:#07182bdc;font-size:12px;font-weight:900;letter-spacing:.04em;transition:opacity .15s,transform .15s}
-#levelChange.show{opacity:1;transform:translate(-50%,0)}
-#levelChange.up{color:#8cebd5;border:1px solid #8cebd588}
-#levelChange.down{color:#ffb0a8;border:1px solid #ffb0a888}
-#eventToast{position:absolute;top:25%;right:max(14px,env(safe-area-inset-right));left:auto;transform:translate(8px,0) scale(.96);opacity:0;pointer-events:none;text-align:center;background:#07182bc9;border:1px solid #8cebd588;border-radius:12px;padding:5px 9px;min-width:0;max-width:120px;transition:opacity .18s,transform .18s;z-index:5;box-shadow:0 4px 16px #0004}
-#eventToast.show{opacity:1;transform:translate(0,0) scale(1)}
-#eventPoints{font-size:clamp(19px,3.4vw,30px);text-shadow:none}
-#eventLabel{font-size:clamp(9px,1.4vw,12px);letter-spacing:.07em}
-#eventPoints{display:block;font-size:clamp(17px,2.5vw,23px);color:#8cebd5;font-weight:900;text-shadow:none}
-#eventLabel{display:block;font-size:clamp(9px,1.3vw,12px);font-weight:800;letter-spacing:.07em}
-@media(orientation:portrait){.hud{flex-wrap:wrap}.hud b{padding:6px 8px}}
-.gameControls{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:12px;right:12px;display:flex;justify-content:center;pointer-events:none}
-.gameControls button{pointer-events:auto}
-.overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:#061426a8;backdrop-filter:blur(5px)}
-.overlay.show{display:flex}.overlay .panel{max-width:440px;text-align:center}
-.control{margin:16px 0}.control label{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px}.control input{width:100%;accent-color:var(--mint)}
-.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
-.status{padding:10px 12px;border-radius:12px;background:#1b405e;margin:10px 0;font-size:13px}
-@media(orientation:portrait){#gameScreen:fullscreen #rotateHint{display:flex}#rotateHint{display:flex}}
-#rotateHint{display:none;position:absolute;inset:0;background:#07182b;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:20}
-#rotateHint .panel{max-width:360px}
-
-/* Mount Chef visual refresh */
-:root{--bg:#071522;--panel:#10283c;--line:#5c8299;--mint:#a8f0df;--muted:#c0d3df;--gold:#ffd18a}
-body{background:#061522}
-#home,#settings,#help,#castGuide,.controller-screen{background:radial-gradient(ellipse at 50% 0%,#3d829b 0%,#173a53 38%,#071522 82%)}
-#home:before{opacity:.34;background:linear-gradient(155deg,transparent 25%,#d8f6ff12 25.2%,transparent 25.7%),linear-gradient(25deg,transparent 60%,#d8f6ff10 60.2%,transparent 60.8%),radial-gradient(ellipse at 80% 20%,#a6e5f433,transparent 40%)}
-.panel{border-radius:26px;background:linear-gradient(150deg,#173b54f5,#0a1d30f5);border:1px solid #b8eaff42;box-shadow:0 28px 90px #0009, inset 0 1px #ffffff12}
-button{border-radius:15px;background:linear-gradient(180deg,#315875,#1d3d58);border:1px solid #86b7d055;box-shadow:0 5px 16px #0003;transition:transform .15s,filter .15s}
-button.primary{background:linear-gradient(135deg,#b8f6e8,#69d7cb);color:#082333;box-shadow:0 8px 26px #66dfd344}
-button.danger{background:linear-gradient(135deg,#a84d59,#713342)}
-#home .panel{background:linear-gradient(150deg,#12344df5,#071a2cf5);border:1px solid #b8f4f066;box-shadow:0 30px 100px #000b}
-#home h1{font-size:clamp(38px,7vw,68px);letter-spacing:-.06em;line-height:.98;text-shadow:0 8px 32px #4adacb55}
-#home .logo{letter-spacing:.28em;color:#b6f7e9}
-.menu button{min-height:60px}
-#gameScreen{background:linear-gradient(#79b5d3,#e8f5f8)}
-.hud b{background:#071a2de8;border:1px solid #d4f6ff55;box-shadow:0 5px 20px #00152255;backdrop-filter:blur(8px)}
-#eventToast{background:#0a2639e8;border-color:#a8f0dfaa;box-shadow:0 8px 30px #0006}
-#levelChange{background:#0a2639e8}
-#pairScreen{background:radial-gradient(ellipse at 50% 0%,#3d829b,#071522 80%)}
-#pairScreen .panel{background:linear-gradient(145deg,#163c57,#091b2c);border-color:#b6f2e566}
-#tvReady{background:linear-gradient(180deg,#80c5e0 0%,#e7f5f8 55%,#f9fcfd 100%)}
-#tvReady:before{background:#416b83;opacity:.82;filter:drop-shadow(0 -10px 14px #fff7)}
-#tvReady:after{background:#f1f8fb}
-#tvReady .tv-title-only h1{font-weight:950;letter-spacing:.22em;text-shadow:0 5px 28px #163b5577}
-/* The TV view never exposes touch controls; it is a pure display. */
-body.tv-mode #home,body.tv-mode #settings,body.tv-mode #help,body.tv-mode #castGuide{display:none!important}
-body.tv-mode .hud button,body.tv-mode .gameControls,body.tv-mode #pauseOverlay button,body.tv-mode #finishOverlay button{display:none!important}
-.controller-screen .panel{border-radius:28px;background:linear-gradient(150deg,#173e58f5,#081a2cf7);border-color:#b4f2e45c;box-shadow:0 28px 90px #0009}
-.controller-screen h1{letter-spacing:-.055em}
-#controllerMain button.primary{min-height:72px;font-size:20px}
-#controllerMain .row button{min-height:54px}
-@media(max-width:600px){.menu{grid-template-columns:1fr}.menu .primary{grid-column:auto}.panel{padding:22px}}
-
-
-.finish-card{min-width:min(88vw,520px);padding:clamp(22px,4vw,42px)!important;background:linear-gradient(145deg,#102f4bfa,#061727f5)!important;border:1px solid #b6f2e566!important;box-shadow:0 24px 80px #000a!important;text-align:center}
-.finish-kicker{font-size:11px;font-weight:900;letter-spacing:.24em;color:#6ce0d0;margin-bottom:10px}
-.finish-card h2{font-size:clamp(28px,5vw,48px);margin:0 0 22px;letter-spacing:-.035em}
-.finish-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 22px}
-.finish-stat{padding:18px 12px;border-radius:18px;background:linear-gradient(145deg,#1b4967,#0a2136);border:1px solid #ffffff20}
-.finish-stat span{display:block;font-size:10px;letter-spacing:.13em;font-weight:900;color:#b7d3e4}
-.finish-stat strong{display:block;font-size:clamp(34px,7vw,58px);line-height:1.15;color:#fff;margin-top:6px;font-variant-numeric:tabular-nums}
-#finishOverlay .menu{justify-content:center}
-
-/* Mount Chef 1.3.6 — alpine descent art direction */
-#gameScreen{background:linear-gradient(180deg,#8fc9e2 0%,#eaf7fb 55%,#d7eaf1 100%)}
-#gameCanvas{filter:saturate(1.08) contrast(1.035)}
-.hud{top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));align-items:flex-start;gap:9px}
-.hud b{border-radius:15px;padding:10px 14px;background:linear-gradient(145deg,#09243beF,#0b1c30dc);border:1px solid #d9f5ff55;box-shadow:0 8px 28px #06203355,inset 0 1px #ffffff22;backdrop-filter:blur(10px);letter-spacing:.025em}
-.hud b:first-child{color:#b9f7e9}.hud b:nth-child(2){color:#ffe0a8}.hud b:nth-child(3){color:#e5f4ff}.hud b:nth-child(4){color:#b8e7ff}
-.hud button{border-radius:14px;background:#0b2942e8;border:1px solid #d5f2ff55;box-shadow:0 7px 22px #061a2d55;backdrop-filter:blur(8px)}
-#eventToast{top:28%;right:max(18px,env(safe-area-inset-right));max-width:160px;border-radius:16px;padding:9px 13px;background:linear-gradient(145deg,#0a2b42f2,#061a2df2);border:1px solid #a8f0dfbb;box-shadow:0 12px 32px #00152266}
-#eventPoints{font-size:clamp(23px,3.8vw,34px);color:#b8f6e8}#eventLabel{font-size:10px;letter-spacing:.12em;color:#e8f7ff}
-#levelChange{top:calc(max(14px,env(safe-area-inset-top)) + 58px);padding:8px 14px;border-radius:999px;letter-spacing:.12em;box-shadow:0 8px 25px #00152255}
-.finish-card{border-radius:30px!important;background:linear-gradient(145deg,#173f59fa,#071a2cf8)!important;box-shadow:0 30px 100px #00101fcc,inset 0 1px #ffffff20!important}
-.finish-card h2{font-size:clamp(32px,6vw,54px);text-shadow:0 8px 30px #6ce0d055}
-.finish-stat{border-radius:22px;background:linear-gradient(145deg,#255674,#0b263e);border:1px solid #c6f3ff35;box-shadow:inset 0 1px #ffffff18,0 12px 30px #0003}
-.finish-stat strong{font-size:clamp(40px,8vw,66px);color:#c2f8ed;text-shadow:0 5px 22px #70e4d655}
-#pauseOverlay{background:#06142666;backdrop-filter:blur(3px)}
-#pauseOverlay .panel{border-radius:28px;background:linear-gradient(145deg,#123c58ed,#071a2ded);border:1px solid #d6f4ff66;box-shadow:0 24px 90px #0009}
-@media(max-width:700px){.hud{gap:5px}.hud b{padding:7px 9px;font-size:11px}.hud button{padding:7px 9px}}
-
-
-/* Universal launch screen: all device types see the same choices; no scrolling. */
-#home{padding:clamp(10px,2.4vw,28px)}
-#home .launch-panel{width:min(1040px,100%);max-height:calc(100dvh - 20px);overflow:hidden;padding:clamp(14px,2.2vw,26px);display:grid;grid-template-rows:auto 1fr auto;gap:clamp(10px,1.7vh,18px)}
-.launch-head{text-align:center}.launch-head h1{font-size:clamp(28px,5.2vw,54px);margin:5px 0}.launch-head p{margin:5px 0 0;font-size:clamp(12px,1.5vw,16px)}
-.launch-tag{font-size:10px;letter-spacing:.22em;color:#9cb7ca;font-weight:800;margin-top:3px}
-.launch-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;min-height:0}
-.launch-card{border:1px solid #5d819d88;border-radius:20px;background:linear-gradient(145deg,#183d5b,#0b2037);padding:clamp(12px,2vw,22px);display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:8px;min-width:0}
-.launch-card h2{font-size:clamp(17px,2vw,23px);margin:0}.launch-card p{font-size:clamp(11px,1.35vw,14px);margin:0}.launch-card .launch-icon{font-size:clamp(22px,3vw,34px);color:var(--mint)}
-.launch-card button{min-height:42px;padding:9px 12px;font-size:clamp(11px,1.25vw,14px)}
-.launch-card input{width:100%;min-width:0;border:1px solid #64839b;border-radius:12px;background:#06182a;color:white;text-align:center;letter-spacing:.2em;font-size:clamp(22px,3vw,32px);padding:8px}
-.launch-footer{display:flex;gap:8px;justify-content:center;flex-wrap:nowrap}.launch-footer button{flex:1;min-width:0;padding:9px 7px;font-size:clamp(9px,1.1vw,12px);white-space:nowrap}
-.panel{overflow:hidden}
-#settings .panel{width:min(1000px,100%);max-height:calc(100dvh - 20px);display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;align-content:center;padding:clamp(12px,2vw,22px)}
-#settings .panel>h2,#settings .panel>#sensorStatus,#settings .panel>.row:last-child{grid-column:1/-1}
-#settings .panel>h2{margin:0;font-size:clamp(18px,2.4vw,26px)}
-#settings .status{margin:3px 0;padding:8px;font-size:clamp(10px,1.1vw,13px)}
-#settings .control{margin:2px 0}#settings .control label{font-size:clamp(10px,1.1vw,13px)}
-#settings .preset-row{margin:5px 0;gap:5px}#settings .preset-row button{padding:6px;font-size:11px}
-#settings .row{gap:8px;margin-top:4px!important;font-size:clamp(10px,1.1vw,13px)}#settings .sub{font-size:10px;margin:3px 0}
-@media(max-width:620px){#home .launch-panel{gap:8px}.launch-grid{gap:8px}.launch-card{padding:10px;border-radius:14px}.launch-card button{font-size:10px;padding:8px 5px}.launch-footer{gap:5px}#settings .panel{gap:4px 8px}}
-@media(max-height:560px){#home .launch-panel{padding:10px;gap:6px}.launch-head h1{font-size:28px}.launch-head p{font-size:11px}.launch-card{padding:8px;gap:5px}.launch-card button{min-height:34px}#settings .panel{padding:8px;gap:2px 10px}#settings .status{padding:5px;margin:1px 0}#settings .control{margin:0}#settings .preset-row{margin:2px 0}}
-
-/* Mount Chef arcade launch + full-screen TV presentation */
-#home .launch-panel{width:min(1180px,100%)}
-.launch-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
-.launch-card{position:relative;overflow:hidden;min-height:clamp(190px,27vh,280px);justify-content:center;text-align:center;border:2px solid #6fe7dc66;background:linear-gradient(155deg,#194d6b,#0a1d35 78%);box-shadow:0 10px 0 #061323,0 18px 30px #0005,inset 0 0 28px #5be5d51a}
-.launch-card:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.15;background-image:linear-gradient(90deg,#aaf8ec 1px,transparent 1px),linear-gradient(#aaf8ec 1px,transparent 1px);background-size:16px 16px;mask-image:linear-gradient(135deg,#000,transparent 75%)}
-.launch-card>*{position:relative}.launch-card h2{font-size:clamp(18px,2vw,27px);text-shadow:0 3px 0 #061323}.launch-card p{font-size:clamp(12px,1.25vw,15px)}
-.launch-card .launch-icon{font-size:clamp(34px,4vw,54px);line-height:1;color:#a8f0df;text-shadow:4px 4px 0 #1b7183,7px 7px 0 #071522}
-.launch-card button{min-height:50px;font-size:clamp(11px,1.2vw,15px);letter-spacing:.04em}
-.launch-local{border-color:#ffcf78aa}.launch-local .launch-icon{color:#ffcf78}.launch-phone{border-color:#91baff99}.launch-phone .launch-icon{color:#91baff}
-#pairScreen{align-items:center;justify-content:center;padding:clamp(12px,3vw,36px);background-color:#071323;background-image:radial-gradient(ellipse at 50% 10%,#276b86 0%,#102d4b 45%,#050c1b 100%),linear-gradient(90deg,#a8f0df12 1px,transparent 1px),linear-gradient(#a8f0df12 1px,transparent 1px);background-size:auto,24px 24px,24px 24px}
-#pairScreen:before{content:"MOUNT CHEF  //  PLAYER CONNECT";position:absolute;top:3vh;left:0;right:0;text-align:center;font-weight:1000;letter-spacing:.22em;font-size:clamp(12px,2vw,22px);color:#a8f0df;text-shadow:3px 3px #14384e}
-#pairScreen .panel{width:min(760px,96vw);max-height:calc(100dvh - 8vh);overflow:auto;text-align:center;padding:clamp(16px,3vw,34px);border:3px solid #a8f0df;background:linear-gradient(145deg,#123b58f5,#071629f8);box-shadow:0 0 0 6px #163c55,0 0 50px #50e7d955,10px 10px 0 #030914}
-#pairScreen h2{font-size:clamp(22px,4vw,38px);color:#ffcf78;text-transform:uppercase;letter-spacing:.06em;text-shadow:3px 3px #071323}
-#pairScreen #qrCode{width:min( min(34vh,260px), 42vw);height:min( min(34vh,260px), 42vw);min-width:190px!important;min-height:190px!important;margin:4px auto;border:7px solid white;box-shadow:0 0 0 4px #a8f0df}
-#pairScreen #pairCode{font-size:clamp(38px,7vw,68px);color:#ffcf78;text-shadow:4px 4px #071323;letter-spacing:.22em}
-#pairScreen .status{background:#071629;border:1px solid #67dfd2;color:#c9fff4}
-#pairScreen .sub{font-size:clamp(11px,1.4vw,15px)}
-body.tv-mode #pairBack{display:inline-flex!important;visibility:visible!important;pointer-events:auto!important;position:relative;z-index:10}
-#tvReady{width:100%;height:100%;background-color:#071323;background-image:radial-gradient(ellipse at 50% 38%,#1e6b83 0%,#123653 45%,#050b19 100%),linear-gradient(90deg,#a8f0df12 1px,transparent 1px),linear-gradient(#a8f0df12 1px,transparent 1px);background-size:auto,24px 24px,24px 24px}
-#tvReady:before{left:-5%;right:-5%;bottom:-8%;height:68%;background:linear-gradient(160deg,#7dded0 0 8%,#23617b 8% 35%,#102e4d 35% 100%);clip-path:polygon(0 100%,0 62%,14% 20%,26% 57%,42% 0,57% 58%,72% 12%,86% 58%,100% 20%,100% 100%);opacity:.9;filter:drop-shadow(0 -8px 12px #a8f0df66)}
-#tvReady:after{left:0;right:0;bottom:0;height:44%;background:repeating-linear-gradient(90deg,transparent 0 38px,#a8f0df16 39px 41px),linear-gradient(180deg,#dffaff,#6ba9c1 72%,#28516b);clip-path:polygon(0 100%,0 58%,18% 8%,32% 58%,49% 0,66% 58%,82% 12%,100% 60%,100% 100%);opacity:.94}
-#tvReady .tv-ready-card{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:4vw;}
-#tvReady .tv-checklist{font-size:clamp(20px,3vw,34px);line-height:1.9;background:#071629eF;border:3px solid #a8f0df;box-shadow:8px 8px 0 #030914,0 0 45px #59e3d655;padding:clamp(20px,4vw,48px);}
-#tvReady .tv-title-only{padding:clamp(24px,5vw,70px);border:4px solid #ffcf78;background:#071629eF;box-shadow:12px 12px 0 #030914,0 0 60px #55e6d866;transform:rotate(-1deg)}
-#tvReady .tv-title-only h1{font-size:clamp(54px,12vw,150px);font-weight:1000;letter-spacing:.08em;color:#ffcf78;text-shadow:5px 5px 0 #b34f5c,10px 10px 0 #071323;animation:arcadePulse 1.8s steps(2,end) infinite alternate}
-@keyframes arcadePulse{from{filter:drop-shadow(0 0 0 #a8f0df)}to{filter:drop-shadow(0 0 18px #a8f0df)}}
-@media(orientation:portrait),(max-width:700px){.launch-grid{grid-template-columns:1fr;grid-template-rows:repeat(3,minmax(0,1fr));overflow:auto}.launch-card{min-height:0;padding:clamp(8px,2vh,16px);gap:5px}.launch-card .launch-icon{font-size:clamp(22px,4vh,34px)}.launch-card h2{font-size:clamp(16px,2.4vh,21px)}.launch-card p{font-size:clamp(10px,1.7vh,13px)}.launch-card button{min-height:36px;padding:6px 10px}.launch-card input{font-size:20px;padding:5px}.launch-footer button{font-size:8px;white-space:normal}}
-@media(max-height:560px) and (orientation:landscape){.launch-grid{gap:8px}.launch-card{min-height:0;padding:8px;gap:5px}.launch-card .launch-icon{font-size:24px}.launch-card button{min-height:34px}}
-</style>
+<link rel="stylesheet" href="css/style.css">
+<script src="vendor/qrcode.min.js" defer></script>
+<script src="vendor/peerjs.min.js" defer></script>
+<script type="module" src="js/main.js"></script>
 </head>
-<body><div id="app">
-<section id="home" class="screen active"><div class="panel launch-panel">
-<header class="launch-head"><div class="logo">MOUNT CHEF</div><div class="launch-tag">ALPINE ARCADE</div><h1>De berg roept<span style="color:var(--mint)">.</span></h1></header>
-<div class="launch-grid">
-<section class="launch-card launch-local"><div class="launch-icon">▶</div><h2>Speel op dit apparaat</h2><p>Start Mount Chef direct op dit scherm.</p><button class="primary" id="openLocalGame">SPEEL DE GAME</button></section>
-<section class="launch-card launch-tv"><div class="launch-icon">▣</div><h2>Verbind met je telefoon</h2><p>Toon op dit scherm een QR-code en koppelcode.</p><button class="primary" id="showTvQr">TOON QR-CODE</button></section>
-<section class="launch-card launch-phone"><div class="launch-icon">⌁</div><h2>Verbind met je tv</h2><p>Vul de zescijferige code van je tv in.</p><input id="homeTvCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="Tv-koppelcode"><button class="primary" id="homeJoinTv">VERBIND MET TV</button><p class="sub" id="homeJoinStatus">Of scan de QR-code met je camera.</p></section>
-</div>
-<footer class="launch-footer"><button id="castHelp">SCHERM CASTEN VIA GOOGLE HOME</button><button id="openSettings">INSTELLINGEN</button><button id="openHelp">UITLEG</button><button id="menuMusic">♫ MUZIEK AAN</button></footer>
-</div></section>
-<section id="castGuide" class="screen"><div class="panel"><h2>📺 Spelen op je Philips-tv</h2>
-<p><b>1.</b> Verbind je Samsung en Philips-tv met hetzelfde wifi-netwerk.</p>
-<p><b>2.</b> Open Google Home en kies je Philips-tv.</p>
-<p><b>3.</b> Kies <b>Mijn scherm casten</b> of <b>Scherm casten</b>.</p>
-<p><b>4.</b> Laat het casten aanstaan en open daarna deze game op je Samsung.</p>
-<p><b>5.</b> Draai je telefoon naar landscape. Het spel verschijnt groot op de tv en de bewegingssensor bestuurt je snowboard.</p>
-<p class="sub">Bij scherm spiegelen ziet de tv hetzelfde als je telefoon, inclusief score en knoppen. Je telefoon blijft de spelcomputer en controller.</p>
-<div class="row"><button class="primary" id="castBack">TERUG</button><button id="castStart">▶ START SPEL</button></div>
-</div></section>
-<section id="settings" class="screen"><div class="panel"><h2>⚙ Instellingen</h2>
-<h2 id="settingsTitle">⚙ Instellingen</h2><div class="status" id="sensorStatus">Stap 1 van 2 · Verbind de bewegingssensor.</div>
-<div class="status" id="sensorConnectInfo"><b>Stap 1 · Verbinden</b><br>Houd je telefoon in je hand en geef toestemming voor bewegingssensoren.</div>
-<button class="primary" id="connect">1. VERBIND SENSOR</button><button id="controllerBack" style="display:none">VERBINDING VERBREKEN</button>
-<div class="status" id="sensorCalInfo"><b>Stap 2 · Kalibreren</b><br>Leg je telefoon stevig op het board, op een horizontaal vlak. Houd alles stil en druk op kalibreren.</div>
-<button id="calibrate" disabled>2. KALIBREER & BEWAAR</button>
-<p class="sub" id="calibrationSaved">Je kalibratie wordt automatisch bewaard op deze telefoon.</p><button id="recalibrateSettings" style="display:none;margin:8px 0">↻ OPNIEUW KALIBREREN</button>
-<div class="status"><b>Besturingsprofiel</b><div class="preset-row"><button type="button" data-preset="easy">EASY</button><button type="button" data-preset="normal">NORMAL</button><button type="button" data-preset="pro">PRO</button></div><span class="sub">Easy is de rustige standaardinstelling. Je kunt alle waarden hieronder zelf aanpassen.</span></div>
-<div class="control"><label>Gevoeligheid links/rechts <b id="lrVal">1.0×</b></label><input id="lrSens" type="range" min=".3" max="2.5" step=".1" value="1"></div>
-<div class="control"><label>Gevoeligheid voor/achter <b id="fbVal">1.0×</b></label><input id="fbSens" type="range" min=".3" max="2.5" step=".1" value="1"></div>
-<div class="control"><label>Dode zone <b id="deadVal">3°</b></label><input id="dead" type="range" min="0" max="12" step=".5" value="3"></div>
-<div class="control"><label>Stabilisatie <b id="smoothVal">65%</b></label><input id="smooth" type="range" min="0" max="95" step="5" value="65"></div>
-<div class="control"><label>Maximale kantelhoek <b id="maxVal">25°</b></label><input id="maxTilt" type="range" min="5" max="45" value="25"></div>
-<div class="row"><label><input id="invertLR" type="checkbox"> Links/rechts omkeren</label><label><input id="invertFB" type="checkbox"> Voor/achter omkeren</label></div><div class="row" style="margin-top:10px"><label><input id="swapAxes" type="checkbox"> X- en Y-as omwisselen (bijv. iPad)</label></div><p class="sub">Gebruik dit als voor/achter bewegen per ongeluk links/rechts stuurt.</p>
-<div class="row" style="margin-top:18px"><button id="backHome">TERUG</button></div>
-</div></section>
-<section id="phoneTvConnect" class="screen"><div class="panel"><h2>Verbind met je tv</h2><p>Voer de zescijferige code in die op het tv-scherm staat.</p><input id="tvCodeInput" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" style="font-size:30px;letter-spacing:.2em;text-align:center;width:100%;padding:14px;border-radius:14px"><button class="primary" id="joinTvButton" style="width:100%;margin-top:12px">VERBIND MET TV</button><p class="sub" id="joinTvStatus">Zorg dat je telefoon en tv internet hebben.</p><button id="joinTvBack">TERUG</button></div></section>
-<section id="pairScreen" class="screen"><div class="panel" style="text-align:center"><h2 id="pairTitle">Koppel je telefoon</h2><p id="pairIntro">Scan deze QR-code met de camera van je telefoon.</p><div id="qrCode" style="display:inline-flex;align-items:center;justify-content:center;background:white;padding:14px;border-radius:16px;min-width:220px;min-height:220px"></div><div style="font-size:clamp(32px,7vw,58px);font-weight:900;letter-spacing:.18em;color:var(--mint);padding:12px" id="pairCode">------</div><div class="status" id="pairStatus">Tv-scherm maakt verbinding mogelijk…</div><p class="sub">Open de camera op je telefoon en scan de code. Beide apparaten hebben internet nodig voor het koppelen.</p><button id="pairBack">TERUG</button></div></section>
-<section id="tvReady" class="screen"><div class="tv-ready-card"><div id="tvChecklist" class="tv-checklist"><div id="tvPhoneStep">1. ○ Telefoon verbonden</div><div id="tvSensorStep">2. ○ Sensor verbonden</div><div id="tvCalStep">3. ○ Sensor gekalibreerd</div></div><div class="tv-title-only"><h1>MOUNT CHEF</h1></div></div></section>
-<section id="controllerScreen" class="screen controller-screen"><div class="panel">
-<div id="controllerConnectStep"><h1>Mount Chef</h1><p>Verbind de bewegingssensor om te beginnen.</p><button class="primary" id="controllerConnect">VERBIND MET SENSOR</button><p class="sub" id="controllerConnectStatus">Verbonden met tv ✓</p></div>
-<div id="controllerCalStep"><div class="logo">STAP 2 · KALIBREREN</div><h2>Leg je telefoon horizontaal</h2><p>Leg je telefoon rustig op een horizontaal vlak en houd hem stil.</p><button class="primary" id="controllerCalibrate" disabled>KALIBRATIE VASTLEGGEN</button><p class="sub" id="controllerCalStatus">Wachten op sensordata…</p></div>
-<div id="controllerMain"><h1>Mount Chef</h1><button class="primary" id="controllerStart" style="width:100%;min-height:64px">▶ AFDALING STARTEN</button><button id="controllerStop" style="width:100%;margin-top:10px">■ GAME STOPPEN</button><div class="row" style="margin-top:10px"><button id="controllerMusic">♫ MUZIEK AAN</button><button id="controllerSound">🔊 GELUID AAN</button></div><button id="controllerSettings" style="margin-top:10px;width:100%">⚙ INSTELLINGEN</button><button class="danger" id="disconnectTv" style="margin-top:10px;width:100%">VERBINDING MET TV VERBREKEN</button></div>
-</div></section>
-<section id="help" class="screen"><div class="panel"><h2>ⓘ Zo speel je</h2><p><b>1.</b> Bevestig je telefoon stevig op het board, scherm naar boven.</p><p><b>2.</b> Verbind de sensor en kalibreer met het board stil in neutrale stand.</p><p><b>3.</b> Kantel links/rechts om te sturen. Leun licht voor/achter om de snelheid te beïnvloeden.</p><p><b>4.</b> Passeer de poortjes: een zuivere passage levert 100 punten op. Je ziet een korte, subtiele puntenmelding en hoort een geluidseffect. Gemiste poortjes leveren geen punten op. De vaardigheidsscore past zich automatisch aan: meer punten betekent scherpere bochten en sneller volgende poortjes; een gemist poortje verlaagt het niveau.</p><p><b>Op tv spelen:</b> start eerst Scherm casten via Google Home op je Samsung. De tv toont daarna hetzelfde beeld als je telefoon.</p><p class="sub">Veiligheid: begin met steun binnen handbereik en maak kleine bewegingen. Dit spel is geen medisch trainingsmiddel.</p><button class="primary" id="helpBack">TERUG NAAR MENU</button></div></section>
-<section id="gameScreen" class="screen"><canvas id="gameCanvas"></canvas><div id="gameEngineError" class="overlay show" style="display:none;z-index:30"><div class="panel"><h2>De afdaling kon niet starten</h2><p id="gameEngineErrorText">De grafische engine is niet beschikbaar op deze browser.</p><button class="primary" id="gameEngineBack">TERUG NAAR MENU</button><button id="gameEngineRetry">OPNIEUW PROBEREN</button></div></div><div class="hud"><b>🏂 <span id="score">0</span> pts</b><b>VAARDIGHEID <span id="level">1</span></b><b>⏱ <span id="time">60</span>s</b><b>⚡ <span id="speed">32</span> km/u</b><button id="soundToggle" aria-label="Geluid aan of uit">🔊</button><button id="musicToggle" aria-label="Muziek aan of uit">♫</button><button id="pause">Ⅱ PAUZE</button><button id="quickMenu">⌂ MENU</button></div>
-<div id="levelChange" aria-live="polite"></div><div id="eventToast" aria-live="polite"><strong id="eventPoints">+100</strong><span id="eventLabel">POORTJE GEHAALD!</span></div><div id="rotateHint"><div class="panel"><h2>↻ Draai je telefoon</h2><p>Voor het beste beeld speel je liggend in landscape.</p><button id="dismissRotate">Begrepen</button></div></div>
-<div id="pauseOverlay" class="overlay"><div class="panel"><h2>Gepauzeerd</h2><p>Neem even rust.</p><div class="menu"><button class="primary" id="resume">▶ VERDER</button><button id="restart">↻ OPNIEUW</button><button class="danger" id="stop">■ STOP & MENU</button></div></div></div>
-<div id="finishOverlay" class="overlay"><div class="panel finish-card"><div class="finish-kicker">MOUNT CHEF · RESULTAAT</div><h2>Afdaling voltooid</h2><div class="finish-stats"><div class="finish-stat"><span>PUNTEN</span><strong id="finalScore">0</strong></div><div class="finish-stat"><span>VAARDIGHEIDSSCORE</span><strong id="finalLevel">1</strong></div></div><div class="menu"><button class="primary" id="again">▶ OPNIEUW</button><button id="finishMenu">HOOFDMENU</button></div></div></div>
+<body>
+<div id="app">
+
+<!-- Startscherm -->
+<section id="home" class="screen active">
+  <div class="panel launch-panel">
+    <header class="launch-head">
+      <div class="logo">MOUNT CHEF</div>
+      <div class="launch-tag">ALPINE ARCADE</div>
+      <h1>De berg roept<span class="accent">.</span></h1>
+    </header>
+    <div class="launch-grid">
+      <section class="launch-card launch-local">
+        <div class="launch-icon">▶</div>
+        <h2>Speel op dit apparaat</h2>
+        <p>Start Mount Chef direct op dit scherm.</p>
+        <button class="primary" id="openLocalGame">SPEEL DE GAME</button>
+      </section>
+      <section class="launch-card launch-tv">
+        <div class="launch-icon">▣</div>
+        <h2>Verbind met je telefoon</h2>
+        <p>Toon op dit scherm een QR-code en koppelcode.</p>
+        <button class="primary" id="showTvQr">TOON QR-CODE</button>
+      </section>
+      <section class="launch-card launch-phone">
+        <div class="launch-icon">⌁</div>
+        <h2>Verbind met je tv</h2>
+        <p>Vul de zescijferige code van je tv in.</p>
+        <input id="homeTvCode" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="Tv-koppelcode">
+        <button class="primary" id="homeJoinTv">VERBIND MET TV</button>
+        <p class="sub" id="homeJoinStatus">Of scan de QR-code met je camera.</p>
+      </section>
+    </div>
+    <footer class="launch-footer">
+      <button id="castHelp">SCHERM CASTEN</button>
+      <button id="openSettings">INSTELLINGEN</button>
+      <button id="openHelp">UITLEG</button>
+      <button id="menuMusic">♫ MUZIEK AAN</button>
+    </footer>
+  </div>
 </section>
+
+<!-- Scherm casten -->
+<section id="castGuide" class="screen">
+  <div class="panel">
+    <h2>📺 Spelen via scherm casten</h2>
+    <p><b>1.</b> Verbind je telefoon en tv met hetzelfde wifi-netwerk.</p>
+    <p><b>2.</b> Open Google Home (of de cast-functie van je telefoon) en kies je tv.</p>
+    <p><b>3.</b> Kies <b>Scherm casten</b>.</p>
+    <p><b>4.</b> Laat het casten aanstaan en open daarna deze game op je telefoon.</p>
+    <p><b>5.</b> Draai je telefoon naar landscape. Het spel verschijnt groot op de tv en de bewegingssensor bestuurt je snowboard.</p>
+    <p class="sub">Bij scherm casten ziet de tv hetzelfde als je telefoon, inclusief score en knoppen. Je telefoon blijft de spelcomputer en controller.</p>
+    <div class="row"><button class="primary" id="castBack">TERUG</button><button id="castStart">▶ START SPEL</button></div>
+  </div>
+</section>
+
+<!-- Instellingen -->
+<section id="settings" class="screen">
+  <div class="panel settings-panel">
+    <h2 id="settingsTitle">⚙ Instellingen</h2>
+    <div class="status span-2 sensor-only" id="sensorStatus">Stap 1 van 2 · Verbind de bewegingssensor.</div>
+    <div class="status sensor-only"><b>Stap 1 · Verbinden</b><br>Houd je telefoon in je hand en geef toestemming voor bewegingssensoren.</div>
+    <button class="primary sensor-only" id="connect">1. VERBIND SENSOR</button>
+    <div class="status sensor-only"><b>Stap 2 · Kalibreren</b><br>Leg je telefoon stevig op het board, op een horizontaal vlak. Houd alles stil en druk op kalibreren.</div>
+    <button class="sensor-only" id="calibrate" disabled>2. KALIBREER &amp; BEWAAR</button>
+    <p class="sub span-2 sensor-only" id="calibrationSaved">Je kalibratie wordt automatisch bewaard op deze telefoon.</p>
+    <button id="recalibrateSettings" class="span-2 controller-only">↻ OPNIEUW KALIBREREN</button>
+    <div class="status span-2">
+      <b>Besturingsprofiel</b>
+      <div class="preset-row"><button type="button" data-preset="easy">EASY</button><button type="button" data-preset="normal">NORMAL</button><button type="button" data-preset="pro">PRO</button></div>
+      <span class="sub">Easy is de rustige standaardinstelling. Je kunt alle waarden hieronder zelf aanpassen.</span>
+    </div>
+    <div class="control"><label for="lrSens">Gevoeligheid links/rechts <b id="lrVal">1.0×</b></label><input id="lrSens" type="range" min=".3" max="2.5" step=".1"></div>
+    <div class="control"><label for="fbSens">Gevoeligheid voor/achter <b id="fbVal">1.0×</b></label><input id="fbSens" type="range" min=".3" max="2.5" step=".1"></div>
+    <div class="control"><label for="dead">Dode zone <b id="deadVal">3°</b></label><input id="dead" type="range" min="0" max="12" step=".5"></div>
+    <div class="control"><label for="smooth">Stabilisatie <b id="smoothVal">65%</b></label><input id="smooth" type="range" min="0" max="95" step="5"></div>
+    <div class="control"><label for="maxTilt">Maximale kantelhoek <b id="maxVal">25°</b></label><input id="maxTilt" type="range" min="5" max="45"></div>
+    <div class="checks">
+      <label><input id="invertLR" type="checkbox"> Links/rechts omkeren</label>
+      <label><input id="invertFB" type="checkbox"> Voor/achter omkeren</label>
+      <label><input id="swapAxes" type="checkbox"> X- en Y-as omwisselen (bijv. iPad)</label>
+      <span class="sub">Gebruik de aswissel als voor/achter bewegen per ongeluk links/rechts stuurt.</span>
+    </div>
+    <div class="row span-2"><button id="backHome">TERUG</button></div>
+  </div>
+</section>
+
+<!-- Koppelen: dit scherm is de tv -->
+<section id="pairScreen" class="screen">
+  <div class="panel">
+    <h2 id="pairTitle">Koppel je telefoon</h2>
+    <p>Scan deze QR-code met de camera van je telefoon.</p>
+    <div id="qrCode"></div>
+    <div id="pairCode">------</div>
+    <div class="status" id="pairStatus">Verbinding wordt gestart…</div>
+    <p class="sub">Beide apparaten hebben internet nodig voor het koppelen.</p>
+    <button id="pairBack">TERUG</button>
+  </div>
+</section>
+
+<!-- Tv: wachten tot de telefoon klaar is -->
+<section id="tvReady" class="screen">
+  <div class="tv-ready-card">
+    <div id="tvChecklist" class="tv-checklist">
+      <div id="tvPhoneStep">1. Telefoon verbonden ○</div>
+      <div id="tvSensorStep">2. Sensor verbonden ○</div>
+      <div id="tvCalStep">3. Sensor gekalibreerd ○</div>
+    </div>
+    <div class="tv-title-only"><h1>MOUNT CHEF</h1></div>
+  </div>
+</section>
+
+<!-- Telefoon als controller -->
+<section id="controllerScreen" class="screen">
+  <div class="panel">
+    <div id="controllerConnectStep">
+      <h1>Mount Chef</h1>
+      <p>Verbind de bewegingssensor om te beginnen.</p>
+      <button class="primary wide" id="controllerConnect">VERBIND MET SENSOR</button>
+      <p class="sub" id="controllerConnectStatus">Verbinding maken met tv…</p>
+    </div>
+    <div id="controllerCalStep" hidden>
+      <div class="logo">STAP 2 · KALIBREREN</div>
+      <h2>Leg je telefoon horizontaal</h2>
+      <p>Leg je telefoon rustig op een horizontaal vlak en houd hem stil.</p>
+      <button class="primary wide" id="controllerCalibrate" disabled>KALIBRATIE VASTLEGGEN</button>
+      <p class="sub" id="controllerCalStatus">Wachten op sensordata…</p>
+    </div>
+    <div id="controllerMain" hidden>
+      <h1>Mount Chef</h1>
+      <button class="primary wide big" id="controllerStart">▶ AFDALING STARTEN</button>
+      <button class="wide" id="controllerStop">■ GAME STOPPEN</button>
+      <div class="row"><button id="controllerMusic">♫ MUZIEK AAN</button><button id="controllerSound">🔊 GELUID AAN</button></div>
+      <button class="wide" id="controllerSettings">⚙ INSTELLINGEN</button>
+      <button class="danger wide" id="disconnectTv">VERBINDING MET TV VERBREKEN</button>
+    </div>
+  </div>
+</section>
+
+<!-- Uitleg -->
+<section id="help" class="screen">
+  <div class="panel">
+    <h2>ⓘ Zo speel je</h2>
+    <p><b>1.</b> Bevestig je telefoon stevig op het board, scherm naar boven.</p>
+    <p><b>2.</b> Verbind de sensor en kalibreer met het board stil in neutrale stand.</p>
+    <p><b>3.</b> Kantel links/rechts om te sturen. Leun licht voor/achter om de snelheid te beïnvloeden.</p>
+    <p><b>4.</b> Rijd door de poortjes. Elk gehaald poortje levert 100 punten op; hoe beter je rijdt, hoe moeilijker de baan.</p>
+    <p><b>Op tv spelen:</b> kies op de tv <i>Verbind met je telefoon</i> en scan de QR-code met je telefoon.</p>
+    <p><b>Zonder board:</b> stuur met de pijltjestoetsen of A/D, versnel met W en rem met S. Spatie pauzeert.</p>
+    <p class="sub">Veiligheid: begin met steun binnen handbereik en maak kleine bewegingen. Dit spel is geen medisch trainingsmiddel.</p>
+    <button class="primary" id="helpBack">TERUG NAAR MENU</button>
+  </div>
+</section>
+
+<!-- Het spel -->
+<section id="gameScreen" class="screen">
+  <canvas id="gameCanvas"></canvas>
+  <div class="hud">
+    <b class="hud-score">🏂 <span id="score">0</span> pts</b>
+    <b class="hud-level">VAARDIGHEID <span id="level">1</span></b>
+    <b class="hud-time">⏱ <span id="time">60</span>s</b>
+    <b class="hud-speed">⚡ <span id="speed">30</span> km/u</b>
+    <button id="soundToggle" class="touch-only" aria-label="Geluid aan of uit">🔊</button>
+    <button id="musicToggle" class="touch-only" aria-label="Muziek aan of uit">♫</button>
+    <button id="pause" class="touch-only">Ⅱ PAUZE</button>
+    <button id="quickMenu" class="touch-only">⌂ MENU</button>
+  </div>
+  <div id="levelChange" aria-live="polite"></div>
+  <div id="eventToast" aria-live="polite"><strong id="eventPoints">+100</strong><span id="eventLabel">POORTJE GEHAALD!</span></div>
+  <div id="rotateHint"><div class="panel"><h2>↻ Draai je telefoon</h2><p>Voor het beste beeld speel je liggend in landscape.</p><button id="dismissRotate">Begrepen</button></div></div>
+  <div id="pauseOverlay" class="overlay">
+    <div class="panel">
+      <h2>Gepauzeerd</h2>
+      <p class="pause-text">Neem even rust.</p>
+      <p class="tv-pause-text">Gebruik je telefoon om verder te gaan.</p>
+      <div class="menu touch-only"><button class="primary" id="resume">▶ VERDER</button><button id="restart">↻ OPNIEUW</button><button class="danger" id="stop">■ STOP &amp; MENU</button></div>
+    </div>
+  </div>
+  <div id="finishOverlay" class="overlay">
+    <div class="panel finish-card">
+      <div class="finish-kicker">MOUNT CHEF · RESULTAAT</div>
+      <h2>Afdaling voltooid</h2>
+      <div class="finish-stats">
+        <div class="finish-stat"><span>PUNTEN</span><strong id="finalScore">0</strong></div>
+        <div class="finish-stat"><span>VAARDIGHEIDSSCORE</span><strong id="finalLevel">1</strong></div>
+      </div>
+      <div class="menu touch-only"><button class="primary" id="again">▶ OPNIEUW</button><button id="finishMenu">HOOFDMENU</button></div>
+    </div>
+  </div>
+  <div id="gameEngineError" class="overlay">
+    <div class="panel">
+      <h2>De afdaling kon niet starten</h2>
+      <p id="gameEngineErrorText">De grafische engine is niet beschikbaar op deze browser.</p>
+      <div class="row"><button class="primary" id="gameEngineBack">TERUG NAAR MENU</button><button id="gameEngineRetry">OPNIEUW PROBEREN</button></div>
+    </div>
+  </div>
+</section>
+
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-
-<script>
-/* Vroege UI-handler: QR-scherm blijft bedienbaar als een module-import hapert. */
-(function(){
-  function showPairFallback(){
-    const home=document.getElementById('home');
-    const pair=document.getElementById('pairScreen');
-    const codeEl=document.getElementById('pairCode');
-    const qr=document.getElementById('qrCode');
-    if(!pair||!codeEl||!qr)return;
-    document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
-    pair.classList.add('active');
-    document.body.classList.add('tv-mode');
-    const code=String(Math.floor(100000+Math.random()*900000));
-    codeEl.textContent=code;
-    qr.innerHTML='';
-    const status=document.getElementById('pairStatus');
-    if(status)status.textContent='Koppelcode aangemaakt. Verbinding wordt voorbereid…';
-    function render(){
-      if(window.QRCode){
-        try{
-          new window.QRCode(qr,{text:location.href.split('?')[0]+'?mode=controller&code='+code,width:220,height:220,colorDark:'#07182b',colorLight:'#ffffff'});
-          if(status)status.textContent='Scan de QR-code of voer de code handmatig in.';
-        }catch(e){if(status)status.textContent='QR-code kon niet worden getekend. Gebruik de koppelcode.';}
-      } else {
-        if(status)status.textContent='QR-codebibliotheek niet geladen. Gebruik de koppelcode; herlaad eventueel de pagina.';
-      }
-    }
-    render();
-  }
-  document.addEventListener('DOMContentLoaded',function(){
-    const btn=document.getElementById('showTvQr');
-    if(btn)btn.addEventListener('click',function(){
-      if(typeof window.__mountChefStartTvPairing==='function'){
-        window.__mountChefStartTvPairing();
-      } else {
-        showPairFallback();
-        const status=document.getElementById('pairStatus');
-        if(status)status.textContent='Het koppelonderdeel is niet geladen. Herlaad de pagina en probeer opnieuw.';
-      }
-    },true);
-  });
-})();
-</script>
-<script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import Peer from 'https://esm.sh/peerjs@1.5.4?bundle';
-(()=>{
-const $=id=>document.getElementById(id);const screens=['home','settings','help','gameScreen','castGuide','phoneTvConnect','pairScreen','tvReady','controllerScreen'];
-function show(id){
- screens.forEach(s=>$(s).classList.toggle('active',s===id));
- document.body.classList.toggle('tv-mode',pairRole==='tv');
- if(id==='gameScreen'){
-  requestAnimationFrame(()=>{if(typeof resize==='function')resize();if(renderer&&scene&&camera)renderer.render(scene,camera)});
- }
-}
-const defaults={lrSens:.75,fbSens:.65,dead:4,smooth:80,maxTilt:30,invertLR:false,invertFB:false,swapAxes:false};let cfg={...defaults};
-try{cfg={...cfg,...JSON.parse(localStorage.getItem('balanceBoardSettings')||'{}')}}catch{}
-function ui(){for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).value=cfg[k];for(let k of ['invertLR','invertFB','swapAxes'])$(k).checked=!!cfg[k];$('lrVal').textContent=cfg.lrSens.toFixed(1)+'×';$('fbVal').textContent=cfg.fbSens.toFixed(1)+'×';$('deadVal').textContent=cfg.dead+'°';$('smoothVal').textContent=cfg.smooth+'%';$('maxVal').textContent=cfg.maxTilt+'°'}ui();
-const presets={easy:{lrSens:.65,fbSens:.55,dead:4.5,smooth:82,maxTilt:32},normal:{lrSens:.85,fbSens:.75,dead:3.5,smooth:75,maxTilt:30},pro:{lrSens:1.15,fbSens:1.05,dead:2,smooth:58,maxTilt:25}};function applyPreset(name){Object.assign(cfg,presets[name]);ui();saveCfg();document.querySelectorAll('[data-preset]').forEach(b=>b.classList.toggle('selected',b.dataset.preset===name));try{localStorage.setItem('balanceBoardPreset',name)}catch{}}document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>applyPreset(b.dataset.preset));let activePreset='easy';try{activePreset=localStorage.getItem('balanceBoardPreset')||'easy'}catch{}if(!localStorage.getItem('balanceBoardPreset'))applyPreset('easy');else document.querySelectorAll('[data-preset]').forEach(b=>b.classList.toggle('selected',b.dataset.preset===activePreset));
-for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).oninput=e=>{cfg[k]=+e.target.value;ui();saveCfg()};for(let k of ['invertLR','invertFB','swapAxes'])$(k).onchange=e=>{cfg[k]=e.target.checked;saveCfg()};
-$('openSettings').onclick=()=>show('settings');$('openHelp').onclick=()=>show('help');$('castHelp').onclick=()=>show('castGuide');$('castBack').onclick=()=>show('home');$('castStart').onclick=()=>{if(!got||!calibrated){show('settings');sensorStatus(got?'Stap 2 van 2 · Leg je telefoon horizontaal en kalibreer.':'Stap 1 van 2 · Verbind eerst de sensor.');return}enterGame()};$('backHome').onclick=()=>{if(pairRole==='controller'){show('controllerScreen');$('recalibrateSettings').style.display='none';$('backHome').textContent='TERUG';$('settingsTitle').textContent='⚙ Instellingen'}else show('home')};$('helpBack').onclick=()=>show('home');function saveCfg(){try{localStorage.setItem('balanceBoardSettings',JSON.stringify(cfg))}catch{}}
-
-let peer=null,peerConn=null,remoteTilt={lr:0,fb:0},pairRole=null,controllerActive=false,lastRemoteAt=0,tvReconnecting=false;
-function setPairStatus(t){$('pairStatus').textContent=t}
-function tvStep(id,done){const labels={tvPhoneStep:'1. Telefoon verbonden',tvSensorStep:'2. Sensor verbonden',tvCalStep:'3. Sensor gekalibreerd'};const el=$(id);if(el)el.textContent=labels[id]+' '+(done?'✓':'○');if(done&&id==='tvCalStep'){clearTimeout(window.__tvTitleTimer);window.__tvTitleTimer=setTimeout(()=>{$('tvReady').classList.add('title-only')},3000)}}
-function makeCode(){return String(Math.floor(100000+Math.random()*900000))}
-function stopMusic(){if(musicTimer){clearInterval(musicTimer);musicTimer=null}try{if(audioCtx&&audioCtx.state==='running')audioCtx.suspend()}catch{}}
-function closePair(){stopMusic();try{peerConn?.close()}catch{}try{peer?.destroy()}catch{}peerConn=null;peer=null;remoteTilt={lr:0,fb:0};controllerActive=false;pairRole=null;lastRemoteAt=0}
-function startTvPairing(){tvReconnecting=true;closePair();setTimeout(()=>{tvReconnecting=false},1500);running=false;$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show');stopMusic();pairRole='tv';document.body.classList.add('tv-mode');const code=makeCode();$('pairCode').textContent=code;$('qrCode').innerHTML='';show('pairScreen');setPairStatus('Verbinding wordt gestart…');
- const joinUrl=new URL(location.href);joinUrl.search='';joinUrl.searchParams.set('mode','controller');joinUrl.searchParams.set('code',code);
- const drawQr=()=>{if(window.QRCode){try{new window.QRCode($('qrCode'),{text:joinUrl.href,width:220,height:220,colorDark:'#07182b',colorLight:'#ffffff',correctLevel:window.QRCode.CorrectLevel?window.QRCode.CorrectLevel.M:0});setPairStatus('Wachten op telefoon… scan de QR-code of voer de code in.')}catch(e){$('qrCode').textContent='QR-code niet beschikbaar';setPairStatus('QR-fout: '+e.message)}}else{$('qrCode').textContent='Gebruik de code hieronder';setPairStatus('QR-codebibliotheek niet geladen. Je kunt de zescijferige code handmatig invoeren.')}};drawQr();
- $('pairCode').style.display='block';
- try{peer=new Peer('bba-'+code);peer.on('open',()=>setPairStatus('Wachten op telefoon… scan de QR-code'));peer.on('connection',conn=>{peerConn=conn;conn.on('open',()=>{lastRemoteAt=Date.now();clearTimeout(window.__tvTitleTimer);$('tvReady').classList.remove('title-only');tvStep('tvPhoneStep',true);tvStep('tvSensorStep',false);tvStep('tvCalStep',false);show('tvReady');remoteTilt={lr:0,fb:0}});conn.on('data',d=>{if(!d)return;lastRemoteAt=Date.now();if(d.type==='disconnect'){running=false;stopMusic();try{peerConn?.close()}catch{}startTvPairing();return}if(d.type==='tilt'){remoteTilt.lr=Number(d.lr)||0;remoteTilt.fb=Number(d.fb)||0}else if(d.type==='sensor'&&pairRole==='tv'){tvStep('tvSensorStep',!!d.connected)}else if(d.type==='calibrated'&&pairRole==='tv'){tvStep('tvCalStep',true)}else if(d.type==='start'&&pairRole==='tv'){if(!running){enterGame();setPairStatus('Spel gestart vanaf telefoon ✓')}}else if(d.type==='restart'&&pairRole==='tv'){enterGame()}else if(d.type==='music'&&pairRole==='tv'){setMusicState(!!d.enabled,true)}else if(d.type==='sound'&&pairRole==='tv'){setSoundState(!!d.enabled,true)}else if(d.type==='pause'&&pairRole==='tv'){if(running)pauseRun()}else if(d.type==='resume'&&pairRole==='tv'){if($('pauseOverlay').classList.contains('show')){$('pauseOverlay').classList.remove('show');running=true;last=performance.now()}}else if(d.type==='finished'&&pairRole==='controller'){setControllerGameState('finished')}else if(d.type==='menu'&&pairRole==='tv'){running=false;$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show');show('tvReady')}});conn.on('close',()=>{remoteTilt={lr:0,fb:0};running=false;stopMusic();$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show');if(pairRole==='tv'&&!tvReconnecting){tvReconnecting=true;setTimeout(()=>{tvReconnecting=false;if(pairRole==='tv')startTvPairing()},500)}})});peer.on('error',e=>setPairStatus('Koppelfout: '+e.type+'. Controleer internet en probeer opnieuw.'))}catch(e){setPairStatus('Koppelen niet gelukt: '+e.message)}
-}
-function startController(code){closePair();pairRole='controller';controllerActive=true;$('controllerConnectStep').style.display='block';$('controllerCalStep').style.display='none';$('controllerMain').style.display='none';$('controllerConnectStatus').textContent='Verbinding maken met tv…';show('controllerScreen');try{peer=new Peer();peer.on('open',()=>{peerConn=peer.connect('bba-'+code,{reliable:true});peerConn.on('open',()=>{$('controllerConnectStatus').textContent='Verbonden met tv ✓';$('disconnectTv').style.display='block'});peerConn.on('error',e=>$('controllerConnectStatus').textContent='Verbindingsfout: '+e.message);peerConn.on('close',()=>{$('controllerConnectStatus').textContent='Verbinding met tv verbroken. Scan de QR-code opnieuw.';$('disconnectTv').style.display='none';$('controllerConnectStep').style.display='block';$('controllerCalStep').style.display='none';$('controllerMain').style.display='none'})});peer.on('error',e=>$('controllerConnectStatus').textContent='Koppelfout: '+e.type+'. Controleer internet en scan opnieuw.')}catch(e){$('controllerConnectStatus').textContent='Koppelen niet gelukt: '+e.message}}
-// Koppelknoppen vroeg activeren, voordat de grafische engine wordt opgebouwd.
-window.__mountChefStartTvPairing=startTvPairing;
-$('homeJoinTv').addEventListener('click',()=>{const code=$('homeTvCode').value.replace(/\D/g,'').slice(0,6);if(!/^\d{6}$/.test(code)){$('homeJoinStatus').textContent='Vul een code van 6 cijfers in.';return}startController(code)});
-$('homeTvCode').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6)});
-$('openLocalGame').addEventListener('click',()=>{pairRole=null;enterGame()});
-let rawG=0,rawB=0,baseG=0,baseB=0,got=false,calibrated=false,lr=0,fb=0,fLR=0,fFB=0;
-try{const saved=JSON.parse(localStorage.getItem('balanceBoardCalibration')||'null');if(saved&&Number.isFinite(saved.baseG)&&Number.isFinite(saved.baseB)){baseG=saved.baseG;baseB=saved.baseB}}catch{}
-function sensorStatus(s){$('sensorStatus').textContent=s}
-function orientation(e){if(e.gamma==null||e.beta==null)return;rawG=e.gamma;rawB=e.beta;got=true;$('calibrate').disabled=false;sensorStatus('Sensor verbonden ✓ · Leg je telefoon horizontaal en leg de kalibratie vast.');if(pairRole==='controller'){if(!$('controllerConnectStep').dataset.sensorReady){$('controllerConnectStep').dataset.sensorReady='1';if(!calibrated){$('controllerConnectStep').style.display='none';$('controllerCalStep').style.display='block'}else{$('controllerConnectStep').style.display='none';$('controllerMain').style.display='block'}}$('controllerCalibrate').disabled=false;$('controllerCalStatus').textContent='Sensor verbonden ✓ Leg je telefoon horizontaal.';sendRemote('sensor',{connected:true})} }
-async function connect(){try{if(!isSecureContext){sensorStatus('Open de website via HTTPS.');return}if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){if(await DeviceOrientationEvent.requestPermission()!=='granted')throw Error('Toestemming geweigerd')}addEventListener('deviceorientation',orientation,true);sensorStatus('Sensor zoekt verbinding…');setTimeout(()=>{if(!got)sensorStatus('Geen sensordata. Controleer toestemming en probeer opnieuw.')},5000)}catch(e){sensorStatus('Sensorfout: '+e.message)}}
-function calibrate(){if(!got){sensorStatus('Verbind eerst de sensor.');return}baseG=rawG;baseB=rawB;fLR=fFB=lr=fb=0;calibrated=true;try{localStorage.setItem('balanceBoardCalibration',JSON.stringify({baseG,baseB,updatedAt:Date.now()}));localStorage.setItem('balanceBoardSettings',JSON.stringify(cfg))}catch{}sensorStatus('Gekalibreerd en automatisch opgeslagen ✓');$('calibrationSaved').textContent='Kalibratie opgeslagen ✓ · Bij opnieuw kalibreren wordt deze automatisch vervangen.';if(pairRole==='controller'){$('controllerConnectStep').dataset.sensorReady='1';$('controllerCalStep').style.display='none';$('controllerMain').style.display='block';show('controllerScreen');sendRemote('calibrated',{done:true})}}
-function dead(v,d){return Math.abs(v)<=d?0:Math.sign(v)*(Math.abs(v)-d)}
-function getScreenAngle(){let a=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(typeof window.orientation==='number'?window.orientation:0);return ((a%360)+360)%360}
-function updateInput(){
- if(pairRole==='tv'){lr=remoteTilt.lr;fb=remoteTilt.fb;return}
- let x=rawG-baseG,y=rawB-baseB,angle=getScreenAngle();
- // Rotate the phone's sensor axes into the visible screen's coordinate system.
- if(angle>=45&&angle<135){const t=x;x=y;y=-t}
- else if(angle>=225&&angle<315){const t=x;x=-y;y=t}
- else if(angle>=135&&angle<225){x=-x;y=-y}
- // Sommige iPads leveren in landscape een andere sensor-asvolgorde. Handmatige override blijft bewaard.
- if(cfg.swapAxes){const t=x;x=y;y=t}
- let g=x*(cfg.invertLR?-1:1),b=y*(cfg.invertFB?-1:1);
- g=dead(g,cfg.dead)*cfg.lrSens/cfg.maxTilt;b=dead(b,cfg.dead)*cfg.fbSens/cfg.maxTilt;
- let cl=x=>Math.max(-1,Math.min(1,x)),a=Math.max(.03,1-cfg.smooth/100);
- fLR+=(cl(g)-fLR)*a;fFB+=(cl(b)-fFB)*a;lr=fLR;fb=fFB;
-}
-$('connect').onclick=connect;$('calibrate').onclick=calibrate;$('controllerConnect').onclick=connect;$('controllerCalibrate').onclick=calibrate;$('controllerSettings').onclick=()=>{show('settings');$('settingsTitle').textContent='⚙ Sensorinstellingen';$('recalibrateSettings').style.display='block';$('backHome').textContent='TERUG NAAR BEDIENING';document.querySelectorAll('#settings #sensorStatus,#settings #sensorConnectInfo,#settings #sensorCalInfo,#settings #connect,#settings #calibrate,#settings #controllerBack').forEach(el=>el.style.display='none')};$('recalibrateSettings').onclick=()=>{calibrated=false;$('controllerCalibrate').disabled=!got;$('controllerCalStatus').textContent='Leg je telefoon horizontaal en leg een nieuwe kalibratie vast.';show('controllerScreen');$('controllerConnectStep').style.display='none';$('controllerMain').style.display='none';$('controllerCalStep').style.display='block'};
-$('joinTvBack').onclick=()=>show('home');$('joinTvButton').onclick=()=>{const code=$('tvCodeInput').value.replace(/\D/g,'').slice(0,6);if(!/^\d{6}$/.test(code)){$('joinTvStatus').textContent='Vul een code van 6 cijfers in.';return}startController(code)};$('tvCodeInput').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6)});$('pairBack').onclick=()=>{closePair();show('home')};$('controllerBack').onclick=()=>{closePair();$('controllerBack').style.display='none';$('settingsTitle').textContent='⚙ Instellingen';show('home')};
-
-async function lockLandscape(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){/* browser may require installed PWA or fullscreen; visual hint remains */}}
-function enterGame(){if(!engineReady){show('gameScreen');$('gameEngineError').style.display='flex';$('gameEngineError').classList.add('show');$('gameEngineErrorText').textContent='De grafische engine kon niet starten. '+(engineError||'Controleer WebGL-ondersteuning en herlaad de pagina.');return} $('gameEngineError').style.display='none';show('gameScreen');lockLandscape();startRun()}$('gameEngineBack').onclick=()=>{running=false;show('home')};$('gameEngineRetry').onclick=()=>location.reload();
-
-function sendRemote(type,extra={}){if(pairRole==='controller'&&peerConn&&peerConn.open)peerConn.send({type,...extra})}
-let controllerGameState='ready';
-function setControllerGameState(state){
- controllerGameState=state;
- const b=$('controllerStart'),stop=$('controllerStop');
- if(!b)return;
- b.textContent=state==='ready'?'▶ AFDALING STARTEN':state==='running'?'Ⅱ GAME PAUZEREN':state==='paused'?'▶ HERVATTEN':'↻ NIEUWE AFDALING';
- if(stop)stop.style.display=state==='finished'?'none':'block';
-}
-$('controllerStart').onclick=()=>{
- if(!(peerConn&&peerConn.open)){$('controllerConnectStatus').textContent='Geen verbinding met de tv. Scan de QR-code opnieuw.';return}
- if(controllerGameState==='ready'){sendRemote('start');setControllerGameState('running')}
- else if(controllerGameState==='running'){sendRemote('pause');setControllerGameState('paused')}
- else if(controllerGameState==='paused'){sendRemote('resume');setControllerGameState('running')}
- else if(controllerGameState==='finished'){sendRemote('restart');setControllerGameState('running')}
-};
-$('controllerMusic').onclick=()=>{musicOn=!musicOn;updateMusicButtons();sendRemote('music',{enabled:musicOn})};$('controllerSound').onclick=()=>{soundOn=!soundOn;$('controllerSound').textContent=soundOn?'🔊 GELUID AAN':'🔇 GELUID UIT';sendRemote('sound',{enabled:soundOn})};$('controllerStop').onclick=()=>{sendRemote('menu');setControllerGameState('ready')};$('disconnectTv').onclick=()=>{sendRemote('disconnect');try{peerConn?.close();peer?.destroy()}catch{}peerConn=null;peer=null;controllerActive=false;pairRole=null;show('home')};
-let renderer,scene,camera,boardGroup,gates=[],running=false,score=0,time=60,boardX=0,last=0,gateCount=0,currentSpeed=30,engineReady=false,engineError='';
-let difficultyLevel=1,missStreak=0;
-function gateGap(){return 20-(difficultyLevel-1)*1.15}
-function gateAmplitude(){return .65+(difficultyLevel-1)*.34}
-function nextGateX(){const a=gateAmplitude();return (Math.random()*2-1)*a}
-function updateDifficulty(hit){
- const oldLevel=Math.max(1,Math.round(difficultyLevel));
- if(hit){difficultyLevel=Math.min(5,difficultyLevel+.16);missStreak=0}
- else{missStreak++;difficultyLevel=Math.max(1,difficultyLevel-.38)}
- const newLevel=Math.max(1,Math.round(difficultyLevel));
- $('level').textContent=String(newLevel);
- if(newLevel!==oldLevel)showLevelChange(newLevel>oldLevel);
-}
-function showLevelChange(up){
- const el=$('levelChange');el.textContent=up?'↑ LEVEL OMHOOG':'↓ LEVEL OMLAAG';
- el.className='show '+(up?'up':'down');
- clearTimeout(window.__levelToastTimer);
- window.__levelToastTimer=setTimeout(()=>el.className='',1150);
-}
-const canvas=$('gameCanvas');
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();running=false;stopMusic();engineReady=false;engineError='De grafische verbinding is onderbroken. Herlaad de pagina.';show('gameScreen');$('gameEngineError').style.display='flex';$('gameEngineError').classList.add('show');$('gameEngineErrorText').textContent=engineError});
-let flakes=null;
-try{
-renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));renderer.shadowMap.enabled=false;
-scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc8e8);scene.fog=new THREE.Fog(0x8bc8e8,30,110);
-camera=new THREE.PerspectiveCamera(62,1,.1,180);camera.position.set(0,6,11);
-scene.add(new THREE.HemisphereLight(0xe4f7ff,0x65758b,2));let sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(-8,15,8);sun.castShadow=false;scene.add(sun);
-let snow=new THREE.Mesh(new THREE.PlaneGeometry(42,190,1,1),new THREE.MeshStandardMaterial({color:0xf5fbff,roughness:.96}));snow.rotation.x=-Math.PI/2;snow.position.set(0,-.05,-58);scene.add(snow);
-// Cinematic alpine backdrop: layered peaks, crisp snow caps, sun haze and a sculpted piste.
-const peakMats=[0x6c91a9,0x54768f,0x8aaabd];
-function mountain(x,z,sx,sy,sz,c){let group=new THREE.Group();let m=new THREE.Mesh(new THREE.ConeGeometry(1,1,6),new THREE.MeshStandardMaterial({color:c,flatShading:true,roughness:1}));m.scale.set(sx,sy,sz);m.position.y=sy*.48-1;group.add(m);let cap=new THREE.Mesh(new THREE.ConeGeometry(.47,.43,6),new THREE.MeshStandardMaterial({color:0xf5fbff,flatShading:true,roughness:.9}));cap.scale.set(sx*1.05,sy*.35,sz*1.05);cap.position.y=sy*.78-1;group.add(cap);group.position.set(x,0,z);scene.add(group)}
-for(let i=0;i<15;i++){let z=-12-i*9;mountain(-19-(i%3)*2,z,10,16+(i%4)*4,10,peakMats[i%3]);mountain(19+(i%2)*2,z-3,11,18+(i%5)*3,11,peakMats[(i+1)%3])}
-const sunOrb=new THREE.Mesh(new THREE.SphereGeometry(2.1,16,12),new THREE.MeshBasicMaterial({color:0xfff0d2}));sunOrb.position.set(-13,13,-42);scene.add(sunOrb);
-// Snowbanks along both piste edges, with blue shadow facets.
-for(let side of [-1,1]){const edge=new THREE.Mesh(new THREE.BoxGeometry(.34,.32,180),new THREE.MeshStandardMaterial({color:0xd5eaf2,roughness:1}));edge.position.set(side*7.3,.08,-58);scene.add(edge);const blueEdge=new THREE.Mesh(new THREE.BoxGeometry(.10,.18,180),new THREE.MeshStandardMaterial({color:0xa9cbdc,roughness:1}));blueEdge.position.set(side*7.08,.04,-58);scene.add(blueEdge)}
-// Fine piste grooves catch the light and make the slope feel less like a flat plane.
-for(let i=0;i<13;i++){let x=-5.7+i*.95;let points=[];for(let j=0;j<=24;j++){let z= -2-j*4.7;points.push(new THREE.Vector3(x+Math.sin(j*.43+i)*.12,.012,z))}let line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:i%3===0?0xd1e7f0:0xe5f2f7,transparent:true,opacity:.72}));scene.add(line)}
-// Dense, layered firs with snow-dusted tiers create scale at the piste edges.
-for(let i=0;i<32;i++){let z=-5-i*4.4;for(let side of [-1,1]){let x=side*(8.1+(i%4)*.75);let tree=new THREE.Group();let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.09,.15,1.15,6),new THREE.MeshStandardMaterial({color:0x55483e}));trunk.position.y=.55;tree.add(trunk);for(let k=0;k<3;k++){let h=1.55-k*.18;let cone=new THREE.Mesh(new THREE.ConeGeometry(.92-k*.17,h,7),new THREE.MeshStandardMaterial({color:[0x174b43,0x236454,0x2e725f][k],roughness:1}));cone.position.y=1.05+k*.53;tree.add(cone);let snowCap=new THREE.Mesh(new THREE.ConeGeometry(.56-k*.1,.42,7),new THREE.MeshStandardMaterial({color:0xeaf6f8,roughness:1}));snowCap.position.set(0,1.55+k*.53,.015);tree.add(snowCap)}tree.position.set(x,0,z);tree.rotation.y=(i%5)*.16;scene.add(tree)}}
-// A few distant snow glints, deliberately subtle to preserve performance.
-const glintGeo=new THREE.BufferGeometry(),glints=[];for(let i=0;i<180;i++)glints.push((Math.random()-.5)*13,Math.random()*5-1,-Math.random()*125);glintGeo.setAttribute('position',new THREE.Float32BufferAttribute(glints,3));scene.add(new THREE.Points(glintGeo,new THREE.PointsMaterial({color:0xffffff,size:.075,transparent:true,opacity:.65,sizeAttenuation:true})));
-boardGroup=new THREE.Group();scene.add(boardGroup);
-// Gestileerde snowboarder met sportieve uitrusting, gebogen houding en zichtbaar board.
-const mat=(color,roughness=.72,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
-let board=new THREE.Mesh(new THREE.BoxGeometry(1.95,.13,.48),mat(0x102c43,.34,.25));board.position.y=.48;board.castShadow=false;boardGroup.add(board);
-let boardTop=new THREE.Mesh(new THREE.BoxGeometry(1.55,.018,.40),mat(0x31b6b2,.38,.15));boardTop.position.set(0,.555,0);boardGroup.add(boardTop);
-for(const x of [-.42,.42]){let binding=new THREE.Mesh(new THREE.BoxGeometry(.28,.09,.34),mat(0x172b3b,.5));binding.position.set(x,.62,0);boardGroup.add(binding)}
-// Minimalistische rode navigatiepijl als speler-marker: strak silhouet, geen cartoonfiguur.
-const markerMat=new THREE.MeshStandardMaterial({color:0xe83d4b,roughness:.38,metalness:.12,emissive:0x4b0710,emissiveIntensity:.22});
-const marker=new THREE.Mesh(new THREE.ConeGeometry(.43,.92,3),markerMat);
-marker.rotation.x=Math.PI/2;
-marker.position.set(0,.98,-.02);
-marker.castShadow=false;
-boardGroup.add(marker);
-const markerCore=new THREE.Mesh(new THREE.ConeGeometry(.19,.56,3),new THREE.MeshStandardMaterial({color:0xff8b8b,roughness:.3,metalness:.05}));
-markerCore.rotation.x=Math.PI/2;markerCore.position.set(0,.99,-.035);boardGroup.add(markerCore);
-function makeGate(x,z){let g=new THREE.Group();for(let [xx,col] of [[-.82,0xf05b55],[.82,0x289ce0]]){let pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,1.7,8),new THREE.MeshStandardMaterial({color:col}));pole.position.set(xx,.85,0);g.add(pole)}let bar=new THREE.Mesh(new THREE.BoxGeometry(1.7,.1,.12),new THREE.MeshStandardMaterial({color:0xffffff}));bar.position.y=1.65;g.add(bar);g.position.set(x,0,z);scene.add(g);return g}
-for(let i=0;i<5;i++)gates.push({obj:makeGate((Math.random()-.5)*1.3,-24-i*20),passed:false});
-// Slalom pennants and snow bases make the gates read as part of a real course.
-for(const gate of gates){const flagShape=new THREE.Shape();flagShape.moveTo(-.78,1.58);flagShape.lineTo(-.05,1.58);flagShape.lineTo(-.18,1.22);flagShape.lineTo(-.78,1.58);const flag=new THREE.Mesh(new THREE.ShapeGeometry(flagShape),new THREE.MeshStandardMaterial({color:0xf2f8fb,side:THREE.DoubleSide,roughness:.8}));flag.position.z=.07;gate.obj.add(flag);const base=new THREE.Mesh(new THREE.CylinderGeometry(.22,.27,.09,10),new THREE.MeshStandardMaterial({color:0xdcecf2,roughness:.95}));base.position.set(-.82,.05,0);gate.obj.add(base)}
-// A lightweight moving snow-particle field adds parallax and a stronger sensation of speed.
-const flakePositions=new Float32Array(150*3);for(let i=0;i<150;i++){flakePositions[i*3]=(Math.random()-.5)*15;flakePositions[i*3+1]=Math.random()*7;flakePositions[i*3+2]=-Math.random()*95}
-const flakeGeo=new THREE.BufferGeometry();flakeGeo.setAttribute('position',new THREE.BufferAttribute(flakePositions,3));flakes=new THREE.Points(flakeGeo,new THREE.PointsMaterial({color:0xffffff,size:.055,transparent:true,opacity:.7,depthWrite:false}));scene.add(flakes);
-engineReady=!!(renderer&&scene&&camera&&boardGroup);if(!engineReady)throw new Error('Grafische onderdelen niet volledig geladen');}catch(e){engineReady=false;engineError=e?.message||String(e);$('sensorStatus').textContent='3D-engine kon niet laden: '+engineError;$('gameEngineErrorText').textContent='De grafische engine kon niet worden gestart ('+engineError+'). Controleer of WebGL beschikbaar is en probeer opnieuw.'}
-function resize(){if(!renderer||!camera)return;let w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}if('ResizeObserver' in window){new ResizeObserver(resize).observe(canvas)}else{window.addEventListener('resize',resize,{passive:true})}window.addEventListener('orientationchange',()=>setTimeout(resize,250),{passive:true});
-
-// Kleine, zelfgegenereerde geluidseffecten. Audio wordt pas gestart na een tik van de gebruiker.
-let audioCtx=null,soundOn=true,musicOn=true,lastToast=0,musicTimer=null,musicStep=0;
-const melody=[659,0,784,988,784,659,523,0,587,0,698,880,698,587,494,0,523,659,784,659,523,392,440,0,494,587,740,587,494,370,392,0];
-function musicTick(){if(!musicOn||!soundOn||!audioCtx||audioCtx.state!=='running')return;const f=melody[musicStep%melody.length];if(f){const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.018,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+.105);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+.12);if(musicStep%4===0){const b=audioCtx.createOscillator(),bg=audioCtx.createGain();b.type='triangle';b.frequency.value=110;bg.gain.setValueAtTime(.0001,t);bg.gain.exponentialRampToValueAtTime(.012,t+.008);bg.gain.exponentialRampToValueAtTime(.0001,t+.08);b.connect(bg);bg.connect(audioCtx.destination);b.start(t);b.stop(t+.09)}}musicStep++}
-function startMusic(){if(musicTimer)clearInterval(musicTimer);audioReady();musicStep=0;musicTimer=setInterval(musicTick,135)}
-function updateMusicButtons(){const label=musicOn?'♫ MUZIEK AAN':'♫ MUZIEK UIT';$('menuMusic').textContent=label;$('musicToggle').textContent=musicOn?'♫':'♪';$('musicToggle').style.opacity=musicOn?'1':'.55';if($('controllerMusic'))$('controllerMusic').textContent=label}
-function setMusicState(enabled,fromRemote=false){musicOn=!!enabled;updateMusicButtons();if(musicOn&&soundOn){startMusic()}else if(musicTimer){clearInterval(musicTimer);musicTimer=null}if(!fromRemote&&pairRole==='controller')sendRemote('music',{enabled:musicOn})}
-function setSoundState(enabled,fromRemote=false){soundOn=!!enabled;if($('soundToggle'))$('soundToggle').textContent=soundOn?'🔊':'🔇';if($('controllerSound'))$('controllerSound').textContent=soundOn?'🔊 GELUID AAN':'🔇 GELUID UIT';if(!soundOn&&musicTimer){clearInterval(musicTimer);musicTimer=null}else if(soundOn&&musicOn)startMusic();if(!fromRemote&&pairRole==='controller')sendRemote('sound',{enabled:soundOn})}
-function audioReady(){if(!soundOn)return null;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==='suspended')audioCtx.resume();return audioCtx}catch{return null}}
-function tone(freq,duration=.12,wave='sine',volume=.055,delay=0){
- const ac=audioReady();if(!ac)return;const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=wave;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+duration+.025);
-}
-function playGateSound(good){if(!soundOn)return;if(good){tone(660,.12,'triangle',.07);tone(880,.18,'triangle',.06,.10)}else{tone(180,.20,'sawtooth',.035)}}
-function playStartSound(){tone(392,.12,'triangle',.045);tone(523,.16,'triangle',.05,.13);tone(659,.20,'triangle',.055,.29)}
-function showEvent(points,label,good=true){
- const now=performance.now();lastToast=now;$('eventPoints').textContent=(points>0?'+':'')+points;$('eventLabel').textContent=label;
- const el=$('eventToast');el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
- clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>{if(performance.now()-lastToast>=850)el.classList.remove('show')},1050);
- playGateSound(good);
-}
-$('soundToggle').onclick=()=>{setSoundState(!soundOn);if(soundOn){audioReady();tone(660,.1,'sine',.04)}};
-$('menuMusic').onclick=$('musicToggle').onclick=()=>setMusicState(!musicOn);
-updateMusicButtons();$('menuMusic').addEventListener('pointerdown',()=>{if(soundOn&&musicOn)audioReady()});
-function startRun(){if(!engineReady||!boardGroup||!renderer){enterGame();return}audioReady();playStartSound();if(musicOn&&soundOn)startMusic();score=0;time=60;gateCount=0;boardX=0;currentSpeed=30;difficultyLevel=1;missStreak=0;$('level').textContent='1';boardGroup.position.set(0,0,3);boardGroup.rotation.set(0,0,0);gates.forEach((g,i)=>{g.obj.position.set((Math.random()-.5)*1.3,0,-24-i*20);g.passed=false});running=true;last=performance.now();$('score').textContent='0';$('time').textContent='60';$('speed').textContent='30';$('eventToast').classList.remove('show');$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show')}
-function pauseRun(){if(!running)return;running=false;$('pauseOverlay').classList.add('show')}
-function stopToMenu(){running=false;stopMusic();$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show');show('home');try{if(document.fullscreenElement)document.exitFullscreen()}catch{}}
-$('pause').onclick=pauseRun;$('quickMenu').onclick=stopToMenu;$('resume').onclick=()=>{$('pauseOverlay').classList.remove('show');running=true;last=performance.now()};$('restart').onclick=startRun;$('stop').onclick=stopToMenu;$('again').onclick=startRun;$('finishMenu').onclick=stopToMenu;
-$('dismissRotate').onclick=()=>$('rotateHint').style.display='none';
-let lastRender=0;
-function animate(now){requestAnimationFrame(animate);if(!renderer)return;if(pairRole==='tv'&&peerConn&&peerConn.open&&lastRemoteAt&&Date.now()-lastRemoteAt>10000&&!tvReconnecting){tvReconnecting=true;try{peerConn.close()}catch{}setTimeout(()=>{tvReconnecting=false;if(pairRole==='tv')startTvPairing()},700)}
- if(now-lastRender<1000/30)return;const frameDt=(now-lastRender)/1000;lastRender=now;
- let dt=Math.min(frameDt,.06);if(running||controllerActive){updateInput();if(controllerActive&&peerConn&&peerConn.open){try{peerConn.send({type:'tilt',lr,fb})}catch{}}}if(running){
- // Voorover leunen versnelt, achterover leunen remt af. Snelheid bouwt geleidelijk op.
- const targetSpeed=30+Math.max(-.8,Math.min(.8,fb))*18;currentSpeed+=(targetSpeed-currentSpeed)*Math.min(1,dt*1.15);
- const steer=lr*(.9+currentSpeed/38);let target=steer*4.7;boardGroup.position.x+=(target-boardGroup.position.x)*Math.min(1,dt*(2.6+currentSpeed*.035));
- // Carving: board en rijder hellen mee in de bocht, met lichte pitch bij versnellen/remmen.
- boardGroup.rotation.z+=( -lr*.24-boardGroup.rotation.z)*Math.min(1,dt*3.2);
- boardGroup.rotation.x+=( fb*.055-boardGroup.rotation.x)*Math.min(1,dt*2.5);
- let speed=currentSpeed*.34;
- for(let g of gates){g.obj.position.z+=speed*dt;
-  if(!g.passed&&g.obj.position.z>2.7){g.passed=true;gateCount++;const clean=Math.abs(g.obj.position.x-boardGroup.position.x)<1.55;const pts=clean?100:0;score+=pts;updateDifficulty(clean);$('score').textContent=score;showEvent(pts,clean?'POORTJE GEHAALD!':'POORTJE GEMIST',clean)}
-  if(g.obj.position.z>8){
-   const farthest=Math.min(...gates.map(q=>q.obj.position.z));
-   g.obj.position.z=farthest-gateGap();
-   g.obj.position.x=nextGateX();
-   g.passed=false;
-  }
- }
- time-=dt;$('time').textContent=Math.max(0,Math.ceil(time));$('speed').textContent=Math.round(currentSpeed);
- if(time<=0){running=false;if(pairRole==='tv'&&peerConn&&peerConn.open)peerConn.send({type:'finished',score,skill:Math.max(1,Math.round(difficultyLevel))});$('finalScore').textContent=score;$('finalLevel').textContent=Math.max(1,Math.round(difficultyLevel));$('finishOverlay').classList.add('show');tone(523,.18,'triangle',.05);tone(392,.28,'triangle',.05,.2)}
- }
- last=now;if($('gameScreen').classList.contains('active')&&boardGroup&&camera){
- if(typeof flakes!=='undefined'&&flakes){const p=flakes.geometry.attributes.position;for(let i=0;i<p.count;i++){let z=p.getZ(i)+(running?Math.max(5,currentSpeed*.62):0)*dt;if(z>9)z=-90-Math.random()*8;p.setZ(i,z);p.setX(i,p.getX(i)+Math.sin(now*.0007+i)*dt*.12)}p.needsUpdate=true}
- const targetFov=running?Math.min(70,62+(currentSpeed-30)*.28):62;camera.fov+=(targetFov-camera.fov)*.04;camera.updateProjectionMatrix();camera.position.x+=(boardGroup.position.x*.30-camera.position.x)*.045;camera.position.y+=(6.2-camera.position.y)*.035;camera.lookAt(boardGroup.position.x*.25,1,-16);renderer.render(scene,camera)}}
-requestAnimationFrame(animate);
-
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&pairRole==='tv'){running=false;stopMusic();$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show')}});
-window.addEventListener('pagehide',()=>{if(pairRole==='tv')stopMusic()});
-const params=new URLSearchParams(location.search);
-if(params.get('mode')==='controller'&&/^\d{6}$/.test(params.get('code')||'')){startController(params.get('code'));}
-else {pairRole=null;show('home');}
-})();
-</script></body></html>
+</body>
+</html>

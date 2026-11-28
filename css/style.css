@@ -1,0 +1,309 @@
+/* Mount Chef – één stylesheet. Kleuren en maten als tokens bovenaan. */
+:root {
+  color-scheme: dark;
+  --bg: #071522;
+  --bg-deep: #050c1b;
+  --panel-a: #173b54f5;
+  --panel-b: #0a1d30f5;
+  --panel-line: #b8eaff42;
+  --card-a: #194d6b;
+  --card-b: #0a1d35;
+  --mint: #a8f0df;
+  --mint-strong: #69d7cb;
+  --gold: #ffcf78;
+  --blue: #91baff;
+  --red: #a84d59;
+  --text: #f4f8ff;
+  --text-soft: #d3e2ef;
+  --muted: #c0d3df;
+  --ink: #082333;
+  --radius: 26px;
+  --grid: linear-gradient(90deg, #a8f0df12 1px, transparent 1px), linear-gradient(#a8f0df12 1px, transparent 1px);
+  --mountain-sky: radial-gradient(ellipse at 50% 0%, #3d829b 0%, #173a53 38%, var(--bg) 82%);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body {
+  margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none;
+  background: var(--bg); color: var(--text);
+  font: 16px system-ui, -apple-system, "Segoe UI", sans-serif;
+  touch-action: pan-x pan-y;
+}
+body { position: fixed; inset: 0; }
+button, input, select { font: inherit; }
+
+/* Knoppen */
+button {
+  border: 1px solid #86b7d055; border-radius: 15px; padding: 13px 17px;
+  background: linear-gradient(180deg, #315875, #1d3d58); color: #fff; font-weight: 700; cursor: pointer;
+  box-shadow: 0 5px 16px #0003; transition: transform .15s, filter .15s;
+}
+button:hover { filter: brightness(1.08); }
+button:active { transform: scale(.98); }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+button.primary { background: linear-gradient(135deg, #b8f6e8, var(--mint-strong)); color: var(--ink); border: 0; box-shadow: 0 8px 26px #66dfd344; }
+button.danger { background: linear-gradient(135deg, var(--red), #713342); }
+button.wide { width: 100%; margin-top: 10px; }
+button.big { min-height: 72px; font-size: 20px; }
+
+/* Schermen */
+#app { position: absolute; inset: 0; overflow: hidden; }
+.screen { position: absolute; inset: 0; display: none; overflow: hidden; }
+.screen.active { display: flex; }
+#home, #settings, #help, #castGuide, #controllerScreen {
+  align-items: center; justify-content: center;
+  padding: clamp(10px, 2.4vw, 28px);
+  background: var(--mountain-sky);
+}
+
+/* Panelen */
+.panel {
+  width: min(720px, 100%); max-height: 100%; overflow: auto;
+  padding: clamp(18px, 4vw, 34px);
+  border-radius: var(--radius); border: 1px solid var(--panel-line);
+  background: linear-gradient(150deg, var(--panel-a), var(--panel-b));
+  box-shadow: 0 28px 90px #0009, inset 0 1px #ffffff12;
+}
+h1 { font-size: clamp(30px, 6vw, 58px); line-height: 1; margin: 8px 0 12px; letter-spacing: -.055em; }
+h2 { font-size: clamp(22px, 3vw, 32px); margin: 0 0 14px; }
+p { color: var(--text-soft); line-height: 1.45; }
+.sub { color: var(--muted); font-size: 13px; }
+.logo { font-size: 13px; letter-spacing: .28em; color: #b6f7e9; font-weight: 900; }
+.accent { color: var(--mint); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.row > * { flex: 1; }
+.status { padding: 10px 12px; border-radius: 12px; background: #1b405e; margin: 10px 0; font-size: 13px; }
+.menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
+.menu button { min-height: 60px; font-size: 17px; }
+.menu .primary { grid-column: 1 / -1; min-height: 68px; font-size: 21px; }
+
+/* Startscherm */
+.launch-panel {
+  width: min(1180px, 100%); max-height: calc(100dvh - 20px); overflow: hidden;
+  padding: clamp(14px, 2.2vw, 26px);
+  display: grid; grid-template-rows: auto 1fr auto; gap: clamp(10px, 1.7vh, 18px);
+  border-color: #b8f4f066; box-shadow: 0 30px 100px #000b;
+}
+.launch-head { text-align: center; }
+.launch-head h1 { font-size: clamp(28px, 5.2vw, 54px); margin: 5px 0; text-shadow: 0 8px 32px #4adacb55; }
+.launch-tag { font-size: 10px; letter-spacing: .22em; color: #9cb7ca; font-weight: 800; margin-top: 3px; }
+.launch-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; min-height: 0; align-items: stretch; }
+.launch-card {
+  position: relative; overflow: hidden; min-width: 0; min-height: clamp(190px, 27vh, 280px);
+  display: flex; flex-direction: column; justify-content: center; gap: 8px; text-align: center;
+  padding: clamp(12px, 2vw, 22px); border-radius: 20px; border: 2px solid #6fe7dc66;
+  background: linear-gradient(155deg, var(--card-a), var(--card-b) 78%);
+  box-shadow: 0 10px 0 #061323, 0 18px 30px #0005, inset 0 0 28px #5be5d51a;
+}
+.launch-card::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .15;
+  background-image: linear-gradient(90deg, var(--mint) 1px, transparent 1px), linear-gradient(var(--mint) 1px, transparent 1px);
+  background-size: 16px 16px; mask-image: linear-gradient(135deg, #000, transparent 75%);
+}
+.launch-card > * { position: relative; }
+.launch-card h2 { font-size: clamp(18px, 2vw, 27px); margin: 0; text-shadow: 0 3px 0 #061323; }
+.launch-card p { font-size: clamp(12px, 1.25vw, 15px); margin: 0; }
+.launch-icon { font-size: clamp(34px, 4vw, 54px); line-height: 1; color: var(--mint); text-shadow: 4px 4px 0 #1b7183, 7px 7px 0 #071522; }
+.launch-card button { min-height: 50px; padding: 9px 12px; font-size: clamp(11px, 1.2vw, 15px); letter-spacing: .04em; }
+.launch-local { border-color: #ffcf78aa; } .launch-local .launch-icon { color: var(--gold); }
+.launch-phone { border-color: #91baff99; } .launch-phone .launch-icon { color: var(--blue); }
+.code-input {
+  width: 100%; min-width: 0; padding: 8px; border-radius: 12px; border: 1px solid #64839b;
+  background: #06182a; color: #fff; text-align: center; letter-spacing: .2em; font-size: clamp(22px, 3vw, 32px);
+}
+.launch-footer { display: flex; gap: 8px; justify-content: center; }
+.launch-footer button { flex: 1; min-width: 0; padding: 9px 7px; font-size: clamp(9px, 1.1vw, 12px); white-space: nowrap; }
+
+/* Instellingen: twee kolommen op brede schermen, scrollbaar als het niet past */
+.settings-panel {
+  width: min(1000px, 100%); max-height: calc(100dvh - 20px); overflow-y: auto;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; align-content: start;
+  padding: clamp(12px, 2vw, 22px);
+}
+.settings-panel > h2, .settings-panel .span-2 { grid-column: 1 / -1; }
+.settings-panel > h2 { margin: 0; font-size: clamp(18px, 2.4vw, 26px); }
+.settings-panel .status { margin: 3px 0; padding: 8px; font-size: clamp(11px, 1.1vw, 13px); }
+.settings-panel .sub { font-size: 11px; margin: 3px 0; }
+.settings-panel .row { margin-top: 6px; }
+.control { margin: 4px 0; }
+.control label { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 4px; font-size: clamp(11px, 1.1vw, 13px); }
+.control input { width: 100%; accent-color: var(--mint); }
+.checks { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.preset-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
+.preset-row button { padding: 7px; font-size: 12px; }
+.preset-row button.selected { background: var(--mint); color: var(--ink); border-color: var(--mint); }
+.controller-only { display: none; }
+body.settings-controller .controller-only { display: block; }
+body.settings-controller .sensor-only { display: none !important; }
+
+/* Koppelscherm (tv) */
+#pairScreen {
+  align-items: center; justify-content: center; padding: clamp(12px, 3vw, 36px);
+  background-color: #071323;
+  background-image: radial-gradient(ellipse at 50% 10%, #276b86 0%, #102d4b 45%, var(--bg-deep) 100%), var(--grid);
+  background-size: auto, 24px 24px, 24px 24px;
+}
+#pairScreen::before {
+  content: "MOUNT CHEF  //  PLAYER CONNECT"; position: absolute; top: 3vh; left: 0; right: 0; text-align: center;
+  font-weight: 900; letter-spacing: .22em; font-size: clamp(12px, 2vw, 22px); color: var(--mint); text-shadow: 3px 3px #14384e;
+}
+#pairScreen .panel {
+  margin-top: 5vh;
+  width: min(760px, 96vw); max-height: calc(100dvh - 8vh); text-align: center; padding: clamp(16px, 3vw, 34px);
+  border: 3px solid var(--mint); border-radius: var(--radius);
+  background: linear-gradient(145deg, #123b58f5, #071629f8);
+  box-shadow: 0 0 0 6px #163c55, 0 0 50px #50e7d955, 10px 10px 0 #030914;
+}
+#pairScreen h2 { font-size: clamp(22px, 4vw, 38px); color: var(--gold); text-transform: uppercase; letter-spacing: .06em; text-shadow: 3px 3px #071323; }
+#qrCode {
+  display: inline-flex; align-items: center; justify-content: center; background: #fff; color: #071522;
+  padding: 14px; border-radius: 16px; margin: 4px auto;
+  min-width: 190px; min-height: 190px; border: 7px solid #fff; box-shadow: 0 0 0 4px var(--mint);
+}
+#qrCode img, #qrCode canvas { max-width: min(34vh, 260px, 42vw); height: auto; }
+#pairCode { font-size: clamp(38px, 7vw, 68px); font-weight: 900; color: var(--gold); text-shadow: 4px 4px #071323; letter-spacing: .22em; padding: 12px; }
+#pairScreen .status { background: #071629; border: 1px solid #67dfd2; color: #c9fff4; }
+#pairScreen .sub { font-size: clamp(11px, 1.4vw, 15px); }
+
+/* Tv-gereedscherm */
+#tvReady {
+  align-items: center; justify-content: center; text-align: center;
+  background-color: #071323;
+  background-image: radial-gradient(ellipse at 50% 38%, #1e6b83 0%, #123653 45%, var(--bg-deep) 100%), var(--grid);
+  background-size: auto, 24px 24px, 24px 24px;
+}
+#tvReady::before, #tvReady::after { content: ""; position: absolute; pointer-events: none; }
+#tvReady::before {
+  left: -5%; right: -5%; bottom: -8%; height: 68%;
+  background: linear-gradient(160deg, #7dded0 0 8%, #23617b 8% 35%, #102e4d 35% 100%);
+  clip-path: polygon(0 100%, 0 62%, 14% 20%, 26% 57%, 42% 0, 57% 58%, 72% 12%, 86% 58%, 100% 20%, 100% 100%);
+  opacity: .9; filter: drop-shadow(0 -8px 12px #a8f0df66);
+}
+#tvReady::after {
+  left: 0; right: 0; bottom: 0; height: 44%;
+  background: repeating-linear-gradient(90deg, transparent 0 38px, #a8f0df16 39px 41px), linear-gradient(180deg, #dffaff, #6ba9c1 72%, #28516b);
+  clip-path: polygon(0 100%, 0 58%, 18% 8%, 32% 58%, 49% 0, 66% 58%, 82% 12%, 100% 60%, 100% 100%);
+  opacity: .94;
+}
+.tv-ready-card { position: relative; z-index: 2; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 4vw; }
+.tv-checklist {
+  display: inline-block; text-align: left; color: #fff; font-size: clamp(20px, 3vw, 34px); line-height: 1.9;
+  padding: clamp(20px, 4vw, 48px); border-radius: 20px; background: #071629ef; border: 3px solid var(--mint);
+  box-shadow: 8px 8px 0 #030914, 0 0 45px #59e3d655;
+}
+.tv-title-only {
+  display: none; padding: clamp(24px, 5vw, 70px); border: 4px solid var(--gold); background: #071629ef;
+  box-shadow: 12px 12px 0 #030914, 0 0 60px #55e6d866; transform: rotate(-1deg);
+}
+.tv-title-only h1 {
+  margin: 0; font-size: clamp(54px, 12vw, 150px); font-weight: 900; letter-spacing: .08em; color: var(--gold);
+  text-shadow: 5px 5px 0 #b34f5c, 10px 10px 0 #071323; animation: arcadePulse 1.8s steps(2, end) infinite alternate;
+}
+#tvReady.title-only .tv-checklist { display: none; }
+#tvReady.title-only .tv-title-only { display: block; }
+@keyframes arcadePulse { from { filter: drop-shadow(0 0 0 var(--mint)); } to { filter: drop-shadow(0 0 18px var(--mint)); } }
+
+/* Controller (telefoon) */
+#controllerScreen .panel { max-width: 520px; text-align: center; }
+#controllerMain .row { margin-top: 10px; }
+#controllerMain .row button { min-height: 54px; }
+
+/* Spel */
+#gameScreen { flex-direction: column; background: linear-gradient(180deg, #8fc9e2 0%, #eaf7fb 55%, #d7eaf1 100%); }
+#gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; filter: saturate(1.08) contrast(1.035); }
+.hud {
+  position: absolute; display: flex; justify-content: space-between; align-items: flex-start; gap: 9px; pointer-events: none;
+  top: max(14px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right));
+}
+.hud b {
+  padding: 10px 14px; border-radius: 15px; letter-spacing: .025em; font-size: clamp(12px, 2vw, 17px);
+  background: linear-gradient(145deg, #09243bef, #0b1c30dc); border: 1px solid #d9f5ff55;
+  box-shadow: 0 8px 28px #06203355, inset 0 1px #ffffff22; backdrop-filter: blur(10px);
+}
+.hud-score { color: #b9f7e9; } .hud-level { color: #ffe0a8; } .hud-time { color: #e5f4ff; } .hud-speed { color: #b8e7ff; }
+.hud button { pointer-events: auto; padding: 8px 13px; border-radius: 14px; background: #0b2942e8; border: 1px solid #d5f2ff55; backdrop-filter: blur(8px); }
+#levelChange {
+  position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + 58px); left: 50%; transform: translate(-50%, -5px);
+  opacity: 0; pointer-events: none; padding: 8px 14px; border-radius: 999px; background: #0a2639e8;
+  font-size: 12px; font-weight: 900; letter-spacing: .12em; transition: opacity .15s, transform .15s; box-shadow: 0 8px 25px #00152255;
+}
+#levelChange.show { opacity: 1; transform: translate(-50%, 0); }
+#levelChange.up { color: #8cebd5; border: 1px solid #8cebd588; }
+#levelChange.down { color: #ffb0a8; border: 1px solid #ffb0a888; }
+#eventToast {
+  position: absolute; top: 28%; right: max(18px, env(safe-area-inset-right)); max-width: 160px; z-index: 5;
+  padding: 9px 13px; border-radius: 16px; text-align: center; pointer-events: none; opacity: 0;
+  transform: translate(8px, 0) scale(.96); transition: opacity .18s, transform .18s;
+  background: linear-gradient(145deg, #0a2b42f2, #061a2df2); border: 1px solid #a8f0dfbb; box-shadow: 0 12px 32px #00152266;
+}
+#eventToast.show { opacity: 1; transform: translate(0, 0) scale(1); }
+#eventToast.miss { border-color: #ffb0a8aa; }
+#eventPoints { display: block; font-size: clamp(23px, 3.8vw, 34px); font-weight: 900; color: #b8f6e8; }
+#eventToast.miss #eventPoints { color: #ffb0a8; }
+#eventLabel { display: block; font-size: 10px; font-weight: 800; letter-spacing: .12em; color: #e8f7ff; }
+
+.overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; background: #06142666; backdrop-filter: blur(3px); z-index: 10; }
+.overlay.show { display: flex; }
+.overlay .panel { max-width: 440px; text-align: center; }
+.tv-pause-text { display: none; }
+
+.finish-card { min-width: min(88vw, 520px); max-width: 560px !important; border-radius: 30px; border-color: #b6f2e566; }
+.finish-kicker { font-size: 11px; font-weight: 900; letter-spacing: .24em; color: #6ce0d0; margin-bottom: 10px; }
+.finish-card h2 { font-size: clamp(32px, 6vw, 54px); margin: 0 0 22px; letter-spacing: -.035em; text-shadow: 0 8px 30px #6ce0d055; }
+.finish-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 22px; }
+.finish-stat { padding: 18px 12px; border-radius: 22px; background: linear-gradient(145deg, #255674, #0b263e); border: 1px solid #c6f3ff35; box-shadow: inset 0 1px #ffffff18, 0 12px 30px #0003; }
+.finish-stat span { display: block; font-size: 10px; letter-spacing: .13em; font-weight: 900; color: #b7d3e4; }
+.finish-stat strong { display: block; margin-top: 6px; font-size: clamp(40px, 8vw, 66px); line-height: 1.15; color: #c2f8ed; font-variant-numeric: tabular-nums; text-shadow: 0 5px 22px #70e4d655; }
+
+#gameEngineError { z-index: 30; }
+#rotateHint { display: none; position: absolute; inset: 0; z-index: 20; align-items: center; justify-content: center; text-align: center; padding: 24px; background: var(--bg); }
+#rotateHint .panel { max-width: 360px; }
+@media (orientation: portrait) and (pointer: coarse) { #rotateHint:not(.dismissed) { display: flex; } }
+
+/* Tv-modus: het grote scherm is alleen een weergave, de telefoon bedient. */
+body.tv-mode .touch-only, body.tv-mode #rotateHint { display: none !important; }
+body.tv-mode #gameScreen { cursor: none; }
+body.tv-mode #pauseOverlay { background: #06142655; backdrop-filter: none; }
+body.tv-mode #pauseOverlay .panel { background: transparent; border: 0; box-shadow: none; }
+body.tv-mode #pauseOverlay h2 { font-size: clamp(60px, 14vw, 160px); color: #fff; text-shadow: 0 5px 30px #0009; }
+body.tv-mode .pause-text { display: none; }
+body.tv-mode .tv-pause-text { display: block; color: var(--mint); font-size: clamp(16px, 2vw, 24px); }
+
+/* Responsief */
+@media (max-width: 700px) {
+  .hud { gap: 5px; }
+  .hud b { padding: 7px 9px; font-size: 11px; }
+  .hud button { padding: 7px 9px; }
+}
+@media (max-width: 620px) {
+  .settings-panel { grid-template-columns: 1fr; }
+  .menu { grid-template-columns: 1fr; }
+  .menu .primary { grid-column: auto; }
+}
+@media (orientation: portrait), (max-width: 700px) {
+  .launch-grid { grid-template-columns: 1fr; grid-template-rows: repeat(3, minmax(0, 1fr)); overflow: auto; }
+  .launch-card { min-height: 0; padding: clamp(8px, 2vh, 16px); gap: 5px; }
+  .launch-icon { font-size: clamp(22px, 4vh, 34px); }
+  .launch-card h2 { font-size: clamp(16px, 2.4vh, 21px); }
+  .launch-card p { font-size: clamp(10px, 1.7vh, 13px); }
+  .launch-card button { min-height: 36px; padding: 6px 10px; }
+  .code-input { font-size: 20px; padding: 5px; }
+  .launch-footer button { font-size: 9px; white-space: normal; }
+  .hud { flex-wrap: wrap; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .launch-panel { padding: 10px; gap: 6px; }
+  .launch-head h1 { font-size: 28px; }
+  .launch-grid { gap: 8px; }
+  .launch-card { min-height: 0; padding: 8px; gap: 5px; }
+  .launch-icon { font-size: 24px; }
+  .launch-card button { min-height: 34px; }
+  .launch-card h2 { font-size: 17px; }
+  .launch-card p { font-size: 11px; }
+  .launch-card { box-shadow: 0 5px 0 #061323, 0 10px 20px #0005; }
+  .code-input { font-size: 20px; padding: 4px; }
+  .launch-footer button { padding: 6px; }
+  .settings-panel { padding: 10px; gap: 2px 12px; }
+}

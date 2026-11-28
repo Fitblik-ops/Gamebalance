@@ -1,0 +1,61 @@
+// Balanstest: speelt de spellogica duizenden keren na met verschillende 'spelers'.
+// Gebruik: node tools/sim.mjs [aantal runs]
+// Doel: stilstaan moet duidelijk slechter scoren dan goed spelen.
+import { createGame } from '../js/game.js';
+import { GAME } from '../js/config.js';
+
+const RUNS = Number(process.argv[2]) || 1000;
+const DT = 1 / 60;
+
+// Elke speler krijgt de spelstaat en geeft { lr, fb } terug.
+const players = {
+  stilstaan: () => ({ lr: 0, fb: 0 }),
+  perfect: (s) => {
+    const next = s.gates.filter(g => !g.passed).sort((a, b) => b.z - a.z)[0];
+    if (!next) return { lr: 0, fb: 0.8 };
+    // Stuur rechtstreeks naar de positie van het poortje (benadering van de inverse besturing).
+    const gain = 0.9 + s.speed / 38;
+    return { lr: Math.max(-1, Math.min(1, next.x / (4.7 * gain))), fb: 0.8 };
+  },
+  slordig: (s, rng) => {
+    const p = players.perfect(s);
+    return { lr: p.lr + (rng() - 0.5) * 0.35, fb: 0 };
+  },
+  traag: (s) => {
+    // Reageert pas als het poortje dichtbij is.
+    const next = s.gates.filter(g => !g.passed && g.z > -12).sort((a, b) => b.z - a.z)[0];
+    if (!next) return { lr: 0, fb: 0 };
+    const gain = 0.9 + s.speed / 38;
+    return { lr: Math.max(-1, Math.min(1, next.x / (4.7 * gain))), fb: 0 };
+  },
+};
+
+function mulberry(seed) {
+  return () => {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const rows = [];
+for (const [name, play] of Object.entries(players)) {
+  let score = 0, hits = 0, gates = 0, level = 0;
+  for (let r = 0; r < RUNS; r++) {
+    const rng = mulberry(r + 1);
+    const game = createGame(rng);
+    game.start();
+    let fin = null;
+    while (!fin) {
+      const ev = game.step(DT, play(game.state, rng));
+      fin = ev.find(e => e.type === 'finish');
+    }
+    score += fin.score; hits += fin.hits; gates += fin.hits + fin.misses; level += fin.level;
+  }
+  rows.push({ speler: name, score: Math.round(score / RUNS), 'gehaald %': (hits / gates * 100).toFixed(1), poortjes: (gates / RUNS).toFixed(1), eindniveau: (level / RUNS).toFixed(2) });
+}
+console.table(rows);
+const idle = rows.find(r => r.speler === 'stilstaan').score;
+const best = rows.find(r => r.speler === 'perfect').score;
+console.log(`Stilstaan haalt ${(idle / best * 100).toFixed(0)}% van de perfecte score (doel: onder 25%). Punten per poortje: ${GAME.points}.`);

@@ -1,0 +1,195 @@
+// 3D-wereld met Three.js: piste, decor, speler, poortjes, sneeuw en camera.
+// Leest alleen de spelstaat; past die nooit aan.
+import * as THREE from '../vendor/three.module.min.js';
+import { GATES } from './config.js';
+
+export function createWorld(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x8bc8e8);
+  scene.fog = new THREE.Fog(0x8bc8e8, 30, 110);
+
+  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 180);
+  camera.position.set(0, 6, 11);
+
+  scene.add(new THREE.HemisphereLight(0xe4f7ff, 0x65758b, 2));
+  const sun = new THREE.DirectionalLight(0xffffff, 2);
+  sun.position.set(-8, 15, 8);
+  scene.add(sun);
+
+  // Gedeelde materialen: scheelt honderden losse materialen en draw-state-wissels.
+  const M = {
+    snow: new THREE.MeshStandardMaterial({ color: 0xf5fbff, roughness: 0.96 }),
+    snowCap: new THREE.MeshStandardMaterial({ color: 0xf5fbff, flatShading: true, roughness: 0.9 }),
+    peaks: [0x6c91a9, 0x54768f, 0x8aaabd].map(c => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 1 })),
+    edge: new THREE.MeshStandardMaterial({ color: 0xd5eaf2, roughness: 1 }),
+    blueEdge: new THREE.MeshStandardMaterial({ color: 0xa9cbdc, roughness: 1 }),
+    trunk: new THREE.MeshStandardMaterial({ color: 0x55483e }),
+    leaves: [0x174b43, 0x236454, 0x2e725f].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 })),
+    treeSnow: new THREE.MeshStandardMaterial({ color: 0xeaf6f8, roughness: 1 }),
+    poleRed: new THREE.MeshStandardMaterial({ color: 0xf05b55 }),
+    poleBlue: new THREE.MeshStandardMaterial({ color: 0x289ce0 }),
+    bar: new THREE.MeshStandardMaterial({ color: 0xffffff }),
+    flag: new THREE.MeshStandardMaterial({ color: 0xf2f8fb, side: THREE.DoubleSide, roughness: 0.8 }),
+    gateBase: new THREE.MeshStandardMaterial({ color: 0xdcecf2, roughness: 0.95 }),
+  };
+
+  // Piste
+  const snow = new THREE.Mesh(new THREE.PlaneGeometry(42, 190, 1, 1), M.snow);
+  snow.rotation.x = -Math.PI / 2;
+  snow.position.set(0, -0.05, -58);
+  scene.add(snow);
+
+  // Bergen
+  const peakGeo = new THREE.ConeGeometry(1, 1, 6);
+  const capGeo = new THREE.ConeGeometry(0.47, 0.43, 6);
+  function mountain(x, z, sx, sy, sz, mat) {
+    const group = new THREE.Group();
+    const m = new THREE.Mesh(peakGeo, mat);
+    m.scale.set(sx, sy, sz); m.position.y = sy * 0.48 - 1; group.add(m);
+    const cap = new THREE.Mesh(capGeo, M.snowCap);
+    cap.scale.set(sx * 1.05, sy * 0.35, sz * 1.05); cap.position.y = sy * 0.78 - 1; group.add(cap);
+    group.position.set(x, 0, z);
+    scene.add(group);
+  }
+  for (let i = 0; i < 15; i++) {
+    const z = -12 - i * 9;
+    mountain(-19 - (i % 3) * 2, z, 10, 16 + (i % 4) * 4, 10, M.peaks[i % 3]);
+    mountain(19 + (i % 2) * 2, z - 3, 11, 18 + (i % 5) * 3, 11, M.peaks[(i + 1) % 3]);
+  }
+  const sunOrb = new THREE.Mesh(new THREE.SphereGeometry(2.1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff0d2 }));
+  sunOrb.position.set(-13, 13, -42);
+  scene.add(sunOrb);
+
+  // Pisteranden
+  for (const side of [-1, 1]) {
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 180), M.edge);
+    edge.position.set(side * 7.3, 0.08, -58); scene.add(edge);
+    const blue = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.18, 180), M.blueEdge);
+    blue.position.set(side * 7.08, 0.04, -58); scene.add(blue);
+  }
+
+  // Groeven in de piste
+  for (let i = 0; i < 13; i++) {
+    const x = -5.7 + i * 0.95;
+    const pts = [];
+    for (let j = 0; j <= 24; j++) pts.push(new THREE.Vector3(x + Math.sin(j * 0.43 + i) * 0.12, 0.012, -2 - j * 4.7));
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: i % 3 === 0 ? 0xd1e7f0 : 0xe5f2f7, transparent: true, opacity: 0.72 })));
+  }
+
+  // Bomen
+  const trunkGeo = new THREE.CylinderGeometry(0.09, 0.15, 1.15, 6);
+  const tierGeo = [0, 1, 2].map(k => new THREE.ConeGeometry(0.92 - k * 0.17, 1.55 - k * 0.18, 7));
+  const tierSnowGeo = [0, 1, 2].map(k => new THREE.ConeGeometry(0.56 - k * 0.1, 0.42, 7));
+  for (let i = 0; i < 32; i++) {
+    const z = -5 - i * 4.4;
+    for (const side of [-1, 1]) {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(trunkGeo, M.trunk); trunk.position.y = 0.55; tree.add(trunk);
+      for (let k = 0; k < 3; k++) {
+        const cone = new THREE.Mesh(tierGeo[k], M.leaves[k]); cone.position.y = 1.05 + k * 0.53; tree.add(cone);
+        const cap = new THREE.Mesh(tierSnowGeo[k], M.treeSnow); cap.position.set(0, 1.55 + k * 0.53, 0.015); tree.add(cap);
+      }
+      tree.position.set(side * (8.1 + (i % 4) * 0.75), 0, z);
+      tree.rotation.y = (i % 5) * 0.16;
+      scene.add(tree);
+    }
+  }
+
+  // Glinsteringen
+  const glints = [];
+  for (let i = 0; i < 180; i++) glints.push((Math.random() - 0.5) * 13, Math.random() * 5 - 1, -Math.random() * 125);
+  const glintGeo = new THREE.BufferGeometry();
+  glintGeo.setAttribute('position', new THREE.Float32BufferAttribute(glints, 3));
+  scene.add(new THREE.Points(glintGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.075, transparent: true, opacity: 0.65 })));
+
+  // Speler: board met marker
+  const board = new THREE.Group();
+  scene.add(board);
+  const mat = (color, roughness = 0.72, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.13, 0.48), mat(0x102c43, 0.34, 0.25)); deck.position.y = 0.48; board.add(deck);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.018, 0.40), mat(0x31b6b2, 0.38, 0.15)); top.position.set(0, 0.555, 0); board.add(top);
+  for (const x of [-0.42, 0.42]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 0.34), mat(0x172b3b, 0.5)); b.position.set(x, 0.62, 0); board.add(b);
+  }
+  const marker = new THREE.Mesh(new THREE.ConeGeometry(0.43, 0.92, 3),
+    new THREE.MeshStandardMaterial({ color: 0xe83d4b, roughness: 0.38, metalness: 0.12, emissive: 0x4b0710, emissiveIntensity: 0.22 }));
+  marker.rotation.x = Math.PI / 2; marker.position.set(0, 0.98, -0.02); board.add(marker);
+  const markerCore = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.56, 3), mat(0xff8b8b, 0.3, 0.05));
+  markerCore.rotation.x = Math.PI / 2; markerCore.position.set(0, 0.99, -0.035); board.add(markerCore);
+
+  // Poortjes
+  const poleGeo = new THREE.CylinderGeometry(0.055, 0.055, 1.7, 8);
+  const barGeo = new THREE.BoxGeometry(GATES.poleHalfWidth * 2 + 0.06, 0.1, 0.12);
+  const baseGeo = new THREE.CylinderGeometry(0.22, 0.27, 0.09, 10);
+  const flagShape = new THREE.Shape();
+  flagShape.moveTo(-0.78, 1.58); flagShape.lineTo(-0.05, 1.58); flagShape.lineTo(-0.18, 1.22); flagShape.lineTo(-0.78, 1.58);
+  const flagGeo = new THREE.ShapeGeometry(flagShape);
+  function makeGate() {
+    const g = new THREE.Group();
+    const left = new THREE.Mesh(poleGeo, M.poleRed); left.position.set(-GATES.poleHalfWidth, 0.85, 0); g.add(left);
+    const right = new THREE.Mesh(poleGeo, M.poleBlue); right.position.set(GATES.poleHalfWidth, 0.85, 0); g.add(right);
+    const bar = new THREE.Mesh(barGeo, M.bar); bar.position.y = 1.65; g.add(bar);
+    const flag = new THREE.Mesh(flagGeo, M.flag); flag.position.z = 0.07; g.add(flag);
+    const base = new THREE.Mesh(baseGeo, M.gateBase); base.position.set(-GATES.poleHalfWidth, 0.05, 0); g.add(base);
+    scene.add(g);
+    return g;
+  }
+  const gateMeshes = [];
+
+  // Sneeuwvlokken
+  const FLAKES = 150;
+  const flakePos = new Float32Array(FLAKES * 3);
+  for (let i = 0; i < FLAKES; i++) {
+    flakePos[i * 3] = (Math.random() - 0.5) * 15;
+    flakePos[i * 3 + 1] = Math.random() * 7;
+    flakePos[i * 3 + 2] = -Math.random() * 95;
+  }
+  const flakeGeo = new THREE.BufferGeometry();
+  flakeGeo.setAttribute('position', new THREE.BufferAttribute(flakePos, 3));
+  scene.add(new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.055, transparent: true, opacity: 0.7, depthWrite: false })));
+
+  function resize() {
+    const w = Math.max(1, canvas.clientWidth);
+    const h = Math.max(1, canvas.clientHeight);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  if ('ResizeObserver' in window) new ResizeObserver(resize).observe(canvas);
+  else window.addEventListener('resize', resize, { passive: true });
+
+  // Zet de wereld in lijn met de spelstaat en tekent één frame.
+  function render(state, dt, now) {
+    while (gateMeshes.length < state.gates.length) gateMeshes.push(makeGate());
+    state.gates.forEach((g, i) => gateMeshes[i].position.set(g.x, 0, g.z));
+
+    board.position.set(state.boardX, 0, 3);
+    board.rotation.set(state.pitch, 0, state.roll);
+
+    const p = flakeGeo.attributes.position;
+    const flow = state.running ? Math.max(5, state.speed * 0.62) : 0;
+    for (let i = 0; i < p.count; i++) {
+      let z = p.getZ(i) + flow * dt;
+      if (z > 9) z = -90 - Math.random() * 8;
+      p.setZ(i, z);
+      p.setX(i, p.getX(i) + Math.sin(now * 0.0007 + i) * dt * 0.12);
+    }
+    p.needsUpdate = true;
+
+    // Camera volgt het board; frame-onafhankelijk gedempt (oorspronkelijk per frame bij 30 fps).
+    const k = (perFrame) => 1 - Math.pow(1 - perFrame, dt * 30);
+    const targetFov = state.running ? Math.min(70, 62 + (state.speed - 30) * 0.28) : 62;
+    camera.fov += (targetFov - camera.fov) * k(0.04);
+    camera.updateProjectionMatrix();
+    camera.position.x += (state.boardX * 0.30 - camera.position.x) * k(0.045);
+    camera.position.y += (6.2 - camera.position.y) * k(0.035);
+    camera.lookAt(state.boardX * 0.25, 1, -16);
+    renderer.render(scene, camera);
+  }
+
+  return { renderer, resize, render };
+}
