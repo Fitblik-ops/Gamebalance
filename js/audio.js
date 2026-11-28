@@ -120,8 +120,8 @@ export function createAudio() {
     }
     // Afdaling
     if (s16 % 4 === 0) kick(t, s16 === 0 ? 0.24 : 0.19);
-    if (s16 === 4 || s16 === 12) hit(t, { vol: 0.07, len: 0.16, freq: 1600, q: 0.6 });
-    if (s16 % 2 === 1) hit(t, { vol: 0.014, len: 0.04, type: 'highpass', freq: 8000 });
+    // Snare op 2 en 4: warm en kort, geen scherpe tikken meer.
+    if (s16 === 4 || s16 === 12) hit(t, { vol: 0.05, len: 0.18, freq: 1100, q: 0.5 });
     const b = T.bass[s16];
     if (b) voice(root * b, t, { wave: 'sawtooth', vol: 0.05, attack: 0.005, len: T.step * 1.6, cutoff: 520, q: 4 });
     // Akkoordstoten op de 'en' van tel 2 en 4.

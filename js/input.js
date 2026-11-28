@@ -129,22 +129,24 @@ export function createInput() {
           const lr = Math.min(m.left, m.right);
           const fb = Math.min(m.forward, m.back);
           const res = { ...m, ok: lr >= 4, okFB: fb >= 3, max: lr };
-          if (res.ok) { res.maxTilt = tiltFor(lr, settings.lrSens); res.fullAt = Math.round(lr * INPUT.rangeUse); setSetting('maxTilt', res.maxTilt); }
-          if (res.okFB) { res.maxTiltFB = tiltFor(fb, settings.fbSens); res.fullAtFB = Math.round(fb * INPUT.rangeUse); setSetting('maxTiltFB', res.maxTiltFB); }
+          if (res.ok) { res.maxTilt = tiltFor(lr); res.fullAt = Math.round(lr * INPUT.rangeUse); setSetting('maxTilt', res.maxTilt); }
+          if (res.okFB) { res.maxTiltFB = tiltFor(fb); res.fullAtFB = Math.round(fb * INPUT.rangeUse); setSetting('maxTiltFB', res.maxTiltFB); }
           resolve(res);
         }
       }, 50);
     });
   }
   // Volle uitslag bij rangeUse × het gemeten bereik, rekening houdend met dode zone en gevoeligheid.
-  function tiltFor(deg, sens) {
-    return Math.round(Math.max(2, Math.min(45, (deg * INPUT.rangeUse - settings.dead) * sens)));
+  function tiltFor(deg) {
+    return Math.round(Math.max(settings.dead + 2, Math.min(45, deg * INPUT.rangeUse)));
   }
 
   function updateSensor(dt) {
     let { x: g, y: b } = tiltDegrees();
-    g = deadzone(g, settings.dead) * settings.lrSens / settings.maxTilt;
-    b = deadzone(b, settings.dead) * settings.fbSens / (settings.maxTiltFB || settings.maxTilt);
+    // maxTilt = bij hoeveel graden je volle uitslag hebt (standaard 12°).
+    const span = t => Math.max(1, t - settings.dead);
+    g = deadzone(g, settings.dead) * settings.lrSens / span(settings.maxTilt);
+    b = deadzone(b, settings.dead) * settings.fbSens / span(settings.maxTiltFB || settings.maxTilt);
     // Tijdgebaseerde smoothing, gelijkwaardig aan de oude per-frame-waarde bij 30 fps.
     const perFrame = Math.max(0.03, 1 - settings.smooth / 100);
     const a = 1 - Math.pow(1 - perFrame, dt * INPUT.smoothingReferenceFps);

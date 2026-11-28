@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.10.0 – Realistischer, bochten en standaard 12° (2026-11-28)
+
+- Kantelbereik staat standaard op 12° in alle richtingen: na kalibreren ga je direct naar de bediening. Meten kan nog via 'Meer' → 'Kantelbereik meten' in het tv-menu. De instelling heet nu 'Volle uitslag bij …°' en betekent precies dat. Bestaande instellingen worden eenmalig teruggezet op het profiel.
+- Afdalingsmuziek zonder de snelle tik (de hi-hat op de zestienden) en met een warmere snare. Menumuziek ongewijzigd.
+- Bochten: het board draait mee in de rijrichting en gaat op de kant. Naar rechts is frontside (op de tenen), naar links backside (op de hielen, dieper door de knieën).
+- Realistischer beeld: echte schaduwen van bomen, board en kok; filmische kleuren; sneeuwtextuur met korrel, glinstering en pistebully-ribbels die meeschuift; spoor in de sneeuw achter het board; board ligt op de sneeuw met opgebogen neus en staart; bomen in verschillende maten.
+
 ## 2.9.0 – Mount Chef-stijl, nieuwe muziek en effecten (2026-11-28)
 
 - Menu's in Mount Chef-stijl: avondlucht met sterren en zon, bergketens, sneeuwval, en in het midden de grote berg met een koksmuts. Startscherm zonder grote doos: titel in de lucht, glazen kaarten eronder. Tv-titel met koksmuts.

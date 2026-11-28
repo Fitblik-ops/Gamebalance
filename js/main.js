@@ -168,7 +168,9 @@ function calibrate() {
   if (role === 'controller') {
     show('controllerScreen');
     link?.send({ type: 'calibrated', done: true });
-    startControllerRange();
+    // Kantelbereik staat standaard op 12°; meten kan later via 'Meer' in het tv-menu.
+    link?.send({ type: 'rangeDone', ok: true, standard: true });
+    controllerStep('main');
   }
 }
 
@@ -858,7 +860,7 @@ function onTvData(d) {
     case 'rangeDone':
       $('tvRange').hidden = true;
       tvStep('tvRangeStep', true);
-      if (d.skipped) $('tvRangeStep').textContent = 'Kantelbereik overgeslagen';
+      if (d.standard) $('tvRangeStep').textContent = 'Kantelbereik ✓';
       tvHandsfreeReady = true;
       rangeOnTv = false;
       break;
@@ -919,7 +921,7 @@ function startController(code) {
         $('controllerConnectStatus').textContent = 'Verbonden met tv ✓';
         if (input.sensor.receiving) {
           link.send({ type: 'sensor', connected: true });
-          if (input.sensor.calibrated) link.send({ type: 'calibrated', done: true });
+          if (input.sensor.calibrated) { link.send({ type: 'calibrated', done: true }); link.send({ type: 'rangeDone', ok: true, standard: true }); }
           controllerStep(input.sensor.calibrated ? 'main' : 'cal');
         }
       },

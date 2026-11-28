@@ -5,7 +5,12 @@ import { GATES, SPEED } from './config.js';
 
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+  // Filmische kleuren en echte schaduwen: het grootste verschil tussen 'speelgoed' en 'echt'.
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const HORIZON = 0xcfe6f2;
   const scene = new THREE.Scene();
@@ -17,8 +22,14 @@ export function createWorld(canvas) {
 
   scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x7d8fa6, 1.9));
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.3);
-  sun.position.set(-14, 18, -20);
-  scene.add(sun);
+  sun.position.set(-10, 16, -14);
+  sun.target.position.set(0, 0, -6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 26, bottom: -26, near: 1, far: 70 });
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.02;
+  scene.add(sun, sun.target);
 
   // Lucht: verloop van diepblauw boven naar licht bij de horizon.
   const sky = new THREE.Mesh(new THREE.SphereGeometry(280, 24, 12), new THREE.ShaderMaterial({
@@ -55,16 +66,40 @@ export function createWorld(canvas) {
     treeSnow: new THREE.MeshStandardMaterial({ color: 0xeaf6f8, roughness: 1 }),
   };
 
+  // Sneeuwtextuur: fijne korrel met glinsteringen en zachte ribbels van de pistebully.
+  function snowTexture(ribbed) {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const x = c.getContext('2d');
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, 256, 256);
+    const img = x.getImageData(0, 0, 256, 256), d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const py = (i / 4) >> 8;
+      let v = 236 + Math.random() * 19;
+      if (ribbed) v -= (Math.sin(py / 256 * Math.PI * 2 * 22) * 0.5 + 0.5) * 9;
+      if (Math.random() < 0.004) v = 255;
+      d[i] = v - 6; d[i + 1] = v - 2; d[i + 2] = Math.min(255, v + 4);
+    }
+    x.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }
+  const pisteTex = snowTexture(true); pisteTex.repeat.set(3, 40);
+  const powderTex = snowTexture(false); powderTex.repeat.set(8, 40);
+  M.snow.map = pisteTex; M.snow.color.set(0xffffff);
   // Piste: geprepareerde sneeuw in het midden, iets blauwere poedersneeuw ernaast.
   const snow = new THREE.Mesh(new THREE.PlaneGeometry(14.6, 190, 1, 1), M.snow);
   snow.rotation.x = -Math.PI / 2;
   snow.position.set(0, -0.05, -58);
+  snow.receiveShadow = true;
   scene.add(snow);
-  const powder = new THREE.MeshStandardMaterial({ color: 0xe2eef6, roughness: 1 });
+  const powder = new THREE.MeshStandardMaterial({ color: 0xe6f0f7, roughness: 1, map: powderTex });
   for (const side of [-1, 1]) {
     const off = new THREE.Mesh(new THREE.PlaneGeometry(40, 190, 1, 1), powder);
     off.rotation.x = -Math.PI / 2;
     off.position.set(side * (7.3 + 20), -0.04, -58);
+    off.receiveShadow = true;
     scene.add(off);
   }
 
@@ -170,8 +205,10 @@ export function createWorld(canvas) {
         const cone = new THREE.Mesh(tierGeo[k], M.leaves[k]); cone.position.y = 1.05 + k * 0.53; tree.add(cone);
         const cap = new THREE.Mesh(tierSnowGeo[k], M.treeSnow); cap.position.set(0, 1.55 + k * 0.53, 0.015); tree.add(cap);
       }
-      tree.position.set(side * (8.1 + (i % 4) * 0.75), 0, z);
+      tree.position.set(side * (8.1 + (i % 4) * 0.75 + ((i * 7) % 3) * 0.4), 0, z);
       tree.rotation.y = (i % 5) * 0.16;
+      tree.scale.setScalar(0.85 + ((i * 13 + (side > 0 ? 5 : 0)) % 7) * 0.09);
+      tree.traverse(o => { if (o.isMesh) o.castShadow = true; });
       tree.userData.baseZ = z;
       scene.add(tree); trees.push(tree);
     }
@@ -189,7 +226,12 @@ export function createWorld(canvas) {
   scene.add(board);
   const mat = (color, roughness = 0.72, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   // Het board ligt in de rijrichting; de chef staat er zijwaarts op, zoals een echte snowboarder.
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 2.0), mat(0x102c43, 0.34, 0.25)); deck.position.y = 0.48; board.add(deck);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 1.7), mat(0x102c43, 0.34, 0.25)); deck.position.y = 0.48; board.add(deck);
+  // Opgebogen neus en staart.
+  for (const s of [-1, 1]) {
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.3), mat(0x102c43, 0.34, 0.25));
+    tip.position.set(0, 0.53, s * 0.95); tip.rotation.x = s * -0.45; board.add(tip);
+  }
   const top = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.018, 1.6), mat(0x31b6b2, 0.38, 0.15)); top.position.set(0, 0.55, 0); board.add(top);
   for (const z of [-0.36, 0.36]) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 0.26), mat(0x172b3b, 0.5)); b.position.set(0, 0.6, z); board.add(b);
@@ -223,7 +265,7 @@ export function createWorld(canvas) {
   const blob = document.createElement('canvas'); blob.width = blob.height = 64;
   const bctx = blob.getContext('2d');
   const bg = bctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  bg.addColorStop(0, 'rgba(40,70,100,0.45)'); bg.addColorStop(1, 'rgba(40,70,100,0)');
+  bg.addColorStop(0, 'rgba(40,70,100,0.25)'); bg.addColorStop(1, 'rgba(40,70,100,0)');
   bctx.fillStyle = bg; bctx.fillRect(0, 0, 64, 64);
   const shadowBlob = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(blob), transparent: true, depthWrite: false }));
   shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.01;
@@ -231,6 +273,64 @@ export function createWorld(canvas) {
   chef.rotation.y = Math.PI / 2; // regular: linkervoet voor, borst naar rechts
   chef.scale.setScalar(0.95);
   board.add(chef);
+  board.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const boardLift = -0.4; // board ligt op de sneeuw
+
+  // Spoor in de sneeuw: een lint achter het board dat met de wereld mee schuift.
+  const TRAIL = 90;
+  const trailPts = [];
+  const trailPos = new Float32Array(TRAIL * 2 * 3);
+  const trailIdx = [];
+  for (let i = 0; i < TRAIL - 1; i++) { const a = i * 2; trailIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const trailGeo = new THREE.BufferGeometry();
+  trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+  trailGeo.setIndex(trailIdx);
+  const trail = new THREE.Mesh(trailGeo, new THREE.MeshBasicMaterial({ color: 0x9fbdd2, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }));
+  trail.frustumCulled = false;
+  scene.add(trail);
+  function updateTrail(state, worldMove) {
+    for (const p of trailPts) p.z += worldMove;
+    const last = trailPts[0];
+    if (state.running && (!last || last.z - 3 > 0.35)) trailPts.unshift({ x: state.boardX, z: 3 });
+    while (trailPts.length > TRAIL || (trailPts.length && trailPts[trailPts.length - 1].z > 14)) trailPts.pop();
+    for (let i = 0; i < TRAIL; i++) {
+      const p = trailPts[Math.min(i, trailPts.length - 1)] || { x: state.boardX, z: 3 };
+      const q = trailPts[Math.min(i + 1, trailPts.length - 1)] || p;
+      // Breedte loodrecht op de rijrichting.
+      let dx = q.x - p.x, dz = q.z - p.z; const len = Math.hypot(dx, dz) || 1; dx /= len; dz /= len;
+      const w = 0.16;
+      const o = i * 6;
+      trailPos[o] = p.x - dz * w; trailPos[o + 1] = 0.012; trailPos[o + 2] = p.z + dx * w;
+      trailPos[o + 3] = p.x + dz * w; trailPos[o + 4] = 0.012; trailPos[o + 5] = p.z - dx * w;
+    }
+    trailGeo.attributes.position.needsUpdate = true;
+  }
+
+  // Bochten: het board draait in de rijrichting en gaat op de kant. De kok staat regular
+  // (borst naar rechts): naar rechts is een frontside-bocht (op de tenen, naar voren leunen),
+  // naar links backside (op de hielen, door de knieën en naar achteren).
+  let vxSm = 0, axSm = 0, prevX = 0, yawSm = 0, leanSm = 0;
+  function updateCarve(state, dt) {
+    if (dt <= 0) return;
+    const vx = (state.boardX - prevX) / dt; prevX = state.boardX;
+    const k = Math.min(1, dt * 8);
+    const ax = (vx - vxSm) / dt;
+    vxSm += (vx - vxSm) * k;
+    axSm += (ax - axSm) * Math.min(1, dt * 5);
+    const fwd = Math.max(4, state.speed * SPEED.worldScale);
+    const yaw = Math.max(-0.85, Math.min(0.85, -Math.atan2(vxSm, fwd) * 1.6));
+    const lean = Math.max(-0.5, Math.min(0.5, vxSm * 0.05 + axSm * 0.018));
+    yawSm += (yaw - yawSm) * Math.min(1, dt * 7);
+    leanSm += (lean - leanSm) * Math.min(1, dt * 7);
+    board.rotation.order = 'YXZ';
+    board.rotation.set(state.pitch, yawSm, -leanSm + state.roll * 0.25);
+    // Frontside (lean > 0): rechtop over de tenen. Backside (lean < 0): dieper door de knieën.
+    const squat = leanSm < 0 ? -leanSm * 0.5 : leanSm * 0.18;
+    chef.position.y = -squat * 0.5;
+    chef.rotation.x = 0;
+    chef.rotation.z = 0;
+    chef.scale.set(0.95, 0.95 * (1 - squat * 0.35), 0.95);
+  }
 
   // Ingrediënten op de piste: een emoji die boven de sneeuw zweeft, met een ring die laat zien
   // waar je moet rijden om hem te pakken (straal = raakvenster, binnenste cirkel = perfect).
@@ -436,9 +536,13 @@ export function createWorld(canvas) {
     for (const m of stakes) m.position.z = wrap(m.userData.baseZ + d, 12 - STAKES * STAKE_GAP, 12);
     grooves.position.z = d % GROOVE_PERIOD;
 
-    board.position.set(state.boardX, 0, 3);
-    shadowBlob.position.set(state.boardX + 0.25, 0.01, 3.1);
-    board.rotation.set(state.pitch, 0, state.roll);
+    board.position.set(state.boardX, boardLift, 3);
+    shadowBlob.position.set(state.boardX, 0.01, 3);
+    shadowBlob.rotation.z = yawSm;
+    updateCarve(state, dt);
+    updateTrail(state, state.running ? state.speed * SPEED.worldScale * dt : 0);
+    pisteTex.offset.y = (d / (190 / 40)) % 1;
+    powderTex.offset.y = pisteTex.offset.y;
 
     const p = flakeGeo.attributes.position;
     const flow = state.running ? Math.max(5, state.speed * 0.62) : 0;

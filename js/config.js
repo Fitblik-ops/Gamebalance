@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.9.0';
+export const VERSION = '2.10.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -100,19 +100,19 @@ export const INPUT = {
 };
 
 export const SENSOR_DEFAULTS = {
-  lrSens: 0.8, fbSens: 0.55, dead: 3.5, smooth: 65, maxTilt: 22, maxTiltFB: 22,
+  lrSens: 1.0, fbSens: 0.8, dead: 2.5, smooth: 65, maxTilt: 12, maxTiltFB: 12,
   invertLR: false, invertFB: false, swapAxes: false,
 };
 
 // Stabilisatie is lager dan in 1.x: directe respons is belangrijker dan vloeiendheid.
 export const PRESETS = {
-  easy: { lrSens: 0.8, fbSens: 0.55, dead: 3.5, smooth: 65, maxTilt: 22, maxTiltFB: 22 },
-  normal: { lrSens: 1.0, fbSens: 0.75, dead: 2.5, smooth: 55, maxTilt: 18, maxTiltFB: 18 },
-  pro: { lrSens: 1.2, fbSens: 1.0, dead: 1.5, smooth: 40, maxTilt: 15, maxTiltFB: 15 },
+  easy: { lrSens: 1.0, fbSens: 0.8, dead: 2.5, smooth: 65, maxTilt: 12, maxTiltFB: 12 },
+  normal: { lrSens: 1.0, fbSens: 0.9, dead: 2, smooth: 55, maxTilt: 12, maxTiltFB: 12 },
+  pro: { lrSens: 1.2, fbSens: 1.0, dead: 1.5, smooth: 40, maxTilt: 12, maxTiltFB: 12 },
 };
 
 // Verhoog dit getal als bewaarde instellingen van spelers opnieuw op een profiel moeten worden gezet.
-export const SETTINGS_VERSION = 2;
+export const SETTINGS_VERSION = 3; // 3: kantelhoek = graden voor volle uitslag, standaard 12°
 
 // Handsfree: van het board stappen = pauze, opstappen = aftellen en verder.
 // Een board met iemand erop trilt altijd een beetje; een leeg board ligt doodstil.

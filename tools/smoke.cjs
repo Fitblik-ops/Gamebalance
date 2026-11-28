@@ -164,12 +164,21 @@ const inViewport = (page, sel) => page.evaluate(s => {
     check(await visible(phone.page, '#controllerCalStep'), 'telefoon gaat naar kalibratiestap');
     await phone.page.click('#controllerCalibrate');
     await phone.page.waitForTimeout(300);
-    check(await visible(phone.page, '#controllerRangeStep'), 'telefoon start kantelbereik-meting');
+    check(await visible(phone.page, '#controllerMain'), 'na kalibreren direct naar de bediening (kantelbereik standaard 12°)');
     check((await tv.page.textContent('#tvCalStep')).includes('✓'), 'tv ziet kalibratie');
-    check(!(await visible(tv.page, '#tiltMenu')), 'geen board-menu tijdens het meten van het kantelbereik');
+    check((await tv.page.textContent('#tvRangeStep')).includes('✓'), 'tv: kantelbereik staat standaard goed');
+    check(await phone.page.evaluate(() => window.__mountChef.input.settings.maxTilt) === 12, 'standaard volle uitslag bij 12°');
     // Op het board staan = continu kleine bewegingen. Stil = geen bewegingen.
     await phone.page.bringToFront();
     const stand = async (ms, gamma = 0) => { const n = Math.round(ms / 50); for (let i = 0; i < n; i++) { await orient(Math.sin(i * 1.7) * 1.2, gamma + Math.sin(i * 2.3) * 1.2); await phone.page.waitForTimeout(50); } };
+    const standTilt = async (ms, beta, gamma = 0) => { const n = Math.round(ms / 50); for (let i = 0; i < n; i++) { await orient(beta + Math.sin(i * 1.7) * 1.2, gamma + Math.sin(i * 2.3) * 1.2); await phone.page.waitForTimeout(50); } };
+    // Kantelbereik meten vanuit het tv-menu: achter = Meer, dan links = Kantelbereik meten.
+    await stand(1500);
+    await standTilt(2500, -16);
+    await stand(800);
+    await standTilt(2500, 0, -16);
+    check(await visible(phone.page, '#controllerRangeStep'), "'Meer' → 'Kantelbereik meten' start de meting op de telefoon");
+    check(!(await visible(tv.page, '#tiltMenu')), 'geen board-menu tijdens het meten van het kantelbereik');
     // Telefoon ligt nog stil: de meting wacht tot je op het board staat.
     await phone.page.waitForTimeout(2500);
     check((await tv.page.textContent('#tvRangeText')).includes('stap rustig op'), 'meting wacht tot je op het board staat');
@@ -190,16 +199,15 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await phone.page.waitForTimeout(500);
     check((await tv.page.textContent('#tvRangeText')).includes('Links'), `tv toont de uitslag (${await tv.page.textContent('#tvRangeText')})`);
     const fbTilt = await phone.page.evaluate(() => window.__mountChef.input.settings.maxTiltFB);
-    check(fbTilt >= 2 && fbTilt <= 10, `kantelhoek voor/achter aangepast (${fbTilt}°)`);
+    check(fbTilt >= 4 && fbTilt <= 15, `kantelhoek voor/achter aangepast (${fbTilt}°)`);
     await stand(8200);
     check(await visible(phone.page, '#controllerMain'), 'telefoon toont bediening na meting');
     check((await tv.page.textContent('#tvRangeStep')).includes('✓'), 'tv ziet dat kantelbereik gemeten is');
     const maxTilt = await phone.page.evaluate(() => window.__mountChef.input.settings.maxTilt);
-    check(maxTilt >= 3 && maxTilt <= 15, `maximale kantelhoek aangepast aan gemeten bereik (${maxTilt}°)`);
+    check(maxTilt >= 10 && maxTilt <= 20, `maximale kantelhoek aangepast aan gemeten bereik (${maxTilt}°)`);
     await phone.page.screenshot({ path: `${OUT}/controller.png` });
     const phase = () => tv.page.evaluate(() => window.__mountChef.phase);
     // Board-menu: eerst recht staan, dan 'voor' vasthouden = Start afdaling.
-    const standTilt = async (ms, beta, gamma = 0) => { const n = Math.round(ms / 50); for (let i = 0; i < n; i++) { await orient(beta + Math.sin(i * 1.7) * 1.2, gamma + Math.sin(i * 2.3) * 1.2); await phone.page.waitForTimeout(50); } };
     await stand(1500);
     check(await visible(tv.page, '#tiltMenu'), 'tv toont het board-menu');
     check(await tv.page.evaluate(() => document.getElementById('tiltMenu').classList.contains('armed')), 'board-menu is actief na even recht staan');
