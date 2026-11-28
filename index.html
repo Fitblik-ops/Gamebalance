@@ -1,128 +1,106 @@
 <!doctype html>
 <html lang="nl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#081b30"><title>Balance Board – Snowboard 3D v0.3</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07182b"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Balance Board Arcade v0.4</title>
 <style>
-:root{color-scheme:dark;--bg:#081b30;--panel:#102a45;--line:#355673;--mint:#6ce0d0;--muted:#b8cadd}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f8ff;font:15px system-ui,-apple-system,Segoe UI,sans-serif}
-header{padding:15px max(14px,calc((100vw - 1100px)/2));background:#0c223a;border-bottom:1px solid #29445f}
-header h1{margin:0;font-size:23px}header p{margin:3px 0 0;color:var(--muted);font-size:13px}
-main{max-width:1100px;margin:auto;padding:12px;display:grid;gap:12px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
-h2{font-size:17px;margin:0 0 10px}.muted,small{color:var(--muted)}p{line-height:1.4}
-button,select{font:inherit;border-radius:10px;padding:10px 13px;border:1px solid #55728c;background:#244664;color:#fff}
-button.primary{background:var(--mint);color:#06232c;border:0;font-weight:800}
-button:disabled{opacity:.45}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
-.status{padding:9px 11px;border-radius:10px;background:#1c405d;margin:8px 0;font-size:13px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.metric{background:#071d33;border-radius:11px;padding:9px}.metric span{display:block;color:var(--muted);font-size:11px}.metric strong{font-size:21px}
-.control{margin:10px 0}.control label{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;font-size:13px}.control input{width:100%;accent-color:var(--mint)}
-select{width:100%;background:#183650}
-#gameWrap{position:relative;padding:0;overflow:hidden;background:#80bfe2;min-height:300px}
-#game{display:block;width:100%;height:min(62vh,560px);min-height:320px;touch-action:none}
-#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;text-align:center;text-shadow:0 2px 5px #001a}
-#overlay span{background:#07172bbd;border:1px solid #ffffff45;border-radius:14px;padding:10px 16px;font-weight:700}
-.hud{display:flex;justify-content:space-between;gap:8px;position:absolute;top:10px;left:10px;right:10px;pointer-events:none}
-.hud b{background:#07172bcc;border:1px solid #ffffff35;padding:7px 10px;border-radius:10px}
-small{font-size:12px}
-@media(min-width:800px){main{grid-template-columns:1.5fr 1fr}#gameCard{grid-row:span 2}#game{height:620px}}
+:root{color-scheme:dark;--bg:#07182b;--panel:#102b47;--line:#355673;--mint:#6ce0d0;--muted:#b8cadd}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:#f4f8ff;font:16px system-ui,-apple-system,Segoe UI,sans-serif;touch-action:pan-x pan-y}
+body{position:fixed;inset:0}button,input,select{font:inherit}button{border:1px solid #55728c;border-radius:13px;padding:13px 17px;background:#244664;color:white;font-weight:700;cursor:pointer}button.primary{background:var(--mint);color:#06232c;border:0}button.danger{background:#813d48;border-color:#a65c66}button:active{transform:scale(.98)}
+#app{position:absolute;inset:0;overflow:hidden}
+.screen{position:absolute;inset:0;display:none;overflow:hidden}
+.screen.active{display:flex}
+#home,#settings,#help{align-items:center;justify-content:center;padding:clamp(12px,3vw,32px);background:radial-gradient(ellipse at 50% 10%,#1d5270,#07182b 68%)}
+.panel{width:min(720px,100%);max-height:100%;overflow:auto;background:#102b47ed;border:1px solid #456783;border-radius:24px;padding:clamp(18px,4vw,34px);box-shadow:0 20px 80px #0008}
+h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:clamp(22px,3vw,32px);margin:0 0 14px}p{color:#d3e2ef;line-height:1.45}.sub{color:var(--muted);font-size:13px}.logo{font-size:13px;letter-spacing:.18em;color:var(--mint);font-weight:900}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}.menu button{min-height:58px;font-size:17px}.menu .primary{grid-column:1/-1;min-height:68px;font-size:21px}
+#gameScreen{background:#07182b;flex-direction:column}
+#gameCanvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.hud b{background:#07182bd9;border:1px solid #ffffff35;border-radius:12px;padding:8px 12px;font-size:clamp(12px,2vw,17px)}
+.hud button{pointer-events:auto;padding:8px 13px}
+.gameControls{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:12px;right:12px;display:flex;justify-content:center;pointer-events:none}
+.gameControls button{pointer-events:auto}
+.overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:#061426a8;backdrop-filter:blur(5px)}
+.overlay.show{display:flex}.overlay .panel{max-width:440px;text-align:center}
+.control{margin:16px 0}.control label{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px}.control input{width:100%;accent-color:var(--mint)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+.status{padding:10px 12px;border-radius:12px;background:#1b405e;margin:10px 0;font-size:13px}
+@media(orientation:portrait){#gameScreen:fullscreen #rotateHint{display:flex}#rotateHint{display:flex}}
+#rotateHint{display:none;position:absolute;inset:0;background:#07182b;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:20}
+#rotateHint .panel{max-width:360px}
 </style>
 </head>
-<body>
-<header><h1>🏂 Balance Board · Snowboard 3D</h1><p>Versie 0.3 · jouw telefoon is de bewegingscontroller</p></header>
-<main>
-<section class="card" id="gameCard">
- <div class="row" style="margin-bottom:9px"><h2 style="margin:0;flex:2">Snowboard Slalom</h2><button class="primary" id="startGame">Start afdaling</button><button id="pauseGame">Pauze</button></div>
- <div id="gameWrap"><canvas id="game"></canvas><div class="hud"><b>Score: <span id="score">0</span></b><b>Tijd: <span id="time">60</span>s</b><b>Poortjes: <span id="gates">0</span></b></div><div id="overlay"><span>Druk op ‘Start afdaling’ om te beginnen</span></div></div>
- <p class="muted"><small>Kantel links/rechts om te sturen. Leun heel licht voorover om te versnellen. De proefrit duurt 60 seconden.</small></p>
+<body><div id="app">
+<section id="home" class="screen active"><div class="panel">
+<div class="logo">BALANCE BOARD ARCADE</div><h1>Snowboard<br><span style="color:var(--mint)">Slalom</span></h1>
+<p>Bestuur je snowboard met je eigen balanceboard en de bewegingssensor van je Samsung. Kies een afdaling en probeer zoveel mogelijk poortjes te halen.</p>
+<div class="menu"><button class="primary" id="play">▶ START SPEL</button><button id="openSettings">⚙ INSTELLINGEN</button><button id="openHelp">ⓘ UITLEG</button></div>
+<p class="sub">Tip: voeg deze website via Chrome toe aan je startscherm voor een app-achtige fullscreen ervaring.</p>
+</div></section>
+<section id="settings" class="screen"><div class="panel"><h2>⚙ Instellingen</h2>
+<div id="sensorStatus" class="status">Sensor nog niet verbonden.</div><div class="row"><button class="primary" id="connect">Sensor verbinden</button><button id="calibrate">Kalibreer nulpunt</button></div>
+<div class="control"><label>Gevoeligheid links/rechts <b id="lrVal">1.0×</b></label><input id="lrSens" type="range" min=".3" max="2.5" step=".1" value="1"></div>
+<div class="control"><label>Gevoeligheid voor/achter <b id="fbVal">1.0×</b></label><input id="fbSens" type="range" min=".3" max="2.5" step=".1" value="1"></div>
+<div class="control"><label>Dode zone <b id="deadVal">3°</b></label><input id="dead" type="range" min="0" max="12" step=".5" value="3"></div>
+<div class="control"><label>Stabilisatie <b id="smoothVal">65%</b></label><input id="smooth" type="range" min="0" max="95" step="5" value="65"></div>
+<div class="control"><label>Maximale kantelhoek <b id="maxVal">25°</b></label><input id="maxTilt" type="range" min="5" max="45" value="25"></div>
+<div class="row"><label><input id="invertLR" type="checkbox"> Links/rechts omkeren</label><label><input id="invertFB" type="checkbox"> Voor/achter omkeren</label></div>
+<div class="row" style="margin-top:18px"><button class="primary" id="saveSettings">Instellingen opslaan</button><button id="backHome">Hoofdmenu</button></div>
+</div></section>
+<section id="help" class="screen"><div class="panel"><h2>ⓘ Zo speel je</h2><p><b>1.</b> Bevestig je telefoon stevig op het board, scherm naar boven.</p><p><b>2.</b> Verbind de sensor en kalibreer met het board stil in neutrale stand.</p><p><b>3.</b> Kantel links/rechts om te sturen. Leun licht voor/achter om de snelheid te beïnvloeden.</p><p><b>4.</b> Passeer de poortjes en verzamel punten. Je kunt altijd pauzeren en terug naar het hoofdmenu.</p><p class="sub">Veiligheid: begin met steun binnen handbereik en maak kleine bewegingen. Dit spel is geen medisch trainingsmiddel.</p><button class="primary" id="helpBack">TERUG NAAR MENU</button></div></section>
+<section id="gameScreen" class="screen"><canvas id="gameCanvas"></canvas><div class="hud"><b>🏂 <span id="score">0</span> pts</b><b>⏱ <span id="time">60</span>s</b><button id="pause">Ⅱ PAUZE</button></div><div id="rotateHint"><div class="panel"><h2>↻ Draai je telefoon</h2><p>Voor het beste beeld speel je liggend in landscape.</p><button id="dismissRotate">Begrepen</button></div></div>
+<div id="pauseOverlay" class="overlay"><div class="panel"><h2>Gepauzeerd</h2><p>Neem even rust.</p><div class="menu"><button class="primary" id="resume">▶ VERDER</button><button id="restart">↻ OPNIEUW</button><button class="danger" id="stop">■ STOP & MENU</button></div></div></div>
+<div id="finishOverlay" class="overlay"><div class="panel"><h2>Afdaling klaar!</h2><p>Jouw score: <b id="finalScore">0</b></p><div class="menu"><button class="primary" id="again">▶ OPNIEUW</button><button id="finishMenu">HOOFDMENU</button></div></div></div>
 </section>
-<section class="card">
- <h2>1. Bewegingssensor</h2>
- <p class="muted"><small>Bevestig je telefoon stevig en vlak op het board. Start de sensor en kalibreer terwijl het board stil in de neutrale positie staat.</small></p>
- <div class="row"><button class="primary" id="connect">Sensor starten</button><button id="calibrate">Kalibreer nulpunt</button></div>
- <div class="status" id="status">Sensor nog niet gestart. Open via je HTTPS-adres in Chrome.</div>
- <div class="grid">
-  <div class="metric"><span>Links / rechts</span><strong id="rawLR">—°</strong></div>
-  <div class="metric"><span>Voor / achter</span><strong id="rawFB">—°</strong></div>
-  <div class="metric"><span>Stuurinput</span><strong id="outLR">0%</strong></div>
-  <div class="metric"><span>Snelheidsinput</span><strong id="outFB">0%</strong></div>
- </div>
-</section>
-<section class="card">
- <h2>2. Board & besturing</h2>
- <label class="muted" for="profile"><small>Algemeen boardprofiel</small></label>
- <select id="profile"><option value="custom">Eigen instellingen</option><option value="wood">Houten balanceboard</option><option value="wobble">Wobbleboard</option><option value="rocker">Rockerboard</option></select>
- <div class="control"><label>Maximale kantelhoek <b id="maxVal">25°</b></label><input id="maxTilt" type="range" min="5" max="45" value="25"></div>
- <div class="control"><label>Gevoeligheid links/rechts <b id="lrVal">1.0×</b></label><input id="lrSens" type="range" min=".3" max="2.5" step=".1" value="1"></div>
- <div class="control"><label>Gevoeligheid voor/achter <b id="fbVal">1.0×</b></label><input id="fbSens" type="range" min=".3" max="2.5" step=".1" value="1"></div>
- <div class="control"><label>Dode zone <b id="deadVal">3°</b></label><input id="dead" type="range" min="0" max="12" step=".5" value="3"></div>
- <div class="control"><label>Bewegingsstabilisatie <b id="smoothVal">65%</b></label><input id="smooth" type="range" min="0" max="95" step="5" value="65"></div>
- <div class="row"><label><input id="invertLR" type="checkbox"> Links/rechts omkeren</label><label><input id="invertFB" type="checkbox"> Voor/achter omkeren</label></div>
- <div class="row" style="margin-top:10px"><button id="save" class="primary">Instellingen opslaan</button><button id="reset">Standaard</button></div>
- <p class="muted"><small>Instellingen worden lokaal in Chrome op deze telefoon opgeslagen.</small></p>
-</section>
-<section class="card">
- <h2>3. Live balansmeter</h2><canvas id="meter" width="500" height="250" style="width:100%;height:180px;background:#071d33;border-radius:12px"></canvas>
- <p class="muted"><small>Het puntje toont de gekalibreerde kanteling.</small></p>
-</section>
-</main>
+</div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 (()=>{
-const $=id=>document.getElementById(id);
-const defaults={maxTilt:25,lrSens:1,fbSens:1,dead:3,smooth:65,invertLR:false,invertFB:false};
-let cfg={...defaults},rawG=0,rawB=0,baseG=0,baseB=0,got=false,lr=0,fb=0,fLR=0,fFB=0;
-function labels(){$('maxVal').textContent=cfg.maxTilt+'°';$('lrVal').textContent=cfg.lrSens.toFixed(1)+'×';$('fbVal').textContent=cfg.fbSens.toFixed(1)+'×';$('deadVal').textContent=cfg.dead+'°';$('smoothVal').textContent=cfg.smooth+'%'}
-function apply(){for(const k of ['maxTilt','lrSens','fbSens','dead','smooth'])$(k).value=cfg[k];for(const k of ['invertLR','invertFB'])$(k).checked=cfg[k];labels()}
-try{cfg={...defaults,...JSON.parse(localStorage.getItem('balanceBoardSettings')||'{}')}}catch{}apply();
-function status(s){$('status').textContent=s}
-function orient(e){if(e.gamma==null||e.beta==null)return;rawG=e.gamma;rawB=e.beta;got=true;status('Oriëntatiesensor actief ✓')}
-async function connect(){try{if(!isSecureContext){status('Open de gepubliceerde HTTPS-link in Chrome.');return}if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){if(await DeviceOrientationEvent.requestPermission()!=='granted'){status('Sensortoestemming geweigerd.');return}}addEventListener('deviceorientation',orient,true);status('Luistert naar sensoren… kantel voorzichtig.');setTimeout(()=>{if(!got)status('Geen sensordata ontvangen. Controleer Chrome en sensorinstellingen.')},5000)}catch(e){status('Sensorfout: '+e.message)}}
-function calibrate(){if(!got){status('Start eerst de sensor en beweeg de telefoon.');return}baseG=rawG;baseB=rawB;fLR=fFB=lr=fb=0;status('Nulpunt ingesteld ✓')}
-function dz(v,d){return Math.abs(v)<=d?0:Math.sign(v)*(Math.abs(v)-d)}
-function update(){let g=(rawG-baseG)*(cfg.invertLR?-1:1),b=(rawB-baseB)*(cfg.invertFB?-1:1);g=dz(g,cfg.dead)*cfg.lrSens/cfg.maxTilt;b=dz(b,cfg.dead)*cfg.fbSens/cfg.maxTilt;let clamp=x=>Math.max(-1,Math.min(1,x));let a=1-cfg.smooth/100;fLR+=(clamp(g)-fLR)*Math.max(.03,a);fFB+=(clamp(b)-fFB)*Math.max(.03,a);lr=fLR;fb=fFB;$('rawLR').textContent=(rawG-baseG).toFixed(1)+'°';$('rawFB').textContent=(rawB-baseB).toFixed(1)+'°';$('outLR').textContent=Math.round(lr*100)+'%';$('outFB').textContent=Math.round(fb*100)+'%'}
+const $=id=>document.getElementById(id);const screens=['home','settings','help','gameScreen'];
+function show(id){screens.forEach(s=>$(s).classList.toggle('active',s===id))}
+const defaults={lrSens:1,fbSens:1,dead:3,smooth:65,maxTilt:25,invertLR:false,invertFB:false};let cfg={...defaults};
+try{cfg={...cfg,...JSON.parse(localStorage.getItem('balanceBoardSettings')||'{}')}}catch{}
+function ui(){for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).value=cfg[k];for(let k of ['invertLR','invertFB'])$(k).checked=cfg[k];$('lrVal').textContent=cfg.lrSens.toFixed(1)+'×';$('fbVal').textContent=cfg.fbSens.toFixed(1)+'×';$('deadVal').textContent=cfg.dead+'°';$('smoothVal').textContent=cfg.smooth+'%';$('maxVal').textContent=cfg.maxTilt+'°'}ui();
+for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).oninput=e=>{cfg[k]=+e.target.value;ui()};for(let k of ['invertLR','invertFB'])$(k).onchange=e=>cfg[k]=e.target.checked;
+$('openSettings').onclick=()=>show('settings');$('openHelp').onclick=()=>show('help');$('backHome').onclick=$('helpBack').onclick=()=>show('home');$('saveSettings').onclick=()=>{localStorage.setItem('balanceBoardSettings',JSON.stringify(cfg));$('sensorStatus').textContent='Instellingen opgeslagen op deze telefoon ✓'};
+let rawG=0,rawB=0,baseG=0,baseB=0,got=false,lr=0,fb=0,fLR=0,fFB=0;
+function sensorStatus(s){$('sensorStatus').textContent=s}
+function orientation(e){if(e.gamma==null||e.beta==null)return;rawG=e.gamma;rawB=e.beta;got=true;sensorStatus('Bewegingssensor actief ✓')}
+async function connect(){try{if(!isSecureContext){sensorStatus('Open de website via HTTPS.');return}if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){if(await DeviceOrientationEvent.requestPermission()!=='granted')throw Error('Toestemming geweigerd')}addEventListener('deviceorientation',orientation,true);sensorStatus('Sensor luistert… kantel voorzichtig.');setTimeout(()=>{if(!got)sensorStatus('Nog geen sensordata ontvangen.')},5000)}catch(e){sensorStatus('Sensorfout: '+e.message)}}
+function calibrate(){if(!got){sensorStatus('Verbind eerst de sensor.');return}baseG=rawG;baseB=rawB;fLR=fFB=lr=fb=0;sensorStatus('Nulpunt ingesteld ✓')}
+function dead(v,d){return Math.abs(v)<=d?0:Math.sign(v)*(Math.abs(v)-d)}
+function updateInput(){let g=(rawG-baseG)*(cfg.invertLR?-1:1),b=(rawB-baseB)*(cfg.invertFB?-1:1);g=dead(g,cfg.dead)*cfg.lrSens/cfg.maxTilt;b=dead(b,cfg.dead)*cfg.fbSens/cfg.maxTilt;let cl=x=>Math.max(-1,Math.min(1,x)),a=Math.max(.03,1-cfg.smooth/100);fLR+=(cl(g)-fLR)*a;fFB+=(cl(b)-fFB)*a;lr=fLR;fb=fFB}
 $('connect').onclick=connect;$('calibrate').onclick=calibrate;
-for(const k of ['maxTilt','lrSens','fbSens','dead','smooth'])$(k).oninput=e=>{cfg[k]=+e.target.value;labels()};
-for(const k of ['invertLR','invertFB'])$(k).onchange=e=>cfg[k]=e.target.checked;
-$('save').onclick=()=>{localStorage.setItem('balanceBoardSettings',JSON.stringify(cfg));status('Instellingen opgeslagen ✓')};
-$('reset').onclick=()=>{cfg={...defaults};apply();localStorage.setItem('balanceBoardSettings',JSON.stringify(cfg))};
-$('profile').onchange=e=>{const p={wood:{maxTilt:25,lrSens:1,fbSens:.9,dead:3,smooth:65},wobble:{maxTilt:20,lrSens:.8,fbSens:.8,dead:4,smooth:75},rocker:{maxTilt:30,lrSens:1.2,fbSens:1,dead:2,smooth:55}}[e.target.value];if(p){cfg={...cfg,...p};apply()}};
-
-// Three.js scene
-const canvas=$('game'),renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.setClearColor(0x8bc8e8);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc8e8);scene.fog=new THREE.Fog(0x8bc8e8,24,100);
-const camera=new THREE.PerspectiveCamera(62,1,.1,180);camera.position.set(0,5.6,10);camera.lookAt(0,1,-12);
-scene.add(new THREE.HemisphereLight(0xdff5ff,0x58718b,2));
-const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-8,15,8);sun.castShadow=true;scene.add(sun);
-const snowMat=new THREE.MeshStandardMaterial({color:0xf0f8ff,roughness:.95}),iceMat=new THREE.MeshStandardMaterial({color:0xb8d9e8,roughness:.8});
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(42,150),snowMat);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.05,-45);ground.receiveShadow=true;scene.add(ground);
-function mountain(x,z,sx,sy,sz,color){let m=new THREE.Mesh(new THREE.ConeGeometry(1,1,5),new THREE.MeshStandardMaterial({color,flatShading:true}));m.position.set(x,sy/2-1,z);m.scale.set(sx,sy,sz);m.rotation.y=.4;m.receiveShadow=true;scene.add(m)}
-for(let i=0;i<15;i++){let z=-12-i*7;mountain(-17-(i%3)*2,z,8,12+(i%4)*3,8,0x789db5);mountain(17+(i%2)*2,z-3,9,13+(i%5)*2,9,0x668ca8)}
-const boardGroup=new THREE.Group();scene.add(boardGroup);
-const board=new THREE.Mesh(new THREE.BoxGeometry(1.65,.16,.48),new THREE.MeshStandardMaterial({color:0x183b57,metalness:.25,roughness:.4}));board.position.y=.55;board.castShadow=true;boardGroup.add(board);
-const rider=new THREE.Group();rider.position.y=.7;boardGroup.add(rider);
-const body=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.62,5,10),new THREE.MeshStandardMaterial({color:0xff9b45}));body.position.y=.65;body.castShadow=true;rider.add(body);
-const head=new THREE.Mesh(new THREE.SphereGeometry(.2,16,12),new THREE.MeshStandardMaterial({color:0xf2c9a5}));head.position.y=1.18;rider.add(head);
-const helmet=new THREE.Mesh(new THREE.SphereGeometry(.22,16,10,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0x173b5a}));helmet.position.y=1.25;rider.add(helmet);
-function gate(x,z){const g=new THREE.Group();const red=new THREE.MeshStandardMaterial({color:0xf05b55}),blue=new THREE.MeshStandardMaterial({color:0x289ce0});for(const [xx,mat] of [[-.85,red],[.85,blue]]){let pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,1.7,8),mat);pole.position.set(xx,.85,0);pole.castShadow=true;g.add(pole)}let bar=new THREE.Mesh(new THREE.BoxGeometry(1.75,.1,.12),new THREE.MeshStandardMaterial({color:0xffffff}));bar.position.y=1.65;g.add(bar);g.position.set(x,0,z);scene.add(g);return g}
-let gates=[];for(let i=0;i<9;i++)gates.push({obj:gate((Math.random()-.5)*5,-12-i*9),passed:false});
-let running=false,score=0,time=60,last=0,speed=13,gateCount=0;
-function start(){score=0;time=60;gateCount=0;boardGroup.position.set(0,0,3);gates.forEach((g,i)=>{g.obj.position.set((Math.random()-.5)*5,0,-12-i*9);g.passed=false});running=true;$('overlay').style.display='none';$('score').textContent='0';$('time').textContent='60';$('gates').textContent='0';last=performance.now()}
-function pause(){running=false;$('overlay').style.display='flex';$('overlay').innerHTML='<span>Gepauzeerd · druk op Start afdaling om opnieuw te beginnen</span>'}
-$('startGame').onclick=start;$('pauseGame').onclick=pause;
-function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);resize();
-const clock=new THREE.Clock();
-function animate(now){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(running){update();const steer=lr;const targetX=steer*5.2;boardGroup.position.x+= (targetX-boardGroup.position.x)*Math.min(1,dt*3.8);boardGroup.rotation.z=-steer*.35;boardGroup.rotation.x=fb*.10;speed=12+Math.max(-.5,Math.min(.5,fb)) * 4;
- for(const g of gates){g.obj.position.z+=speed*dt;if(!g.passed&&g.obj.position.z>2.7){g.passed=true;gateCount++;if(Math.abs(g.obj.position.x-boardGroup.position.x)<1.55)score+=100;else score+=15;$('score').textContent=score;$('gates').textContent=gateCount}if(g.obj.position.z>8){g.obj.position.z=-75;g.obj.position.x=(Math.random()-.5)*7;g.passed=false}}
- time-=dt;$('time').textContent=Math.max(0,Math.ceil(time));if(time<=0){running=false;$('overlay').style.display='flex';$('overlay').innerHTML='<span>Afdaling klaar! Score: '+score+' · druk op Start voor nog een ronde</span>'}
- }else{update()}
- camera.position.x+=(boardGroup.position.x*.28-camera.position.x)*.025;camera.lookAt(boardGroup.position.x*.25,1,-13);
- renderer.render(scene,camera);
-}
+async function lockLandscape(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){/* browser may require installed PWA or fullscreen; visual hint remains */}}
+function enterGame(){show('gameScreen');lockLandscape();startRun()}
+$('play').onclick=()=>{if(!got){show('settings');sensorStatus('Verbind eerst de sensor en kalibreer.');return}enterGame()};
+let renderer,scene,camera,boardGroup,gates=[],running=false,score=0,time=60,boardX=0,last=0,gateCount=0;
+const canvas=$('gameCanvas');
+try{
+renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;
+scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc8e8);scene.fog=new THREE.Fog(0x8bc8e8,30,110);
+camera=new THREE.PerspectiveCamera(62,1,.1,180);camera.position.set(0,6,11);
+scene.add(new THREE.HemisphereLight(0xe4f7ff,0x65758b,2));let sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(-8,15,8);sun.castShadow=true;scene.add(sun);
+let snow=new THREE.Mesh(new THREE.PlaneGeometry(42,170),new THREE.MeshStandardMaterial({color:0xf4faff,roughness:.95}));snow.rotation.x=-Math.PI/2;snow.position.set(0,-.05,-50);snow.receiveShadow=true;scene.add(snow);
+function mountain(x,z,sx,sy,sz,c){let m=new THREE.Mesh(new THREE.ConeGeometry(1,1,5),new THREE.MeshStandardMaterial({color:c,flatShading:true}));m.position.set(x,sy/2-1,z);m.scale.set(sx,sy,sz);scene.add(m)}
+for(let i=0;i<18;i++){let z=-15-i*7;mountain(-18,z,9,14+(i%4)*3,9,0x789db5);mountain(18,z-2,10,15+(i%5)*2,10,0x668ca8)}
+boardGroup=new THREE.Group();scene.add(boardGroup);
+let board=new THREE.Mesh(new THREE.BoxGeometry(1.7,.14,.48),new THREE.MeshStandardMaterial({color:0x183b57,metalness:.2,roughness:.45}));board.position.y=.55;board.castShadow=true;boardGroup.add(board);
+let body=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.62,5,10),new THREE.MeshStandardMaterial({color:0xff9b45}));body.position.y=1.25;boardGroup.add(body);
+let head=new THREE.Mesh(new THREE.SphereGeometry(.2,16,12),new THREE.MeshStandardMaterial({color:0xf2c9a5}));head.position.y=1.78;boardGroup.add(head);
+let helmet=new THREE.Mesh(new THREE.SphereGeometry(.22,16,10,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0x173b5a}));helmet.position.y=1.85;boardGroup.add(helmet);
+function makeGate(x,z){let g=new THREE.Group();for(let [xx,col] of [[-.82,0xf05b55],[.82,0x289ce0]]){let pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,1.7,8),new THREE.MeshStandardMaterial({color:col}));pole.position.set(xx,.85,0);g.add(pole)}let bar=new THREE.Mesh(new THREE.BoxGeometry(1.7,.1,.12),new THREE.MeshStandardMaterial({color:0xffffff}));bar.position.y=1.65;g.add(bar);g.position.set(x,0,z);scene.add(g);return g}
+for(let i=0;i<9;i++)gates.push({obj:makeGate((Math.random()-.5)*5,-12-i*9),passed:false});
+}catch(e){$('sensorStatus').textContent='3D-engine kon niet laden. Controleer internetverbinding: '+e.message}
+function resize(){if(!renderer)return;let w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);
+function startRun(){score=0;time=60;gateCount=0;boardX=0;boardGroup.position.set(0,0,3);gates.forEach((g,i)=>{g.obj.position.set((Math.random()-.5)*5,0,-12-i*9);g.passed=false});running=true;last=performance.now();$('score').textContent='0';$('time').textContent='60';$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show')}
+function pauseRun(){if(!running)return;running=false;$('pauseOverlay').classList.add('show')}
+function stopToMenu(){running=false;$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show');show('home');try{if(document.fullscreenElement)document.exitFullscreen()}catch{}}
+$('pause').onclick=pauseRun;$('resume').onclick=()=>{$('pauseOverlay').classList.remove('show');running=true;last=performance.now()};$('restart').onclick=startRun;$('stop').onclick=stopToMenu;$('again').onclick=startRun;$('finishMenu').onclick=stopToMenu;
+$('dismissRotate').onclick=()=>$('rotateHint').style.display='none';
+function animate(now){requestAnimationFrame(animate);if(!renderer)return;let dt=Math.min((now-last)/1000,.04);if(running){updateInput();let target=lr*5.2;boardGroup.position.x+=(target-boardGroup.position.x)*Math.min(1,dt*3.8);boardGroup.rotation.z=-lr*.32;boardGroup.rotation.x=fb*.08;let speed=12+Math.max(-.5,Math.min(.5,fb))*4;for(let g of gates){g.obj.position.z+=speed*dt;if(!g.passed&&g.obj.position.z>2.7){g.passed=true;gateCount++;score+=Math.abs(g.obj.position.x-boardGroup.position.x)<1.55?100:15;$('score').textContent=score}if(g.obj.position.z>8){g.obj.position.z=-75;g.obj.position.x=(Math.random()-.5)*7;g.passed=false}}time-=dt;$('time').textContent=Math.max(0,Math.ceil(time));if(time<=0){running=false;$('finalScore').textContent=score;$('finishOverlay').classList.add('show')}}last=now;if(boardGroup&&camera){camera.position.x+=(boardGroup.position.x*.28-camera.position.x)*.04;camera.lookAt(boardGroup.position.x*.25,1,-13);renderer.render(scene,camera)}}
 requestAnimationFrame(animate);
-// Live balance meter
-const mc=$('meter').getContext('2d');function meter(){const c=$('meter'),w=c.width,h=c.height;mc.clearRect(0,0,w,h);mc.strokeStyle='#45617a';mc.lineWidth=2;mc.strokeRect(40,25,w-80,h-50);mc.beginPath();mc.moveTo(w/2,25);mc.lineTo(w/2,h-25);mc.moveTo(40,h/2);mc.lineTo(w-40,h/2);mc.stroke();mc.fillStyle='#6ce0d0';mc.beginPath();mc.arc(w/2+lr*150,h/2+fb*75,13,0,Math.PI*2);mc.fill();requestAnimationFrame(meter)}meter();
 })();
-</script>
-</body></html>
+</script></body></html>
