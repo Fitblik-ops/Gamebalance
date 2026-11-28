@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#102a45">
+<title>Balance Sensor Test</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#07172b;color:#f4f8ff;font:16px system-ui,sans-serif;padding:20px}
+main{max-width:620px;margin:0 auto;background:#102a45;border:1px solid #42617d;border-radius:20px;padding:22px}
+h1{margin-top:0}p{line-height:1.5;color:#d5e4f2}
+button{border:0;border-radius:12px;padding:14px 18px;background:#6ce0d0;color:#06202a;font-size:16px;font-weight:800;width:100%;margin:8px 0;cursor:pointer}
+button.alt{background:#274764;color:#fff;border:1px solid #52718d}
+.status{padding:12px;border-radius:12px;background:#203e5c;margin:14px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric{background:#071d33;border-radius:14px;padding:16px}
+.metric span{display:block;color:#b8ccdf;font-size:13px}.metric strong{font-size:30px}
+small{color:#b8ccdf}
+</style>
+</head>
+<body><main>
+<h1>📱 Balance Sensor Test</h1>
+<p>Deze pagina controleert of je Samsung de kanteling doorgeeft. Leg de telefoon eerst stil en vlak neer. Druk daarna op de knop.</p>
+<button id="start">Sensor starten</button>
+<button class="alt" id="cal">Kalibreer huidige stand als nul</button>
+<div class="status" id="status">Status: nog niet gestart</div>
+<div class="grid">
+ <div class="metric"><span>Links / rechts (gamma)</span><strong id="gamma">—</strong><small>graden</small></div>
+ <div class="metric"><span>Voor / achter (beta)</span><strong id="beta">—</strong><small>graden</small></div>
+ <div class="metric"><span>Accelerometer X</span><strong id="ax">—</strong><small>m/s²</small></div>
+ <div class="metric"><span>Accelerometer Y</span><strong id="ay">—</strong><small>m/s²</small></div>
+</div>
+<p><small>Tip: draai de telefoon niet in je hand; kantel hem voorzichtig. Android Chrome vraagt meestal geen apart toestemmingsvenster. De status moet veranderen zodra sensordata binnenkomt.</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let baseG=0,baseB=0,latestG=0,latestB=0,gotOrientation=false,gotMotion=false;
+function status(t){$('status').textContent='Status: '+t}
+function orientation(e){
+ if(e.gamma===null||e.beta===null)return;
+ gotOrientation=true;latestG=e.gamma;latestB=e.beta;
+ $('gamma').textContent=(e.gamma-baseG).toFixed(1);
+ $('beta').textContent=(e.beta-baseB).toFixed(1);
+ status('oriëntatiesensor actief ✓');
+}
+function motion(e){
+ const a=e.accelerationIncludingGravity||e.acceleration;
+ if(a){gotMotion=true;if(a.x!==null)$('ax').textContent=a.x.toFixed(2);if(a.y!==null)$('ay').textContent=a.y.toFixed(2);
+ if(!gotOrientation)status('accelerometer actief; oriëntatiegegevens nog niet ontvangen');}
+}
+$('start').addEventListener('click',async()=>{
+ status('toestemming / sensor initialiseren…');
+ try{
+  if(!window.isSecureContext) {status('niet beveiligd: open deze pagina via https://');return;}
+  if(!('DeviceOrientationEvent' in window)&&!('DeviceMotionEvent' in window)){status('browser biedt geen bewegingssensor-API');return;}
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+   const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){status('toestemming geweigerd');return;}
+  }
+  window.addEventListener('deviceorientation',orientation,true);
+  window.addEventListener('devicemotion',motion,true);
+  status('luisteren… beweeg de telefoon voorzichtig');
+  setTimeout(()=>{if(!gotOrientation&&!gotMotion)status('na 5 seconden nog geen sensordata. Controleer Chrome, Android-sensorinstellingen en HTTPS.');},5000);
+ }catch(err){status('fout: '+err.message);}
+});
+$('cal').addEventListener('click',()=>{baseG=latestG;baseB=latestB;status('gekalibreerd op huidige stand');});
+</script></body></html>
