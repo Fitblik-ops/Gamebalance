@@ -6,6 +6,7 @@
 - Receptkaart in beeld met per ingrediënt hoeveel je er nog nodig hebt. Is het gerecht klaar, dan komen er bonussterren (+50 met je vermenigvuldiger).
 - Eindscherm toont of je gerecht gelukt is en hoeveel gerechten er in je kookboek staan. Het startscherm toont je kookboek.
 - De speler is nu een kok op een snowboard.
+- Afstappen opent het pauzemenu (en spoelt 3 seconden terug). Opstappen alleen hervat niet meer vanzelf: je kiest 'Verder' met het board. Op het eindscherm hetzelfde: 'voor' vasthouden is een nieuwe afdaling. Zo heb je de telefoon tijdens het spelen niet meer nodig.
 - Board-menu op de tv verschijnt direct zodra de telefoon gekalibreerd is, niet pas na het meten van het kantelbereik.
 
 ## 2.4.0-fase3c – Startscherm, oefenronde en oefenreeks (2026-11-28)

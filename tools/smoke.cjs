@@ -210,9 +210,12 @@ const inViewport = (page, sel) => page.evaluate(s => {
     const tAfter = await tv.page.evaluate(() => window.__mountChef.game.state.time);
     check(tAfter > tBefore, `spel is teruggespoeld (tijd ${tBefore.toFixed(1)} → ${tAfter.toFixed(1)} s)`);
     await tv.page.screenshot({ path: `${OUT}/tv-autopause.png` });
-    // Opstappen: aftellen en verder.
-    await stand(900);
-    check(await phase() === 'countdown', `opstappen start het aftellen (${await phase()})`);
+    // Opstappen alleen doet niets: kiezen gaat met het board-menu.
+    await stand(1500);
+    check(await phase() === 'autoPaused', `opstappen alleen hervat niet (${await phase()})`);
+    check(await visible(tv.page, '#tiltMenu'), 'afstappen toont het board-menu van de pauze');
+    await standTilt(2400, 16);
+    check(await phase() === 'countdown', `'voor' na afstappen = verder met aftellen (${await phase()})`);
     await stand(3200);
     check(await phase() === 'running', `afdaling gaat verder na aftellen (${await phase()})`);
     // Knoppen op de telefoon werken nog steeds.
@@ -230,11 +233,13 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await tv.page.evaluate(() => { window.__mountChef.game.state.time = 0.05; });
     await stand(500);
     check((await phone.page.textContent('#controllerStart')).includes('NIEUWE'), 'telefoon weet dat de afdaling klaar is');
-    // Nieuwe afdaling: eerst afstappen, dan weer op.
+    // Nieuwe afdaling: af- en opstappen doet niets, 'voor' vasthouden start.
     await orient(0, 0);
     await phone.page.waitForTimeout(2300);
     await stand(900);
-    check(await phase() === 'countdown', `af- en weer opstappen start een nieuwe afdaling (${await phase()})`);
+    check(await phase() === 'finished', `af- en weer opstappen start niets vanzelf (${await phase()})`);
+    await standTilt(2400, 16);
+    check(await phase() === 'countdown', `'voor' op eindscherm = nieuwe afdaling (${await phase()})`);
     await stand(3200);
     await tv.page.evaluate(() => { window.__mountChef.game.state.time = 0.05; });
     await stand(1000);

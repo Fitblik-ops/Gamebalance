@@ -283,7 +283,6 @@ let countdownTimer = null;
 let countdownCancel = null;
 let snapshots = [];
 let snapAccum = 0;
-let needOffBeforeRestart = false;
 let tvHandsfreeReady = false;
 let remoteAct = null;
 let remoteActAt = 0;
@@ -336,7 +335,6 @@ const needsPractice = () => !load(ONBOARD_KEY, false);
 function startRun(withCountdown = false) {
   cancelCountdown();
   prepareRun();
-  needOffBeforeRestart = false;
   // Eerste keer op dit apparaat: eerst een oefenronde.
   const begin = needsPractice() ? goPractice : () => { game.start(); go(); };
   if (withCountdown) countdown(begin, () => setPhase('idle'));
@@ -400,10 +398,10 @@ function cancelCountdown() { if (countdownCancel) countdownCancel(); }
 function setPauseText(auto) {
   $('pauseTitle').textContent = auto ? 'Afgestapt' : 'Gepauzeerd';
   const text = auto
-    ? 'Stap weer op je board: we spoelen ' + PRESENCE.rewindSeconds + ' seconden terug en tellen af.'
-    : (handsfreeActive() ? 'Stap van je board en weer op om verder te gaan, of gebruik je telefoon.' : 'Neem even rust.');
+    ? 'We zijn ' + PRESENCE.rewindSeconds + ' seconden teruggespoeld. Stap op je board en kies met kantelen.'
+    : (handsfreeActive() ? 'Kies met je board: houd het schuin naar een keuze.' : 'Neem even rust.');
   $('pauseText').textContent = text;
-  $('tvPauseText').textContent = auto ? 'Stap weer op je board om verder te gaan.' : 'Stap weer op je board of gebruik je telefoon om verder te gaan.';
+  $('tvPauseText').textContent = 'Stap op je board en houd het schuin naar een keuze.';
 }
 
 function pauseRun(auto = false) {
@@ -458,11 +456,8 @@ function onPresence(ev) {
   if (ev === 'off') {
     if (phase === 'running') pauseRun(true);
     else if (phase === 'countdown') cancelCountdown();
-    else if (phase === 'finished') needOffBeforeRestart = false;
-  } else if (ev === 'on') {
-    if (phase === 'autoPaused' || phase === 'paused') resumeRun(true);
-    else if (phase === 'finished' && !needOffBeforeRestart) enterGame(true);
   }
+  // Opstappen doet bewust niets: in de pauze en op het eindscherm kies je met het board-menu.
 }
 
 // ---------- Menu's bedienen met het board ----------
@@ -487,7 +482,7 @@ function menuOptions() {
     };
   }
   if (role === 'tv' && scr === 'help') return { down: ['Terug', () => show('tvReady')] };
-  if (scr === 'gameScreen' && phase === 'paused') {
+  if (scr === 'gameScreen' && (phase === 'paused' || phase === 'autoPaused')) {
     return {
       up: ['Verder', () => resumeRun(true)],
       left: ['Opnieuw', () => startRun(true)],
@@ -628,11 +623,10 @@ function showFinish(ev) {
   $('finishStreak').hidden = streak < 1;
   $('finishStreak').textContent = streak > 1 ? `🔥 ${streak} dagen op rij geoefend` : '🔥 Dag 1 van je oefenreeks. Kom morgen terug!';
   renderLaunchStats();
-  $('finishHint').textContent = handsfreeActive() ? 'Stap van je board en weer op voor een nieuwe afdaling.' : '';
+  $('finishHint').textContent = handsfreeActive() ? 'Kies met je board: voor = nieuwe afdaling, achter = menu.' : '';
   $('finishOverlay').classList.add('show');
   audio.stopMusic();
   if (isRecord) audio.record(); else audio.finish();
-  needOffBeforeRestart = true;
   setPhase('finished');
   if (role === 'tv') link?.send({ type: 'finished', score: ev.score, skill: ev.level });
 }
