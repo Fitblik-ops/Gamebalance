@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07182b"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>Balance Board Arcade v0.9.1</title>
+<title>Balance Board Arcade v1.0</title>
 <style>
 :root{color-scheme:dark;--bg:#07182b;--panel:#102b47;--line:#355673;--mint:#6ce0d0;--muted:#b8cadd}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:#f4f8ff;font:16px system-ui,-apple-system,Segoe UI,sans-serif;touch-action:pan-x pan-y}
@@ -11,7 +11,11 @@ body{position:fixed;inset:0}button,input,select{font:inherit}button{border:1px s
 #app{position:absolute;inset:0;overflow:hidden}
 .screen{position:absolute;inset:0;display:none;overflow:hidden}
 .screen.active{display:flex}
-#home,#settings,#help,#castGuide{align-items:center;justify-content:center;padding:clamp(12px,3vw,32px);background:radial-gradient(ellipse at 50% 10%,#1d5270,#07182b 68%)}
+#home,#settings,#help,#castGuide{align-items:center;justify-content:center;padding:clamp(12px,3vw,32px);background:radial-gradient(ellipse at 50% 8%,#2b7890 0%,#12334f 36%,#061323 78%)}
+#home:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.28;background:repeating-linear-gradient(125deg,transparent 0 42px,#b9f5ff18 43px 45px,transparent 46px 90px);mask-image:linear-gradient(transparent,#000)}
+#home .panel{position:relative;background:linear-gradient(145deg,#102d49f2,#071a30f2);border:1px solid #78d8df80;box-shadow:0 24px 90px #000a}
+#home h1{letter-spacing:-.045em;text-shadow:0 5px 30px #55d9e655}
+#home .logo{color:#8cf5e2}
 .panel{width:min(720px,100%);max-height:100%;overflow:auto;background:#102b47ed;border:1px solid #456783;border-radius:24px;padding:clamp(18px,4vw,34px);box-shadow:0 20px 80px #0008}
 h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:clamp(22px,3vw,32px);margin:0 0 14px}p{color:#d3e2ef;line-height:1.45}.sub{color:var(--muted);font-size:13px}.logo{font-size:13px;letter-spacing:.18em;color:var(--mint);font-weight:900}
 .menu{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}.menu button{min-height:58px;font-size:17px}.menu .primary{grid-column:1/-1;min-height:68px;font-size:21px}
@@ -20,7 +24,10 @@ h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:c
 .hud{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;justify-content:space-between;gap:8px;pointer-events:none}
 .hud b{background:#07182bd9;border:1px solid #ffffff35;border-radius:12px;padding:8px 12px;font-size:clamp(12px,2vw,17px)}
 .hud button{pointer-events:auto;padding:8px 13px}
-#eventToast{position:absolute;top:22%;left:50%;transform:translate(-50%,-10px) scale(.85);opacity:0;pointer-events:none;text-align:center;background:#07182be8;border:2px solid #8cebd5;border-radius:18px;padding:12px 22px;min-width:190px;transition:opacity .16s,transform .16s;z-index:5;box-shadow:0 8px 32px #0006}
+#eventToast{position:absolute;top:17%;left:50%;transform:translate(-50%,-6px) scale(.96);opacity:0;pointer-events:none;text-align:center;background:#07182bc9;border:1px solid #8cebd588;border-radius:12px;padding:6px 13px;min-width:0;transition:opacity .18s,transform .18s;z-index:5;box-shadow:0 4px 16px #0004}
+#eventToast.show{opacity:1;transform:translate(-50%,0) scale(1)}
+#eventPoints{font-size:clamp(19px,3.4vw,30px);text-shadow:none}
+#eventLabel{font-size:clamp(9px,1.4vw,12px);letter-spacing:.07em}
 #eventToast.show{opacity:1;transform:translate(-50%,0) scale(1)}
 #eventPoints{display:block;font-size:clamp(30px,6vw,54px);color:#8cebd5;font-weight:950;text-shadow:0 2px 16px #8cebd566}
 #eventLabel{display:block;font-size:clamp(12px,2vw,17px);font-weight:850;letter-spacing:.1em}
@@ -39,10 +46,11 @@ h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:c
 </head>
 <body><div id="app">
 <section id="home" class="screen active"><div class="panel">
-<div class="logo">BALANCE BOARD ARCADE · V0.9.1</div><h1>Snowboard<br><span style="color:var(--mint)">Slalom</span></h1>
-<p>Bestuur je snowboard met je eigen balanceboard en de bewegingssensor van je Samsung. Kies een afdaling en probeer zoveel mogelijk poortjes te halen.</p>
+<div class="logo">BALANCE BOARD ARCADE · ARCADE EDITION</div><h1>Snowboard<br><span style="color:var(--mint)">Slalom</span></h1>
+<p>Stap op je board, pak de perfecte carve en haal zoveel mogelijk poortjes. Een snelle arcade-afdaling begint hier.</p>
 <div class="menu"><button class="primary" id="play">▶ START SNOWBOARDGAME</button><button id="castHelp">📺 HOE CAST IK NAAR MIJN TV?</button><button id="openSettings">⚙ INSTELLINGEN</button><button id="openHelp">ⓘ UITLEG</button></div>
-<p class="sub">Tip: cast eerst je telefoonscherm via Google Home naar je Philips-tv. De telefoon blijft de controller.</p>
+<p class="sub">📺 Cast je scherm via Google Home. Je telefoon bestuurt het spel; de tv toont de actie.</p>
+<button id="menuMusic" style="margin-top:8px">♫ MUZIEK AAN</button>
 </div></section>
 <section id="castGuide" class="screen"><div class="panel"><h2>📺 Spelen op je Philips-tv</h2>
 <p><b>1.</b> Verbind je Samsung en Philips-tv met hetzelfde wifi-netwerk.</p>
@@ -54,17 +62,22 @@ h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:c
 <div class="row"><button class="primary" id="castBack">TERUG</button><button id="castStart">▶ START SPEL</button></div>
 </div></section>
 <section id="settings" class="screen"><div class="panel"><h2>⚙ Instellingen</h2>
-<div id="sensorStatus" class="status">Sensor nog niet verbonden.</div><div class="row"><button class="primary" id="connect">Sensor verbinden</button><button id="calibrate">Kalibreer nulpunt</button></div>
+<div class="status" id="sensorStatus">Stap 1 van 2 · Verbind de bewegingssensor.</div>
+<div class="status"><b>Stap 1 · Verbinden</b><br>Houd je telefoon in je hand en geef toestemming voor bewegingssensoren.</div>
+<button class="primary" id="connect">1. VERBIND SENSOR</button>
+<div class="status"><b>Stap 2 · Kalibreren</b><br>Leg je telefoon stevig op het board, op een horizontaal vlak. Houd alles stil en druk op kalibreren.</div>
+<button id="calibrate" disabled>2. KALIBREER & BEWAAR</button>
+<p class="sub" id="calibrationSaved">Je kalibratie wordt automatisch bewaard op deze telefoon. Opnieuw kalibreren vervangt de vorige.</p>
 <div class="control"><label>Gevoeligheid links/rechts <b id="lrVal">1.0×</b></label><input id="lrSens" type="range" min=".3" max="2.5" step=".1" value="1"></div>
 <div class="control"><label>Gevoeligheid voor/achter <b id="fbVal">1.0×</b></label><input id="fbSens" type="range" min=".3" max="2.5" step=".1" value="1"></div>
 <div class="control"><label>Dode zone <b id="deadVal">3°</b></label><input id="dead" type="range" min="0" max="12" step=".5" value="3"></div>
 <div class="control"><label>Stabilisatie <b id="smoothVal">65%</b></label><input id="smooth" type="range" min="0" max="95" step="5" value="65"></div>
 <div class="control"><label>Maximale kantelhoek <b id="maxVal">25°</b></label><input id="maxTilt" type="range" min="5" max="45" value="25"></div>
 <div class="row"><label><input id="invertLR" type="checkbox"> Links/rechts omkeren</label><label><input id="invertFB" type="checkbox"> Voor/achter omkeren</label></div>
-<div class="row" style="margin-top:18px"><button class="primary" id="saveSettings">Instellingen opslaan</button><button id="backHome">Hoofdmenu</button></div>
+<div class="row" style="margin-top:18px"><button id="backHome">HOOfDMENU</button></div>
 </div></section>
-<section id="help" class="screen"><div class="panel"><h2>ⓘ Zo speel je</h2><p><b>1.</b> Bevestig je telefoon stevig op het board, scherm naar boven.</p><p><b>2.</b> Verbind de sensor en kalibreer met het board stil in neutrale stand.</p><p><b>3.</b> Kantel links/rechts om te sturen. Leun licht voor/achter om de snelheid te beïnvloeden.</p><p><b>4.</b> Passeer de poortjes: een zuivere passage levert 100 punten op. Je ziet een grote puntenmelding en hoort een geluidseffect. Gemiste poortjes leveren geen punten op.</p><p><b>Op tv spelen:</b> start eerst Scherm casten via Google Home op je Samsung. De tv toont daarna hetzelfde beeld als je telefoon.</p><p class="sub">Veiligheid: begin met steun binnen handbereik en maak kleine bewegingen. Dit spel is geen medisch trainingsmiddel.</p><button class="primary" id="helpBack">TERUG NAAR MENU</button></div></section>
-<section id="gameScreen" class="screen"><canvas id="gameCanvas"></canvas><div class="hud"><b>🏂 <span id="score">0</span> pts</b><b>⏱ <span id="time">60</span>s</b><b>⚡ <span id="speed">32</span> km/u</b><button id="soundToggle" aria-label="Geluid aan of uit">🔊</button><button id="pause">Ⅱ PAUZE</button><button id="quickMenu">⌂ MENU</button></div>
+<section id="help" class="screen"><div class="panel"><h2>ⓘ Zo speel je</h2><p><b>1.</b> Bevestig je telefoon stevig op het board, scherm naar boven.</p><p><b>2.</b> Verbind de sensor en kalibreer met het board stil in neutrale stand.</p><p><b>3.</b> Kantel links/rechts om te sturen. Leun licht voor/achter om de snelheid te beïnvloeden.</p><p><b>4.</b> Passeer de poortjes: een zuivere passage levert 100 punten op. Je ziet een korte, subtiele puntenmelding en hoort een geluidseffect. Gemiste poortjes leveren geen punten op.</p><p><b>Op tv spelen:</b> start eerst Scherm casten via Google Home op je Samsung. De tv toont daarna hetzelfde beeld als je telefoon.</p><p class="sub">Veiligheid: begin met steun binnen handbereik en maak kleine bewegingen. Dit spel is geen medisch trainingsmiddel.</p><button class="primary" id="helpBack">TERUG NAAR MENU</button></div></section>
+<section id="gameScreen" class="screen"><canvas id="gameCanvas"></canvas><div class="hud"><b>🏂 <span id="score">0</span> pts</b><b>⏱ <span id="time">60</span>s</b><b>⚡ <span id="speed">32</span> km/u</b><button id="soundToggle" aria-label="Geluid aan of uit">🔊</button><button id="musicToggle" aria-label="Muziek aan of uit">♫</button><button id="pause">Ⅱ PAUZE</button><button id="quickMenu">⌂ MENU</button></div>
 <div id="eventToast" aria-live="polite"><strong id="eventPoints">+100</strong><span id="eventLabel">POORTJE GEHAALD!</span></div><div id="rotateHint"><div class="panel"><h2>↻ Draai je telefoon</h2><p>Voor het beste beeld speel je liggend in landscape.</p><button id="dismissRotate">Begrepen</button></div></div>
 <div id="pauseOverlay" class="overlay"><div class="panel"><h2>Gepauzeerd</h2><p>Neem even rust.</p><div class="menu"><button class="primary" id="resume">▶ VERDER</button><button id="restart">↻ OPNIEUW</button><button class="danger" id="stop">■ STOP & MENU</button></div></div></div>
 <div id="finishOverlay" class="overlay"><div class="panel"><h2>Afdaling klaar!</h2><p>Jouw score: <b id="finalScore">0</b></p><div class="menu"><button class="primary" id="again">▶ OPNIEUW</button><button id="finishMenu">HOOFDMENU</button></div></div></div>
@@ -83,13 +96,15 @@ function show(id){
 const defaults={lrSens:1,fbSens:1,dead:3,smooth:65,maxTilt:25,invertLR:false,invertFB:false};let cfg={...defaults};
 try{cfg={...cfg,...JSON.parse(localStorage.getItem('balanceBoardSettings')||'{}')}}catch{}
 function ui(){for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).value=cfg[k];for(let k of ['invertLR','invertFB'])$(k).checked=cfg[k];$('lrVal').textContent=cfg.lrSens.toFixed(1)+'×';$('fbVal').textContent=cfg.fbSens.toFixed(1)+'×';$('deadVal').textContent=cfg.dead+'°';$('smoothVal').textContent=cfg.smooth+'%';$('maxVal').textContent=cfg.maxTilt+'°'}ui();
-for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).oninput=e=>{cfg[k]=+e.target.value;ui()};for(let k of ['invertLR','invertFB'])$(k).onchange=e=>cfg[k]=e.target.checked;
-$('openSettings').onclick=()=>show('settings');$('openHelp').onclick=()=>show('help');$('castHelp').onclick=()=>show('castGuide');$('castBack').onclick=()=>show('home');$('castStart').onclick=()=>{if(!got){show('settings');sensorStatus('Verbind eerst de sensor en kalibreer.');return}enterGame()};$('backHome').onclick=$('helpBack').onclick=()=>show('home');$('saveSettings').onclick=()=>{localStorage.setItem('balanceBoardSettings',JSON.stringify(cfg));$('sensorStatus').textContent='Instellingen opgeslagen op deze telefoon ✓'};
-let rawG=0,rawB=0,baseG=0,baseB=0,got=false,lr=0,fb=0,fLR=0,fFB=0;
+for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).oninput=e=>{cfg[k]=+e.target.value;ui();saveCfg()};for(let k of ['invertLR','invertFB'])$(k).onchange=e=>{cfg[k]=e.target.checked;saveCfg()};
+$('openSettings').onclick=()=>show('settings');$('openHelp').onclick=()=>show('help');$('castHelp').onclick=()=>show('castGuide');$('castBack').onclick=()=>show('home');$('castStart').onclick=()=>{if(!got||!calibrated){show('settings');sensorStatus(got?'Stap 2 van 2 · Leg je telefoon horizontaal en kalibreer.':'Stap 1 van 2 · Verbind eerst de sensor.');return}enterGame()};$('backHome').onclick=$('helpBack').onclick=()=>show('home');function saveCfg(){try{localStorage.setItem('balanceBoardSettings',JSON.stringify(cfg))}catch{}}
+
+let rawG=0,rawB=0,baseG=0,baseB=0,got=false,calibrated=false,hasSavedCalibration=false,lr=0,fb=0,fLR=0,fFB=0;
+try{const saved=JSON.parse(localStorage.getItem('balanceBoardCalibration')||'null');if(saved&&Number.isFinite(saved.baseG)&&Number.isFinite(saved.baseB)){baseG=saved.baseG;baseB=saved.baseB;hasSavedCalibration=true}}catch{}
 function sensorStatus(s){$('sensorStatus').textContent=s}
-function orientation(e){if(e.gamma==null||e.beta==null)return;rawG=e.gamma;rawB=e.beta;got=true;sensorStatus('Bewegingssensor actief ✓')}
-async function connect(){try{if(!isSecureContext){sensorStatus('Open de website via HTTPS.');return}if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){if(await DeviceOrientationEvent.requestPermission()!=='granted')throw Error('Toestemming geweigerd')}addEventListener('deviceorientation',orientation,true);sensorStatus('Sensor luistert… kantel voorzichtig.');setTimeout(()=>{if(!got)sensorStatus('Nog geen sensordata ontvangen.')},5000)}catch(e){sensorStatus('Sensorfout: '+e.message)}}
-function calibrate(){if(!got){sensorStatus('Verbind eerst de sensor.');return}baseG=rawG;baseB=rawB;fLR=fFB=lr=fb=0;sensorStatus('Nulpunt ingesteld ✓')}
+function orientation(e){if(e.gamma==null||e.beta==null)return;rawG=e.gamma;rawB=e.beta;got=true;$('calibrate').disabled=false;if(hasSavedCalibration&&!calibrated){calibrated=true;sensorStatus('Sensor verbonden ✓ · Eerder opgeslagen kalibratie geladen. Je kunt direct starten of opnieuw kalibreren.')}else sensorStatus('Sensor verbonden ✓ · Leg je telefoon horizontaal op het board en kalibreer.') }
+async function connect(){try{if(!isSecureContext){sensorStatus('Open de website via HTTPS.');return}if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){if(await DeviceOrientationEvent.requestPermission()!=='granted')throw Error('Toestemming geweigerd')}addEventListener('deviceorientation',orientation,true);sensorStatus('Stap 1 van 2 · Sensor zoekt verbinding…');setTimeout(()=>{if(!got)sensorStatus('Geen sensordata. Controleer toestemming en probeer opnieuw.')},5000)}catch(e){sensorStatus('Sensorfout: '+e.message)}}
+function calibrate(){if(!got){sensorStatus('Verbind eerst de sensor.');return}baseG=rawG;baseB=rawB;fLR=fFB=lr=fb=0;calibrated=true;hasSavedCalibration=true;try{localStorage.setItem('balanceBoardCalibration',JSON.stringify({baseG,baseB,updatedAt:Date.now()}));localStorage.setItem('balanceBoardSettings',JSON.stringify(cfg))}catch{}sensorStatus('Stap 2 van 2 · Gekalibreerd en automatisch opgeslagen ✓');$('calibrationSaved').textContent='Kalibratie opgeslagen ✓ · Bij opnieuw kalibreren wordt deze automatisch vervangen.';$('play').textContent='▶ START SNOWBOARDGAME'}
 function dead(v,d){return Math.abs(v)<=d?0:Math.sign(v)*(Math.abs(v)-d)}
 function getScreenAngle(){let a=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(typeof window.orientation==='number'?window.orientation:0);return ((a%360)+360)%360}
 function updateInput(){
@@ -107,7 +122,7 @@ $('connect').onclick=connect;$('calibrate').onclick=calibrate;
 
 async function lockLandscape(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){/* browser may require installed PWA or fullscreen; visual hint remains */}}
 function enterGame(){show('gameScreen');lockLandscape();startRun()}
-$('play').onclick=()=>{if(!got){show('settings');sensorStatus('Verbind eerst de sensor en kalibreer.');return}enterGame()};
+$('play').onclick=()=>{if(!got||!calibrated){show('settings');sensorStatus(got?'Stap 2 van 2 · Leg je telefoon horizontaal en kalibreer.':'Stap 1 van 2 · Verbind eerst de sensor.');return}enterGame()};
 let renderer,scene,camera,boardGroup,gates=[],running=false,score=0,time=60,boardX=0,last=0,gateCount=0,currentSpeed=30;
 const canvas=$('gameCanvas');
 try{
@@ -131,7 +146,11 @@ for(let i=0;i<9;i++)gates.push({obj:makeGate((Math.random()-.5)*5,-12-i*9),passe
 function resize(){if(!renderer)return;let w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);
 
 // Kleine, zelfgegenereerde geluidseffecten. Audio wordt pas gestart na een tik van de gebruiker.
-let audioCtx=null,soundOn=true,lastToast=0;
+let audioCtx=null,soundOn=true,musicOn=true,lastToast=0,musicTimer=null,musicStep=0;
+const melody=[659,0,784,988,784,659,523,0,587,0,698,880,698,587,494,0,523,659,784,659,523,392,440,0,494,587,740,587,494,370,392,0];
+function musicTick(){if(!musicOn||!soundOn||!audioCtx||audioCtx.state!=='running')return;const f=melody[musicStep%melody.length];if(f){const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.018,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+.105);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+.12);if(musicStep%4===0){const b=audioCtx.createOscillator(),bg=audioCtx.createGain();b.type='triangle';b.frequency.value=110;bg.gain.setValueAtTime(.0001,t);bg.gain.exponentialRampToValueAtTime(.012,t+.008);bg.gain.exponentialRampToValueAtTime(.0001,t+.08);b.connect(bg);bg.connect(audioCtx.destination);b.start(t);b.stop(t+.09)}}musicStep++}
+function startMusic(){if(musicTimer)clearInterval(musicTimer);audioReady();musicStep=0;musicTimer=setInterval(musicTick,135)}
+function updateMusicButtons(){const label=musicOn?'♫ MUZIEK AAN':'♫ MUZIEK UIT';$('menuMusic').textContent=label;$('musicToggle').textContent=musicOn?'♫':'♪';$('musicToggle').style.opacity=musicOn?'1':'.55'}
 function audioReady(){if(!soundOn)return null;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==='suspended')audioCtx.resume();return audioCtx}catch{return null}}
 function tone(freq,duration=.12,wave='sine',volume=.055,delay=0){
  const ac=audioReady();if(!ac)return;const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=wave;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+duration+.025);
@@ -144,8 +163,10 @@ function showEvent(points,label,good=true){
  clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>{if(performance.now()-lastToast>=850)el.classList.remove('show')},1050);
  playGateSound(good);
 }
-$('soundToggle').onclick=()=>{soundOn=!soundOn;$('soundToggle').textContent=soundOn?'🔊':'🔇';if(soundOn){audioReady();tone(660,.1,'sine',.04)}};
-function startRun(){audioReady();playStartSound();score=0;time=60;gateCount=0;boardX=0;currentSpeed=30;boardGroup.position.set(0,0,3);boardGroup.rotation.set(0,0,0);gates.forEach((g,i)=>{g.obj.position.set((Math.random()-.5)*4.6,0,-18-i*13);g.passed=false});running=true;last=performance.now();$('score').textContent='0';$('time').textContent='60';$('speed').textContent='30';$('eventToast').classList.remove('show');$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show')}
+$('soundToggle').onclick=()=>{soundOn=!soundOn;$('soundToggle').textContent=soundOn?'🔊':'🔇';if(soundOn){audioReady();tone(660,.1,'sine',.04);if(musicOn)startMusic()}else if(musicTimer){clearInterval(musicTimer);musicTimer=null}};
+$('menuMusic').onclick=$('musicToggle').onclick=()=>{musicOn=!musicOn;updateMusicButtons();if(musicOn&&soundOn)startMusic();else if(musicTimer){clearInterval(musicTimer);musicTimer=null}};
+updateMusicButtons();$('menuMusic').addEventListener('pointerdown',()=>{if(soundOn&&musicOn)audioReady()});
+function startRun(){audioReady();playStartSound();if(musicOn&&soundOn)startMusic();score=0;time=60;gateCount=0;boardX=0;currentSpeed=30;boardGroup.position.set(0,0,3);boardGroup.rotation.set(0,0,0);gates.forEach((g,i)=>{g.obj.position.set((Math.random()-.5)*4.6,0,-18-i*13);g.passed=false});running=true;last=performance.now();$('score').textContent='0';$('time').textContent='60';$('speed').textContent='30';$('eventToast').classList.remove('show');$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show')}
 function pauseRun(){if(!running)return;running=false;$('pauseOverlay').classList.add('show')}
 function stopToMenu(){running=false;$('pauseOverlay').classList.remove('show');$('finishOverlay').classList.remove('show');show('home');try{if(document.fullscreenElement)document.exitFullscreen()}catch{}}
 $('pause').onclick=pauseRun;$('quickMenu').onclick=stopToMenu;$('resume').onclick=()=>{$('pauseOverlay').classList.remove('show');running=true;last=performance.now()};$('restart').onclick=startRun;$('stop').onclick=stopToMenu;$('again').onclick=startRun;$('finishMenu').onclick=stopToMenu;

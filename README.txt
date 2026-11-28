@@ -1,12 +1,8 @@
-BALANCE BOARD ARCADE v0.9.1 — STARTFIX
-
-Deze kleine onderhoudsupdate herstelt het vastlopen bij het starten.
-Oorzaak: currentSpeed werd gebruikt bij het starten van een afdaling, maar was niet als variabele gedeclareerd. In JavaScript-modules veroorzaakt dat een fout en stopt de startfunctie halverwege.
-
-Ook is een extra MENU-knop toegevoegd aan de HUD, zodat je altijd terug kunt naar het hoofdmenu.
-
-Installatie:
-1. Pak de ZIP uit.
-2. Vervang index.html in je bestaande GitHub Pages-repository.
-3. Commit en herlaad de website op je Samsung (eventueel geforceerd verversen).
-4. Cast weer via Google Home zoals bij versie 0.8/0.9.
+Balance Board Arcade v1.0
+- Gebaseerd op de betrouwbare Google Home-schermspiegeling.
+- Nieuw arcade-startscherm en subtielere scoremeldingen.
+- Sensorworkflow in twee stappen: verbinden, telefoon horizontaal neerleggen, kalibreren.
+- Kalibratie en instellingen worden automatisch opgeslagen in de browser; opnieuw kalibreren vervangt de vorige kalibratie.
+- Originele, gegenereerde 8-bit arcade-achtergrondmuziek met aan/uit-knop.
+- Vervang de bestaande index.html in je GitHub Pages-project door deze index.html.
+- Open daarna de website opnieuw op je telefoon en cast zoals voorheen via Google Home.
