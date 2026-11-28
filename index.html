@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07182b"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>Balance Board Arcade v1.3</title>
+<title>Balance Board Arcade v1.3.1.1</title>
 <style>
 :root{color-scheme:dark;--bg:#07182b;--panel:#102b47;--line:#355673;--mint:#6ce0d0;--muted:#b8cadd}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:#f4f8ff;font:16px system-ui,-apple-system,Segoe UI,sans-serif;touch-action:pan-x pan-y}
@@ -112,7 +112,7 @@ function closePair(){try{peerConn?.close()}catch{}try{peer?.destroy()}catch{}pee
 function startTvPairing(){closePair();pairRole='tv';const code=makeCode();$('pairCode').textContent=code;$('qrCode').innerHTML='';show('pairScreen');setPairStatus('Verbinding wordt gestart…');
  const joinUrl=new URL(location.href);joinUrl.search='';joinUrl.searchParams.set('mode','controller');joinUrl.searchParams.set('code',code);
  if(window.QRCode){new QRCode($('qrCode'),{text:joinUrl.href,width:220,height:220,colorDark:'#07182b',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M})}else{$('qrCode').textContent='QR-code niet beschikbaar. Herlaad de pagina.'}
- try{peer=new Peer('bba-'+code);peer.on('open',()=>setPairStatus('Wachten op telefoon… scan de QR-code'));peer.on('connection',conn=>{peerConn=conn;conn.on('open',()=>{setPairStatus('Telefoon verbonden ✓ Spel start…');remoteTilt={lr:0,fb:0};show('gameScreen');startRun()});conn.on('data',d=>{if(d&&d.type==='tilt'){remoteTilt.lr=Number(d.lr)||0;remoteTilt.fb=Number(d.fb)||0}});conn.on('close',()=>{remoteTilt={lr:0,fb:0};if(pairRole==='tv')setPairStatus('Telefoonverbinding verbroken. Scan de QR-code opnieuw.')})});peer.on('error',e=>setPairStatus('Koppelfout: '+e.type+'. Controleer internet en probeer opnieuw.'))}catch(e){setPairStatus('Koppelen niet gelukt: '+e.message)}
+ try{peer=new Peer('bba-'+code);peer.on('open',()=>setPairStatus('Wachten op telefoon… scan de QR-code'));peer.on('connection',conn=>{peerConn=conn;conn.on('open',()=>{setPairStatus('Telefoon verbonden ✓ Verbind de sensor en druk op START op je telefoon.');remoteTilt={lr:0,fb:0}});conn.on('data',d=>{if(d&&d.type==='tilt'){remoteTilt.lr=Number(d.lr)||0;remoteTilt.fb=Number(d.fb)||0}else if(d&&d.type==='start'&&pairRole==='tv'){if(!running){show('gameScreen');startRun();setPairStatus('Spel gestart vanaf telefoon ✓')}}else if(d&&d.type==='restart'&&pairRole==='tv'){show('gameScreen');startRun()}});conn.on('close',()=>{remoteTilt={lr:0,fb:0};if(pairRole==='tv')setPairStatus('Telefoonverbinding verbroken. Scan de QR-code opnieuw.')})});peer.on('error',e=>setPairStatus('Koppelfout: '+e.type+'. Controleer internet en probeer opnieuw.'))}catch(e){setPairStatus('Koppelen niet gelukt: '+e.message)}
 }
 function startController(code){closePair();pairRole='controller';controllerActive=true;$('settingsTitle').textContent='📱 Telefoon als controller';$('sensorStatus').textContent='Verbinden met tv…';$('controllerBack').style.display='block';$('play').textContent='CONTROLLER VERBONDEN';show('settings');try{peer=new Peer();peer.on('open',()=>{peerConn=peer.connect('bba-'+code,{reliable:true});peerConn.on('open',()=>sensorStatus('Verbonden met tv ✓ Verbind nu de sensor en kalibreer.'));peerConn.on('error',e=>sensorStatus('Verbindingsfout: '+e.message));peerConn.on('close',()=>sensorStatus('Verbinding met tv verbroken.'))});peer.on('error',e=>sensorStatus('Koppelfout: '+e.type+'. Controleer internet en scan opnieuw.'))}catch(e){sensorStatus('Koppelen niet gelukt: '+e.message)}}
 let rawG=0,rawB=0,baseG=0,baseB=0,got=false,calibrated=false,lr=0,fb=0,fLR=0,fFB=0;
@@ -140,7 +140,7 @@ $('tvMode').onclick=startTvPairing;$('pairBack').onclick=()=>{closePair();show('
 
 async function lockLandscape(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){/* browser may require installed PWA or fullscreen; visual hint remains */}}
 function enterGame(){show('gameScreen');lockLandscape();startRun()}
-$('play').onclick=()=>{if(!got||!calibrated){show('settings');sensorStatus(got?'Stap 2 van 2 · Leg je telefoon horizontaal en kalibreer.':'Stap 1 van 2 · Verbind eerst de sensor.');return}enterGame()};
+$('play').onclick=()=>{if(!got||!calibrated){show('settings');sensorStatus(got?'Stap 2 van 2 · Leg je telefoon horizontaal en kalibreer.':'Stap 1 van 2 · Verbind eerst de sensor.');return}if(pairRole==='controller'){if(peerConn&&peerConn.open){peerConn.send({type:'start'});sensorStatus('Klaar! Het spel is gestart op de tv. Houd deze telefoon als controller.');$('play').textContent='OPNIEUW STARTEN OP TV'}else{sensorStatus('Geen verbinding met de tv. Scan de QR-code opnieuw.')}return}enterGame()};
 let renderer,scene,camera,boardGroup,gates=[],running=false,score=0,time=60,boardX=0,last=0,gateCount=0,currentSpeed=30;
 let difficultyLevel=1,missStreak=0;
 function gateGap(){return 20-(difficultyLevel-1)*1.15}
