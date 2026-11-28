@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07182b"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>Balance Board Arcade v1.2</title>
+<title>Balance Board Arcade v1.3</title>
 <style>
 :root{color-scheme:dark;--bg:#07182b;--panel:#102b47;--line:#355673;--mint:#6ce0d0;--muted:#b8cadd}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:#f4f8ff;font:16px system-ui,-apple-system,Segoe UI,sans-serif;touch-action:pan-x pan-y}
@@ -51,7 +51,7 @@ h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:c
 <section id="home" class="screen active"><div class="panel">
 <div class="logo">BALANCE BOARD ARCADE · ARCADE EDITION</div><h1>Snowboard<br><span style="color:var(--mint)">Slalom</span></h1>
 <p>Stap op je board, pak de perfecte carve en haal zoveel mogelijk poortjes. Een snelle arcade-afdaling begint hier.</p>
-<div class="menu"><button class="primary" id="play">▶ START SNOWBOARDGAME</button><button id="castHelp">📺 HOE CAST IK NAAR MIJN TV?</button><button id="openSettings">⚙ INSTELLINGEN</button><button id="openHelp">ⓘ UITLEG</button></div>
+<div class="menu"><button class="primary" id="play">▶ START SNOWBOARDGAME</button><button id="tvMode">📺 SPELEN OP TV · QR-KOPPELING</button><button id="castHelp">📱 SCHERM CASTEN VIA GOOGLE HOME</button><button id="openSettings">⚙ INSTELLINGEN</button><button id="openHelp">ⓘ UITLEG</button></div>
 <p class="sub">📺 Cast je scherm via Google Home. Je telefoon bestuurt het spel; de tv toont de actie.</p>
 <button id="menuMusic" style="margin-top:8px">♫ MUZIEK AAN</button>
 </div></section>
@@ -65,9 +65,9 @@ h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:c
 <div class="row"><button class="primary" id="castBack">TERUG</button><button id="castStart">▶ START SPEL</button></div>
 </div></section>
 <section id="settings" class="screen"><div class="panel"><h2>⚙ Instellingen</h2>
-<div class="status" id="sensorStatus">Stap 1 van 2 · Verbind de bewegingssensor.</div>
+<h2 id="settingsTitle">⚙ Instellingen</h2><div class="status" id="sensorStatus">Stap 1 van 2 · Verbind de bewegingssensor.</div>
 <div class="status"><b>Stap 1 · Verbinden</b><br>Houd je telefoon in je hand en geef toestemming voor bewegingssensoren.</div>
-<button class="primary" id="connect">1. VERBIND SENSOR</button>
+<button class="primary" id="connect">1. VERBIND SENSOR</button><button id="controllerBack" style="display:none">VERBINDING VERBREKEN</button>
 <div class="status"><b>Stap 2 · Kalibreren</b><br>Leg je telefoon stevig op het board, op een horizontaal vlak. Houd alles stil en druk op kalibreren.</div>
 <button id="calibrate" disabled>2. KALIBREER & BEWAAR</button>
 <p class="sub" id="calibrationSaved">Je kalibratie wordt automatisch bewaard op deze telefoon. Opnieuw kalibreren vervangt de vorige.</p>
@@ -79,6 +79,7 @@ h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:c
 <div class="row"><label><input id="invertLR" type="checkbox"> Links/rechts omkeren</label><label><input id="invertFB" type="checkbox"> Voor/achter omkeren</label></div>
 <div class="row" style="margin-top:18px"><button id="backHome">HOOfDMENU</button></div>
 </div></section>
+<section id="pairScreen" class="screen"><div class="panel" style="text-align:center"><h2 id="pairTitle">Koppel je telefoon</h2><p id="pairIntro">Scan deze QR-code met de camera van je telefoon.</p><div id="qrCode" style="display:inline-flex;align-items:center;justify-content:center;background:white;padding:14px;border-radius:16px;min-width:220px;min-height:220px"></div><div style="font-size:clamp(32px,7vw,58px);font-weight:900;letter-spacing:.18em;color:var(--mint);padding:12px" id="pairCode">------</div><div class="status" id="pairStatus">Tv-scherm maakt verbinding mogelijk…</div><p class="sub">Open de camera op je telefoon en scan de code. Beide apparaten hebben internet nodig voor het koppelen.</p><button id="pairBack">TERUG</button></div></section>
 <section id="help" class="screen"><div class="panel"><h2>ⓘ Zo speel je</h2><p><b>1.</b> Bevestig je telefoon stevig op het board, scherm naar boven.</p><p><b>2.</b> Verbind de sensor en kalibreer met het board stil in neutrale stand.</p><p><b>3.</b> Kantel links/rechts om te sturen. Leun licht voor/achter om de snelheid te beïnvloeden.</p><p><b>4.</b> Passeer de poortjes: een zuivere passage levert 100 punten op. Je ziet een korte, subtiele puntenmelding en hoort een geluidseffect. Gemiste poortjes leveren geen punten op. Het level past zich automatisch aan: meer punten betekent scherpere bochten en sneller volgende poortjes; een gemist poortje verlaagt het niveau.</p><p><b>Op tv spelen:</b> start eerst Scherm casten via Google Home op je Samsung. De tv toont daarna hetzelfde beeld als je telefoon.</p><p class="sub">Veiligheid: begin met steun binnen handbereik en maak kleine bewegingen. Dit spel is geen medisch trainingsmiddel.</p><button class="primary" id="helpBack">TERUG NAAR MENU</button></div></section>
 <section id="gameScreen" class="screen"><canvas id="gameCanvas"></canvas><div class="hud"><b>🏂 <span id="score">0</span> pts</b><b>LEVEL <span id="level">1</span></b><b>⏱ <span id="time">60</span>s</b><b>⚡ <span id="speed">32</span> km/u</b><button id="soundToggle" aria-label="Geluid aan of uit">🔊</button><button id="musicToggle" aria-label="Muziek aan of uit">♫</button><button id="pause">Ⅱ PAUZE</button><button id="quickMenu">⌂ MENU</button></div>
 <div id="levelChange" aria-live="polite"></div><div id="eventToast" aria-live="polite"><strong id="eventPoints">+100</strong><span id="eventLabel">POORTJE GEHAALD!</span></div><div id="rotateHint"><div class="panel"><h2>↻ Draai je telefoon</h2><p>Voor het beste beeld speel je liggend in landscape.</p><button id="dismissRotate">Begrepen</button></div></div>
@@ -86,10 +87,12 @@ h1{font-size:clamp(30px,6vw,58px);line-height:1;margin:8px 0 12px}h2{font-size:c
 <div id="finishOverlay" class="overlay"><div class="panel"><h2>Afdaling klaar!</h2><p>Jouw score: <b id="finalScore">0</b></p><p>Gehaald level: <b id="finalLevel">1</b></p><div class="menu"><button class="primary" id="again">▶ OPNIEUW</button><button id="finishMenu">HOOFDMENU</button></div></div></div>
 </section>
 </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import Peer from 'https://esm.sh/peerjs@1.5.4?bundle';
 (()=>{
-const $=id=>document.getElementById(id);const screens=['home','settings','help','gameScreen','castGuide'];
+const $=id=>document.getElementById(id);const screens=['home','settings','help','gameScreen','castGuide','pairScreen'];
 function show(id){
  screens.forEach(s=>$(s).classList.toggle('active',s===id));
  if(id==='gameScreen'){
@@ -102,6 +105,16 @@ function ui(){for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).va
 for(let k of ['lrSens','fbSens','dead','smooth','maxTilt'])$(k).oninput=e=>{cfg[k]=+e.target.value;ui();saveCfg()};for(let k of ['invertLR','invertFB'])$(k).onchange=e=>{cfg[k]=e.target.checked;saveCfg()};
 $('openSettings').onclick=()=>show('settings');$('openHelp').onclick=()=>show('help');$('castHelp').onclick=()=>show('castGuide');$('castBack').onclick=()=>show('home');$('castStart').onclick=()=>{if(!got||!calibrated){show('settings');sensorStatus(got?'Stap 2 van 2 · Leg je telefoon horizontaal en kalibreer.':'Stap 1 van 2 · Verbind eerst de sensor.');return}enterGame()};$('backHome').onclick=$('helpBack').onclick=()=>show('home');function saveCfg(){try{localStorage.setItem('balanceBoardSettings',JSON.stringify(cfg))}catch{}}
 
+let peer=null,peerConn=null,remoteTilt={lr:0,fb:0},pairRole=null,controllerActive=false;
+function setPairStatus(t){$('pairStatus').textContent=t}
+function makeCode(){return String(Math.floor(100000+Math.random()*900000))}
+function closePair(){try{peerConn?.close()}catch{}try{peer?.destroy()}catch{}peerConn=null;peer=null;remoteTilt={lr:0,fb:0};controllerActive=false;pairRole=null}
+function startTvPairing(){closePair();pairRole='tv';const code=makeCode();$('pairCode').textContent=code;$('qrCode').innerHTML='';show('pairScreen');setPairStatus('Verbinding wordt gestart…');
+ const joinUrl=new URL(location.href);joinUrl.search='';joinUrl.searchParams.set('mode','controller');joinUrl.searchParams.set('code',code);
+ if(window.QRCode){new QRCode($('qrCode'),{text:joinUrl.href,width:220,height:220,colorDark:'#07182b',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M})}else{$('qrCode').textContent='QR-code niet beschikbaar. Herlaad de pagina.'}
+ try{peer=new Peer('bba-'+code);peer.on('open',()=>setPairStatus('Wachten op telefoon… scan de QR-code'));peer.on('connection',conn=>{peerConn=conn;conn.on('open',()=>{setPairStatus('Telefoon verbonden ✓ Spel start…');remoteTilt={lr:0,fb:0};show('gameScreen');startRun()});conn.on('data',d=>{if(d&&d.type==='tilt'){remoteTilt.lr=Number(d.lr)||0;remoteTilt.fb=Number(d.fb)||0}});conn.on('close',()=>{remoteTilt={lr:0,fb:0};if(pairRole==='tv')setPairStatus('Telefoonverbinding verbroken. Scan de QR-code opnieuw.')})});peer.on('error',e=>setPairStatus('Koppelfout: '+e.type+'. Controleer internet en probeer opnieuw.'))}catch(e){setPairStatus('Koppelen niet gelukt: '+e.message)}
+}
+function startController(code){closePair();pairRole='controller';controllerActive=true;$('settingsTitle').textContent='📱 Telefoon als controller';$('sensorStatus').textContent='Verbinden met tv…';$('controllerBack').style.display='block';$('play').textContent='CONTROLLER VERBONDEN';show('settings');try{peer=new Peer();peer.on('open',()=>{peerConn=peer.connect('bba-'+code,{reliable:true});peerConn.on('open',()=>sensorStatus('Verbonden met tv ✓ Verbind nu de sensor en kalibreer.'));peerConn.on('error',e=>sensorStatus('Verbindingsfout: '+e.message));peerConn.on('close',()=>sensorStatus('Verbinding met tv verbroken.'))});peer.on('error',e=>sensorStatus('Koppelfout: '+e.type+'. Controleer internet en scan opnieuw.'))}catch(e){sensorStatus('Koppelen niet gelukt: '+e.message)}}
 let rawG=0,rawB=0,baseG=0,baseB=0,got=false,calibrated=false,lr=0,fb=0,fLR=0,fFB=0;
 try{const saved=JSON.parse(localStorage.getItem('balanceBoardCalibration')||'null');if(saved&&Number.isFinite(saved.baseG)&&Number.isFinite(saved.baseB)){baseG=saved.baseG;baseB=saved.baseB}}catch{}
 function sensorStatus(s){$('sensorStatus').textContent=s}
@@ -111,6 +124,7 @@ function calibrate(){if(!got){sensorStatus('Verbind eerst de sensor.');return}ba
 function dead(v,d){return Math.abs(v)<=d?0:Math.sign(v)*(Math.abs(v)-d)}
 function getScreenAngle(){let a=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(typeof window.orientation==='number'?window.orientation:0);return ((a%360)+360)%360}
 function updateInput(){
+ if(pairRole==='tv'){lr=remoteTilt.lr;fb=remoteTilt.fb;return}
  let x=rawG-baseG,y=rawB-baseB,angle=getScreenAngle();
  // Rotate the phone's sensor axes into the visible screen's coordinate system.
  if(angle>=45&&angle<135){const t=x;x=y;y=-t}
@@ -122,6 +136,7 @@ function updateInput(){
  fLR+=(cl(g)-fLR)*a;fFB+=(cl(b)-fFB)*a;lr=fLR;fb=fFB;
 }
 $('connect').onclick=connect;$('calibrate').onclick=calibrate;
+$('tvMode').onclick=startTvPairing;$('pairBack').onclick=()=>{closePair();show('home')};$('controllerBack').onclick=()=>{closePair();$('controllerBack').style.display='none';$('settingsTitle').textContent='⚙ Instellingen';show('home')};
 
 async function lockLandscape(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){/* browser may require installed PWA or fullscreen; visual hint remains */}}
 function enterGame(){show('gameScreen');lockLandscape();startRun()}
@@ -196,7 +211,7 @@ $('dismissRotate').onclick=()=>$('rotateHint').style.display='none';
 let lastRender=0;
 function animate(now){requestAnimationFrame(animate);if(!renderer)return;
  if(now-lastRender<1000/30)return;const frameDt=(now-lastRender)/1000;lastRender=now;
- let dt=Math.min(frameDt,.06);if(running){updateInput();
+ let dt=Math.min(frameDt,.06);if(running||controllerActive){updateInput();if(controllerActive&&peerConn&&peerConn.open){try{peerConn.send({type:'tilt',lr,fb})}catch{}}}if(running){
  // Voorover leunen versnelt, achterover leunen remt af. Snelheid bouwt geleidelijk op.
  const targetSpeed=30+Math.max(-.8,Math.min(.8,fb))*18;currentSpeed+=(targetSpeed-currentSpeed)*Math.min(1,dt*1.15);
  const steer=lr*(.9+currentSpeed/38);let target=steer*4.7;boardGroup.position.x+=(target-boardGroup.position.x)*Math.min(1,dt*(2.6+currentSpeed*.035));
@@ -218,7 +233,7 @@ function animate(now){requestAnimationFrame(animate);if(!renderer)return;
  }
  last=now;if($('gameScreen').classList.contains('active')&&boardGroup&&camera){camera.position.x+=(boardGroup.position.x*.30-camera.position.x)*.045;camera.position.y+=(6.2-camera.position.y)*.035;camera.lookAt(boardGroup.position.x*.25,1,-16);renderer.render(scene,camera)}}
 requestAnimationFrame(animate);
-
+const params=new URLSearchParams(location.search);if(params.get('mode')==='controller'&&/^\d{6}$/.test(params.get('code')||'')){startController(params.get('code'));}
 
 })();
 </script></body></html>
