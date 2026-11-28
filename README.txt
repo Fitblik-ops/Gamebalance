@@ -1,26 +1,23 @@
-BALANCE BOARD ARCADE v0.6
+BALANCE BOARD ARCADE v0.7
 
-INSTALLEREN
+Deze versie verhelpt het blauwe 3D-beeld door de canvas/renderer opnieuw op maat te zetten zodra het spelscherm zichtbaar wordt.
+Ook is de herkenning van TV-browsers aangepast: grote landscape-schermen worden nu als TV behandeld, ook wanneer TV Bro zich als een Android-apparaat meldt.
+
+Installatie:
 1. Pak de ZIP uit.
 2. Upload index.html naar je bestaande GitHub Pages-repository en overschrijf de oude index.html.
-3. Commit de wijziging. Je bestaande websiteadres blijft hetzelfde.
+3. Commit de wijziging. Het websiteadres blijft hetzelfde.
+4. Herlaad de website op tv en telefoon (eventueel geforceerd verversen).
 
-GEBRUIK MET PHILIPS ANDROID TV + TELEFOON
-1. Open de website op de tv in TV Bro. De tv wordt automatisch herkend en toont direct een zescijferige koppelcode.
-2. Open dezelfde website op je Samsung-telefoon. De telefoon opent direct het scherm om de tv-code in te voeren.
-3. Voer de code in en verbind. Geef zo nodig toestemming voor de bewegingssensor.
-4. Leg de telefoon stevig op het balanceboard en kalibreer.
-5. Start, pauzeer, hervat, herstart en stop het spel vanaf de telefoon. De tv is alleen het beeldscherm.
+Gebruik:
+- TV: open de site in TV Bro. Op een groot landscape-scherm hoort direct de zescijferige koppelcode te verschijnen.
+- Telefoon: open dezelfde site en voer de code in.
+- De telefoon bedient start/pauze/verder/opnieuw/stop; de tv toont het spel.
 
-BESTURING
-- De telefoon stuurt kantelbewegingen door naar de tv.
-- De knoppen op de telefoon bedienen het spel.
-- De sensorassen worden aangepast aan de schermoriëntatie.
-- Gevoeligheid en omkeerinstellingen zijn beschikbaar via Instellingen op de telefoon.
+Als de tv toch het telefoonscherm toont:
+- Kies op de tv via het hoofdmenu handmatig 'TV-scherm koppelen' indien zichtbaar.
+- Noteer eventueel de schermresolutie van TV Bro; browser-identificatie is niet altijd betrouwbaar.
 
-LET OP
-- Beide apparaten hebben internet nodig om de koppeling tot stand te brengen.
-- De besturing loopt daarna via een WebRTC-verbinding.
-- Automatische tv-herkenning gebruikt de browserinformatie en het schermformaat. Als de tv niet automatisch wordt herkend, open de pagina op de tv en kies handmatig 'TV-scherm koppelen' als die optie zichtbaar is.
-- Als de verbinding niet lukt, herlaad beide apparaten en probeer een nieuwe code.
-- Begin met kleine kantelbewegingen en zorg voor steun binnen handbereik.
+Als het spelbeeld nog blauw blijft:
+- Herlaad de tv-pagina nadat de nieuwe versie is gepubliceerd.
+- Controleer of WebGL is ingeschakeld in TV Bro en of de browser up-to-date is.
