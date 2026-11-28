@@ -1,6 +1,6 @@
 // Invoer: bewegingssensor (telefoon op het board) en toetsenbord als fallback.
 // Uitvoer altijd genormaliseerd: lr en fb tussen -1 en 1.
-import { SENSOR_DEFAULTS, PRESETS, INPUT } from './config.js';
+import { SENSOR_DEFAULTS, PRESETS, INPUT, SETTINGS_VERSION } from './config.js';
 import { KEYS, load, loadRaw, save } from './storage.js';
 
 const clamp1 = v => Math.max(-1, Math.min(1, v));
@@ -38,6 +38,9 @@ export function createInput() {
     save(KEYS.preset, name);
   }
   if (!preset) applyPreset('easy');
+  // Oudere bewaarde instellingen hadden te veel stabilisatie en een te grote kantelhoek: opnieuw op het profiel zetten.
+  else if ((settings.version || 1) < SETTINGS_VERSION) applyPreset(PRESETS[preset] ? preset : 'easy');
+  if (settings.version !== SETTINGS_VERSION) { settings.version = SETTINGS_VERSION; saveSettings(); }
 
   function setSetting(key, value) { settings[key] = value; saveSettings(); }
 
@@ -74,7 +77,8 @@ export function createInput() {
 
   function uncalibrate() { sensor.calibrated = false; }
 
-  function updateSensor(dt) {
+  // Kanteling ten opzichte van de kalibratie, in graden, in schermassen.
+  function tiltDegrees() {
     let x = sensor.raw.g - sensor.base.g;
     let y = sensor.raw.b - sensor.base.b;
     const angle = screenAngle();
@@ -83,8 +87,36 @@ export function createInput() {
     else if (angle >= 225 && angle < 315) { const t = x; x = -y; y = t; }
     else if (angle >= 135 && angle < 225) { x = -x; y = -y; }
     if (settings.swapAxes) { const t = x; x = y; y = t; }
-    let g = x * (settings.invertLR ? -1 : 1);
-    let b = y * (settings.invertFB ? -1 : 1);
+    return { x: x * (settings.invertLR ? -1 : 1), y: y * (settings.invertFB ? -1 : 1) };
+  }
+
+  // Meet hoe ver de speler links en rechts kan kantelen, en zet de maximale kantelhoek daarop.
+  // onTick krijgt { t (0..1), current (graden), max (graden) }.
+  function measureRange(onTick) {
+    return new Promise(resolve => {
+      const ms = INPUT.rangeMeasureSeconds * 1000;
+      const t0 = performance.now();
+      let max = 0;
+      const timer = setInterval(() => {
+        const { x } = tiltDegrees();
+        max = Math.max(max, Math.abs(x));
+        const t = Math.min(1, (performance.now() - t0) / ms);
+        onTick?.({ t, current: x, max });
+        if (t >= 1) {
+          clearInterval(timer);
+          // Te weinig beweging gemeten: niets aanpassen.
+          if (max < 4) return resolve({ ok: false, max });
+          // Volle uitslag bij rangeUse × het gemeten bereik, rekening houdend met dode zone en gevoeligheid.
+          const maxTilt = Math.round(Math.max(5, Math.min(45, (max * INPUT.rangeUse - settings.dead) * settings.lrSens)));
+          setSetting('maxTilt', maxTilt);
+          resolve({ ok: true, max, maxTilt });
+        }
+      }, 50);
+    });
+  }
+
+  function updateSensor(dt) {
+    let { x: g, y: b } = tiltDegrees();
     g = deadzone(g, settings.dead) * settings.lrSens / settings.maxTilt;
     b = deadzone(b, settings.dead) * settings.fbSens / settings.maxTilt;
     // Tijdgebaseerde smoothing, gelijkwaardig aan de oude per-frame-waarde bij 30 fps.
@@ -126,7 +158,7 @@ export function createInput() {
   return {
     settings, sensor,
     get preset() { return preset; },
-    applyPreset, setSetting, connectSensor, calibrate, uncalibrate, read,
+    applyPreset, setSetting, connectSensor, calibrate, uncalibrate, read, measureRange, tiltDegrees,
     onSensorData(fn) { listeners.sensorData.push(fn); },
   };
 }

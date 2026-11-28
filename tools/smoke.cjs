@@ -113,6 +113,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await page.evaluate(() => { window.__mountChef.game.state.time = 0.05; });
     await page.waitForTimeout(400);
     check(await visible(page, '#finishOverlay'), 'eindscherm verschijnt');
+    check(await page.evaluate(() => !!localStorage.getItem('mountChefRecord')) || (await page.textContent('#finalScore')) === '0', 'record wordt bewaard');
     await page.screenshot({ path: `${OUT}/finish-desktop.png` });
     check(errors.length === 0, `geen fouten in console (${errors.join(' | ')})`);
     await ctx.close();
@@ -143,8 +144,19 @@ const inViewport = (page, sel) => page.evaluate(s => {
     check(await visible(phone.page, '#controllerCalStep'), 'telefoon gaat naar kalibratiestap');
     await phone.page.click('#controllerCalibrate');
     await phone.page.waitForTimeout(300);
-    check(await visible(phone.page, '#controllerMain'), 'telefoon toont bediening');
+    check(await visible(phone.page, '#controllerRangeStep'), 'telefoon start kantelbereik-meting');
     check((await tv.page.textContent('#tvCalStep')).includes('✓'), 'tv ziet kalibratie');
+    // 5 s opstappen, daarna 6 s meten terwijl we links en rechts kantelen (±18°).
+    await phone.page.waitForTimeout(5200);
+    check(await visible(tv.page, '#tvRange'), 'tv toont instructie voor kantelbereik');
+    await tv.page.screenshot({ path: `${OUT}/tv-range.png` });
+    for (let i = 0; i < 70; i++) { await orient(0, 18 * Math.sin(i / 6)); await phone.page.waitForTimeout(90); }
+    await phone.page.waitForTimeout(400);
+    check(await visible(phone.page, '#controllerMain'), 'telefoon toont bediening na meting');
+    check((await tv.page.textContent('#tvRangeStep')).includes('✓'), 'tv ziet dat kantelbereik gemeten is');
+    const maxTilt = await phone.page.evaluate(() => window.__mountChef.input.settings.maxTilt);
+    check(maxTilt >= 5 && maxTilt <= 20, `maximale kantelhoek aangepast aan gemeten bereik (${maxTilt}°)`);
+    await orient(0, 0);
     await phone.page.screenshot({ path: `${OUT}/controller.png` });
     await phone.page.click('#controllerStart');
     await tv.page.waitForTimeout(400);
@@ -152,7 +164,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     // Kantel 15° naar rechts en houd vast (sensor stuurt continu events)
     for (let i = 0; i < 25; i++) { await orient(0, 15); await phone.page.waitForTimeout(40); }
     const tx = await tv.page.evaluate(() => window.__mountChef.game.state.boardX);
-    check(tx > 0.4, `kanteling op telefoon stuurt board op tv (x=${tx.toFixed(2)})`);
+    check(tx > 2, `kanteling op telefoon stuurt board op tv (x=${tx.toFixed(2)})`);
     await tv.page.screenshot({ path: `${OUT}/game-tv.png` });
     await phone.page.click('#controllerStart');
     await tv.page.waitForTimeout(300);

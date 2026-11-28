@@ -78,6 +78,11 @@
     <button class="sensor-only" id="calibrate" disabled>2. KALIBREER &amp; BEWAAR</button>
     <p class="sub span-2 sensor-only" id="calibrationSaved">Je kalibratie wordt automatisch bewaard op deze telefoon.</p>
     <button id="recalibrateSettings" class="span-2 controller-only">↻ OPNIEUW KALIBREREN</button>
+    <div class="status span-2 range-box">
+      <b>Kantelbereik</b> · <span id="rangeStatus">Meet hoe ver jouw board kantelt, zodat je de hele piste kunt gebruiken.</span>
+      <div class="meter"><div class="meter-fill" id="rangeMeter"></div><div class="meter-max" id="rangeMeterMax"></div></div>
+      <button id="measureRange" disabled>↔ MEET KANTELBEREIK</button>
+    </div>
     <div class="status span-2">
       <b>Besturingsprofiel</b>
       <div class="preset-row"><button type="button" data-preset="easy">EASY</button><button type="button" data-preset="normal">NORMAL</button><button type="button" data-preset="pro">PRO</button></div>
@@ -118,6 +123,11 @@
       <div id="tvPhoneStep">1. Telefoon verbonden ○</div>
       <div id="tvSensorStep">2. Sensor verbonden ○</div>
       <div id="tvCalStep">3. Sensor gekalibreerd ○</div>
+      <div id="tvRangeStep">4. Kantelbereik gemeten ○</div>
+      <div class="tv-range" id="tvRange" hidden>
+        <div class="tv-range-text" id="tvRangeText">Stap op je board…</div>
+        <div class="meter big"><div class="meter-fill" id="tvRangeMeter"></div><div class="meter-max" id="tvRangeMax"></div></div>
+      </div>
     </div>
     <div class="tv-title-only"><h1>MOUNT CHEF</h1></div>
   </div>
@@ -139,6 +149,13 @@
       <button class="primary wide" id="controllerCalibrate" disabled>KALIBRATIE VASTLEGGEN</button>
       <p class="sub" id="controllerCalStatus">Wachten op sensordata…</p>
     </div>
+    <div id="controllerRangeStep" hidden>
+      <div class="logo">STAP 3 · KANTELBEREIK</div>
+      <h2 id="controllerRangeTitle">Stap op je board</h2>
+      <p id="controllerRangeText">Over een paar seconden meten we hoe ver je naar links en rechts kunt kantelen. Kijk naar de tv.</p>
+      <div class="meter"><div class="meter-fill" id="controllerRangeMeter"></div><div class="meter-max" id="controllerRangeMax"></div></div>
+      <button class="wide" id="controllerRangeSkip">OVERSLAAN</button>
+    </div>
     <div id="controllerMain" hidden>
       <h1>Mount Chef</h1>
       <button class="primary wide big" id="controllerStart">▶ AFDALING STARTEN</button>
@@ -157,7 +174,8 @@
     <p><b>1.</b> Bevestig je telefoon stevig op het board, scherm naar boven.</p>
     <p><b>2.</b> Verbind de sensor en kalibreer met het board stil in neutrale stand.</p>
     <p><b>3.</b> Kantel links/rechts om te sturen. Leun licht voor/achter om de snelheid te beïnvloeden.</p>
-    <p><b>4.</b> Rijd door de poortjes. Elk gehaald poortje levert 100 punten op; hoe beter je rijdt, hoe moeilijker de baan.</p>
+    <p><b>4.</b> Rijd tussen de palen door. Een gehaald poortje is 100 punten, precies door het midden 150. Haal er meerdere op rij en je punten verdubbelen, verdrievoudigen en verviervoudigen. Een misser zet de reeks terug.</p>
+    <p><b>5.</b> De baan past zich aan: hoe beter je rijdt, hoe breder en sneller de poortjes. Verbeter je record!</p>
     <p><b>Op tv spelen:</b> kies op de tv <i>Verbind met je telefoon</i> en scan de QR-code met je telefoon.</p>
     <p><b>Zonder board:</b> stuur met de pijltjestoetsen of A/D, versnel met W en rem met S. Spatie pauzeert.</p>
     <p class="sub">Veiligheid: begin met steun binnen handbereik en maak kleine bewegingen. Dit spel is geen medisch trainingsmiddel.</p>
@@ -169,8 +187,8 @@
 <section id="gameScreen" class="screen">
   <canvas id="gameCanvas"></canvas>
   <div class="hud">
-    <b class="hud-score">🏂 <span id="score">0</span> pts</b>
-    <b class="hud-level">VAARDIGHEID <span id="level">1</span></b>
+    <b class="hud-score">🏂 <span id="score">0</span> pts <span id="combo" class="hud-combo" hidden>×2</span></b>
+    <b class="hud-level">NIVEAU <span id="level">1</span></b>
     <b class="hud-time">⏱ <span id="time">60</span>s</b>
     <b class="hud-speed">⚡ <span id="speed">30</span> km/u</b>
     <button id="soundToggle" class="touch-only" aria-label="Geluid aan of uit">🔊</button>
@@ -191,11 +209,14 @@
   </div>
   <div id="finishOverlay" class="overlay">
     <div class="panel finish-card">
-      <div class="finish-kicker">MOUNT CHEF · RESULTAAT</div>
-      <h2>Afdaling voltooid</h2>
+      <div class="finish-kicker" id="finishKicker">MOUNT CHEF · RESULTAAT</div>
+      <h2 id="finishTitle">Afdaling voltooid</h2>
+      <div class="finish-score"><span>PUNTEN</span><strong id="finalScore">0</strong><em id="finalRecord">Record: 0</em></div>
       <div class="finish-stats">
-        <div class="finish-stat"><span>PUNTEN</span><strong id="finalScore">0</strong></div>
-        <div class="finish-stat"><span>VAARDIGHEIDSSCORE</span><strong id="finalLevel">1</strong></div>
+        <div class="finish-stat"><span>POORTJES</span><strong id="finalGates">0/0</strong></div>
+        <div class="finish-stat"><span>PERFECT</span><strong id="finalPerfect">0</strong></div>
+        <div class="finish-stat"><span>LANGSTE REEKS</span><strong id="finalStreak">0</strong></div>
+        <div class="finish-stat"><span>NIVEAU</span><strong id="finalLevel">1</strong></div>
       </div>
       <div class="menu touch-only"><button class="primary" id="again">▶ OPNIEUW</button><button id="finishMenu">HOOFDMENU</button></div>
     </div>

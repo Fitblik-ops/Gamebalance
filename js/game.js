@@ -1,7 +1,14 @@
 // Pure spellogica: geen DOM, geen Three.js. Zo is de balans los te testen (zie tools/sim.mjs).
-import { GAME, GATES, DIFFICULTY, SPEED, STEER } from './config.js';
+import { GAME, GATES, PATTERNS, DIFFICULTY, COMBO, PISTE, SPEED, STEER } from './config.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+export function multiplierFor(streak) {
+  let m = 1;
+  COMBO.thresholds.forEach((need, i) => { if (streak >= need) m = i + 1; });
+  return m;
+}
 
 export function createGame(rng = Math.random) {
   const state = {
@@ -15,41 +22,96 @@ export function createGame(rng = Math.random) {
     pitch: 0,
     level: DIFFICULTY.min,
     hits: 0,
+    perfects: 0,
     misses: 0,
+    streak: 0,
+    bestStreak: 0,
     distance: 0,
     gates: [],
   };
+  let pattern = null;
 
-  const levelInt = () => Math.max(DIFFICULTY.min, Math.round(state.level));
-  const gateGap = () => GATES.gapBase - (state.level - 1) * GATES.gapPerLevel;
-  const gateAmp = () => GATES.ampBase + (state.level - 1) * GATES.ampPerLevel;
+  const levelInt = () => clamp(Math.round(state.level), DIFFICULTY.min, DIFFICULTY.max);
+  const progress = () => (state.level - DIFFICULTY.min) / (DIFFICULTY.max - DIFFICULTY.min);
+  const amp = () => lerp(GATES.ampStart, GATES.ampEnd, progress());
+  const gap = () => lerp(GATES.gapStart, GATES.gapEnd, progress());
+  const rand = (lo, hi) => lo + rng() * (hi - lo);
+  const side = () => (rng() < 0.5 ? -1 : 1);
+
+  // Kiest een nieuw patroon. Moeilijkere patronen komen pas op hogere niveaus.
+  function newPattern() {
+    const lvl = state.level;
+    const n = Math.round(rand(PATTERNS.minLength, PATTERNS.maxLength));
+    const types = ['slalom', 'sweep', 'cluster'];
+    if (lvl >= 4) types.push('zigzag');
+    const type = types[Math.floor(rng() * types.length)];
+    const a = amp();
+    if (type === 'slalom') return { type, n, i: 0, s: side(), a: a * rand(0.55, 0.9) };
+    if (type === 'sweep') { const s = side(); return { type, n, i: 0, from: -s * a * 0.9, to: s * a * 0.9 }; }
+    if (type === 'cluster') return { type, n, i: 0, x: side() * a * rand(0.5, 1), jitter: 0.35 };
+    return { type, n, i: 0, s: side(), a: a * 0.45 }; // zigzag: snel en smal
+  }
+
+  // Geeft de positie en afstand voor het volgende poortje.
+  function nextGate() {
+    if (!pattern || pattern.i >= pattern.n) pattern = newPattern();
+    const p = pattern;
+    let x, g = gap();
+    if (p.type === 'slalom') x = (p.i % 2 === 0 ? p.s : -p.s) * p.a;
+    else if (p.type === 'sweep') x = lerp(p.from, p.to, p.n > 1 ? p.i / (p.n - 1) : 0.5);
+    else if (p.type === 'cluster') x = p.x + rand(-p.jitter, p.jitter);
+    else { x = (p.i % 2 === 0 ? p.s : -p.s) * p.a; g *= 0.75; }
+    p.i++;
+    // Het eerste poortje van een nieuw patroon krijgt wat extra ruimte.
+    if (p.i === 1) g *= 1.2;
+    return { x: clamp(x, -GATES.ampEnd, GATES.ampEnd), gap: g };
+  }
 
   function reset() {
     Object.assign(state, {
       running: false, finished: false, score: 0, time: GAME.runSeconds, speed: SPEED.base,
-      boardX: 0, roll: 0, pitch: 0, level: DIFFICULTY.min, hits: 0, misses: 0, distance: 0,
+      boardX: 0, roll: 0, pitch: 0, level: DIFFICULTY.min, hits: 0, perfects: 0, misses: 0,
+      streak: 0, bestStreak: 0, distance: 0,
     });
+    pattern = null;
     state.gates = [];
+    let z = GATES.firstZ;
     for (let i = 0; i < GATES.count; i++) {
-      state.gates.push({ x: (rng() - 0.5) * GATES.startSpread, z: GATES.firstZ - i * GATES.startSpacing, passed: false });
+      const n = nextGate();
+      if (i > 0) z -= n.gap;
+      state.gates.push({ x: n.x, z, passed: false, result: null, resultAt: 0, id: i });
     }
   }
 
   function start() { reset(); state.running = true; }
 
   function judge(gate) {
-    const hit = Math.abs(gate.x - state.boardX) < GATES.hitHalfWidth;
+    const dx = Math.abs(gate.x - state.boardX);
+    const hit = dx < GATES.poleHalfWidth;
+    const perfect = dx < GATES.perfectHalfWidth;
     const before = levelInt();
+    let points = 0;
     if (hit) {
-      state.level = Math.min(DIFFICULTY.max, state.level + DIFFICULTY.upOnHit);
+      state.streak++;
+      state.bestStreak = Math.max(state.bestStreak, state.streak);
+      const mult = multiplierFor(state.streak);
+      points = (GAME.points + (perfect ? GAME.perfectBonus : 0)) * mult;
+      state.score += points;
       state.hits++;
-      state.score += GAME.points;
+      if (perfect) state.perfects++;
+      state.level = Math.min(DIFFICULTY.max, state.level + DIFFICULTY.upOnHit);
     } else {
-      state.level = Math.max(DIFFICULTY.min, state.level - DIFFICULTY.downOnMiss);
+      state.streak = 0;
       state.misses++;
+      state.level = Math.max(DIFFICULTY.min, state.level - DIFFICULTY.downOnMiss);
     }
+    gate.result = hit ? (perfect ? 'perfect' : 'hit') : 'miss';
+    gate.resultAt = state.distance;
     const after = levelInt();
-    return { type: 'gate', hit, points: hit ? GAME.points : 0, levelChange: Math.sign(after - before), level: after };
+    return {
+      type: 'gate', hit, perfect, points, streak: state.streak, multiplier: multiplierFor(state.streak),
+      levelChange: Math.sign(after - before), level: after, gateId: gate.id,
+    };
   }
 
   // input: { lr: -1..1, fb: -1..1 }. Geeft een lijst gebeurtenissen terug voor UI en audio.
@@ -63,7 +125,7 @@ export function createGame(rng = Math.random) {
     state.speed += (targetSpeed - state.speed) * Math.min(1, dt * SPEED.response);
 
     const steer = lr * (STEER.speedGainBase + state.speed / STEER.speedGainDiv);
-    const targetX = steer * STEER.range;
+    const targetX = clamp(steer * STEER.range, -PISTE.halfWidth, PISTE.halfWidth);
     state.boardX += (targetX - state.boardX) * Math.min(1, dt * (STEER.followBase + state.speed * STEER.followPerSpeed));
     state.roll += (-lr * STEER.rollAmount - state.roll) * Math.min(1, dt * STEER.rollResponse);
     state.pitch += (fb * STEER.pitchAmount - state.pitch) * Math.min(1, dt * STEER.pitchResponse);
@@ -76,11 +138,16 @@ export function createGame(rng = Math.random) {
         g.passed = true;
         events.push(judge(g));
       }
+    }
+    // Voorbije poortjes achteraan opnieuw plaatsen, in volgorde.
+    for (const g of state.gates) {
       if (g.z > GATES.recycleZ) {
         const farthest = Math.min(...state.gates.map(q => q.z));
-        g.z = farthest - gateGap();
-        g.x = (rng() * 2 - 1) * gateAmp();
+        const n = nextGate();
+        g.z = farthest - n.gap;
+        g.x = n.x;
         g.passed = false;
+        g.result = null;
       }
     }
 
@@ -89,7 +156,10 @@ export function createGame(rng = Math.random) {
       state.time = 0;
       state.running = false;
       state.finished = true;
-      events.push({ type: 'finish', score: state.score, level: levelInt(), hits: state.hits, misses: state.misses });
+      events.push({
+        type: 'finish', score: state.score, level: levelInt(), hits: state.hits, misses: state.misses,
+        perfects: state.perfects, bestStreak: state.bestStreak,
+      });
     }
     return events;
   }

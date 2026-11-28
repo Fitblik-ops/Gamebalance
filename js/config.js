@@ -1,32 +1,48 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.0.0-fase1';
+export const VERSION = '2.1.0-fase2';
 
 export const GAME = {
   runSeconds: 60,
-  points: 100,
+  points: 100,        // basispunten voor een gehaald poortje
+  perfectBonus: 50,   // extra punten voor een poortje precies door het midden
 };
 
 export const GATES = {
-  count: 5,            // aantal poortjes tegelijk in de wereld
-  firstZ: -24,         // positie van het eerste poortje bij de start
-  startSpacing: 20,    // afstand tussen de poortjes bij de start
-  startSpread: 1.3,    // breedte waarbinnen de startpoortjes vallen
-  gapBase: 20,         // afstand tot het volgende poortje op niveau 1
-  gapPerLevel: 1.15,   // zoveel korter per niveau
-  ampBase: 0.65,       // maximale afwijking uit het midden op niveau 1
-  ampPerLevel: 0.34,   // zoveel breder per niveau
-  hitHalfWidth: 1.55,  // binnen deze afstand tot het midden telt een poortje als gehaald
-  poleHalfWidth: 0.82, // halve breedte tussen de palen (alleen visueel)
+  count: 6,            // aantal poortjes tegelijk in de wereld
+  firstZ: -26,         // positie van het eerste poortje bij de start
+  poleHalfWidth: 0.82, // halve breedte tussen de palen: alleen hiertussen telt een poortje als gehaald
+  perfectHalfWidth: 0.3, // binnen deze afstand tot het midden: perfect
   passZ: 2.7,          // hier wordt een poortje beoordeeld
   recycleZ: 8,         // hier wordt een poortje naar achteren verplaatst
+  // Afstand tussen poortjes (wereld-eenheden), korter naarmate het niveau stijgt
+  gapStart: 19,
+  gapEnd: 9,
+  // Hoe ver poortjes uit het midden mogen staan, breder naarmate het niveau stijgt
+  ampStart: 1.6,
+  ampEnd: 5.0,
+};
+
+// Poortjes komen in patronen, niet als losse toevalswaarden.
+export const PATTERNS = {
+  minLength: 3,
+  maxLength: 6,
 };
 
 export const DIFFICULTY = {
   min: 1,
-  max: 5,
-  upOnHit: 0.16,
-  downOnMiss: 0.38,
+  max: 10,
+  upOnHit: 0.22,
+  downOnMiss: 0.6,
+};
+
+// Combo: opeenvolgende gehaalde poortjes verhogen de vermenigvuldiger. Een misser zet hem terug.
+export const COMBO = {
+  thresholds: [0, 4, 9, 16], // aantal poortjes op rij voor x1, x2, x3, x4
+};
+
+export const PISTE = {
+  halfWidth: 6.2, // het board blijft binnen de piste
 };
 
 export const SPEED = {
@@ -52,19 +68,25 @@ export const STEER = {
 export const INPUT = {
   // Smoothing was oorspronkelijk per frame bij 30 fps; we rekenen het tijdgebaseerd om.
   smoothingReferenceFps: 30,
-  keyboardRamp: 6, // hoe snel toetsenbordinvoer naar volle uitslag gaat (per seconde)
+  keyboardRamp: 6,        // hoe snel toetsenbordinvoer naar volle uitslag gaat (per seconde)
+  rangeMeasureSeconds: 6, // duur van de bereikmeting
+  rangeUse: 0.8,          // volle uitslag bij 80% van het gemeten bereik
 };
 
 export const SENSOR_DEFAULTS = {
-  lrSens: 0.75, fbSens: 0.65, dead: 4, smooth: 80, maxTilt: 30,
+  lrSens: 0.8, fbSens: 0.55, dead: 3.5, smooth: 65, maxTilt: 22,
   invertLR: false, invertFB: false, swapAxes: false,
 };
 
+// Stabilisatie is lager dan in 1.x: directe respons is belangrijker dan vloeiendheid.
 export const PRESETS = {
-  easy: { lrSens: 0.65, fbSens: 0.55, dead: 4.5, smooth: 82, maxTilt: 32 },
-  normal: { lrSens: 0.85, fbSens: 0.75, dead: 3.5, smooth: 75, maxTilt: 30 },
-  pro: { lrSens: 1.15, fbSens: 1.05, dead: 2, smooth: 58, maxTilt: 25 },
+  easy: { lrSens: 0.8, fbSens: 0.55, dead: 3.5, smooth: 65, maxTilt: 22 },
+  normal: { lrSens: 1.0, fbSens: 0.75, dead: 2.5, smooth: 55, maxTilt: 18 },
+  pro: { lrSens: 1.2, fbSens: 1.0, dead: 1.5, smooth: 40, maxTilt: 15 },
 };
+
+// Verhoog dit getal als bewaarde instellingen van spelers opnieuw op een profiel moeten worden gezet.
+export const SETTINGS_VERSION = 2;
 
 export const NET = {
   peerPrefix: 'bba-',

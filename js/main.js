@@ -1,5 +1,6 @@
 // Mount Chef – opstart en schermflow. Verbindt invoer, spel, wereld, audio en koppeling.
 import { NET } from './config.js';
+import { load, save } from './storage.js';
 import { createGame } from './game.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
@@ -104,6 +105,7 @@ $('controllerConnect').onclick = connectSensor;
 input.onSensorData(({ first }) => {
   if (!first) return;
   $('calibrate').disabled = false;
+  $('measureRange').disabled = false;
   sensorStatus('Sensor verbonden ✓ · Leg je telefoon horizontaal en leg de kalibratie vast.');
   if (role === 'controller') {
     $('controllerCalibrate').disabled = false;
@@ -118,14 +120,82 @@ function calibrate() {
   sensorStatus('Gekalibreerd en automatisch opgeslagen ✓');
   $('calibrationSaved').textContent = 'Kalibratie opgeslagen ✓ · Bij opnieuw kalibreren wordt deze automatisch vervangen.';
   if (role === 'controller') {
-    controllerStep('main');
     show('controllerScreen');
     link?.send({ type: 'calibrated', done: true });
+    startControllerRange();
   }
 }
+
+// ---------- Kantelbereik meten ----------
+const METER_SCALE = 40; // graden voor een volle meter
+function setMeter(fillId, maxId, current, max) {
+  const pct = v => Math.min(50, Math.abs(v) / METER_SCALE * 50);
+  const f = $(fillId);
+  f.style.width = pct(current) + '%';
+  f.style.left = current >= 0 ? '50%' : (50 - pct(current)) + '%';
+  $(maxId).style.width = (pct(max) * 2) + '%';
+}
+
+let rangeBusy = false;
+$('measureRange').onclick = async () => {
+  if (rangeBusy || !input.sensor.receiving) return;
+  rangeBusy = true;
+  $('measureRange').disabled = true;
+  $('rangeStatus').textContent = 'Kantel nu rustig helemaal naar links en naar rechts…';
+  const res = await input.measureRange(({ current, max }) => setMeter('rangeMeter', 'rangeMeterMax', current, max));
+  $('rangeStatus').textContent = res.ok
+    ? `Gemeten: ${Math.round(res.max)}° naar elke kant. Maximale kantelhoek staat nu op ${res.maxTilt}°.`
+    : 'Te weinig beweging gemeten. Probeer het opnieuw en kantel verder.';
+  renderSettings();
+  $('measureRange').disabled = false;
+  rangeBusy = false;
+};
+
+// Controller: na kalibreren eerst opstappen (aftellen), dan meten. De tv toont de instructies.
+let rangeCancel = null;
+function startControllerRange() {
+  controllerStep('range');
+  let cancelled = false;
+  rangeCancel = () => { cancelled = true; };
+  const PREP = 5;
+  let left = PREP;
+  const tick = () => {
+    if (cancelled) return;
+    if (left > 0) {
+      $('controllerRangeTitle').textContent = 'Stap op je board';
+      $('controllerRangeText').textContent = `Meten begint over ${left}… Kijk naar de tv.`;
+      link?.send({ type: 'range', phase: 'prep', left });
+      left--;
+      setTimeout(tick, 1000);
+      return;
+    }
+    $('controllerRangeTitle').textContent = 'Kantel links en rechts';
+    $('controllerRangeText').textContent = 'Kantel rustig zo ver als je veilig kunt naar links en naar rechts.';
+    input.measureRange(({ current, max }) => {
+      if (cancelled) return;
+      setMeter('controllerRangeMeter', 'controllerRangeMax', current, max);
+      link?.send({ type: 'range', phase: 'measure', current, max });
+    }).then(res => {
+      if (cancelled) return;
+      link?.send({ type: 'rangeDone', ok: res.ok, max: res.max });
+      finishControllerRange();
+    });
+  };
+  tick();
+}
+function finishControllerRange() {
+  rangeCancel = null;
+  controllerStep('main');
+}
+$('controllerRangeSkip').onclick = () => {
+  rangeCancel?.();
+  link?.send({ type: 'rangeDone', ok: false, skipped: true });
+  finishControllerRange();
+};
 $('calibrate').onclick = calibrate;
 $('controllerCalibrate').onclick = calibrate;
 $('recalibrateSettings').onclick = () => {
+  rangeCancel?.();
   input.uncalibrate();
   document.body.classList.remove('settings-controller');
   $('controllerCalibrate').disabled = !input.sensor.receiving;
@@ -180,6 +250,7 @@ function startRun() {
   $('time').textContent = String(Math.ceil(game.state.time));
   $('speed').textContent = String(Math.round(game.state.speed));
   $('eventToast').classList.remove('show');
+  renderCombo(1, false);
   $('pauseOverlay').classList.remove('show');
   $('finishOverlay').classList.remove('show');
 }
@@ -214,17 +285,27 @@ $('finishMenu').onclick = stopToMenu;
 $('dismissRotate').onclick = () => $('rotateHint').classList.add('dismissed');
 
 let toastTimer = null, levelTimer = null;
+function renderCombo(mult, bump) {
+  const c = $('combo');
+  c.hidden = mult < 2;
+  c.textContent = '×' + mult;
+  if (bump) { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+}
+
 function showGateEvent(ev) {
   $('score').textContent = String(game.state.score);
   $('level').textContent = String(ev.level);
   const el = $('eventToast');
+  const prevMult = $('combo').hidden ? 1 : Number($('combo').textContent.replace('×', ''));
+  renderCombo(ev.multiplier, ev.multiplier > prevMult);
   $('eventPoints').textContent = ev.hit ? '+' + ev.points : '0';
-  $('eventLabel').textContent = ev.hit ? 'POORTJE GEHAALD!' : 'POORTJE GEMIST';
+  $('eventLabel').textContent = !ev.hit ? 'GEMIST · REEKS VOORBIJ' : (ev.perfect ? 'PERFECT!' : 'GEHAALD') + (ev.multiplier > 1 ? ' · ×' + ev.multiplier : '');
   el.classList.toggle('miss', !ev.hit);
+  el.classList.toggle('perfect', !!ev.perfect);
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 1050);
-  audio.gate(ev.hit);
+  if (ev.perfect) audio.perfect(); else audio.gate(ev.hit);
   if (ev.levelChange) {
     const lc = $('levelChange');
     const up = ev.levelChange > 0;
@@ -235,11 +316,25 @@ function showGateEvent(ev) {
   }
 }
 
+const RECORD_KEY = 'mountChefRecord';
 function showFinish(ev) {
+  const prev = load(RECORD_KEY, null);
+  const isRecord = ev.score > 0 && (!prev || ev.score > prev.score);
+  if (isRecord) save(RECORD_KEY, { score: ev.score, date: new Date().toISOString().slice(0, 10) });
+  const record = isRecord ? ev.score : (prev?.score || 0);
   $('finalScore').textContent = String(ev.score);
+  $('finalRecord').textContent = isRecord
+    ? (prev ? 'Vorig record: ' + prev.score : 'Je eerste record!')
+    : (record > 0 ? 'Record: ' + record + ' · nog ' + (record - ev.score) + ' te gaan' : 'Haal punten om je eerste record te zetten.');
+  $('finalGates').textContent = ev.hits + '/' + (ev.hits + ev.misses);
+  $('finalPerfect').textContent = String(ev.perfects);
+  $('finalStreak').textContent = String(ev.bestStreak);
   $('finalLevel').textContent = String(ev.level);
+  $('finishTitle').textContent = isRecord ? 'Nieuw record!' : 'Afdaling voltooid';
+  $('finishKicker').textContent = isRecord ? 'MOUNT CHEF · PERSOONLIJK RECORD' : 'MOUNT CHEF · RESULTAAT';
+  document.querySelector('.finish-card').classList.toggle('record', isRecord);
   $('finishOverlay').classList.add('show');
-  audio.finish();
+  if (isRecord) audio.record(); else audio.finish();
   if (role === 'tv') link?.send({ type: 'finished', score: ev.score, skill: ev.level });
 }
 
@@ -259,9 +354,9 @@ window.addEventListener('keydown', e => {
 
 // ---------- Tv-modus (dit scherm is de host) ----------
 function tvStep(id, done) {
-  const labels = { tvPhoneStep: '1. Telefoon verbonden', tvSensorStep: '2. Sensor verbonden', tvCalStep: '3. Sensor gekalibreerd' };
+  const labels = { tvPhoneStep: '1. Telefoon verbonden', tvSensorStep: '2. Sensor verbonden', tvCalStep: '3. Sensor gekalibreerd', tvRangeStep: '4. Kantelbereik gemeten' };
   $(id).textContent = labels[id] + ' ' + (done ? '✓' : '○');
-  if (done && id === 'tvCalStep') {
+  if (done && id === 'tvRangeStep') {
     clearTimeout(tvTitleTimer);
     tvTitleTimer = setTimeout(() => $('tvReady').classList.add('title-only'), 3000);
   }
@@ -311,7 +406,8 @@ function startTvPairing() {
         lastRemoteAt = Date.now();
         clearTimeout(tvTitleTimer);
         $('tvReady').classList.remove('title-only');
-        tvStep('tvPhoneStep', true); tvStep('tvSensorStep', false); tvStep('tvCalStep', false);
+        tvStep('tvPhoneStep', true); tvStep('tvSensorStep', false); tvStep('tvCalStep', false); tvStep('tvRangeStep', false);
+        $('tvRange').hidden = true;
         remoteTilt = { lr: 0, fb: 0 };
         show('tvReady');
       },
@@ -334,7 +430,21 @@ function onTvData(d) {
   switch (d.type) {
     case 'tilt': remoteTilt = { lr: Number(d.lr) || 0, fb: Number(d.fb) || 0 }; break;
     case 'sensor': tvStep('tvSensorStep', !!d.connected); break;
-    case 'calibrated': tvStep('tvSensorStep', true); tvStep('tvCalStep', true); break;
+    case 'calibrated':
+      tvStep('tvSensorStep', true); tvStep('tvCalStep', true); tvStep('tvRangeStep', false);
+      clearTimeout(tvTitleTimer); $('tvReady').classList.remove('title-only');
+      if (activeScreen() !== 'gameScreen') show('tvReady');
+      break;
+    case 'range':
+      $('tvRange').hidden = false;
+      if (d.phase === 'prep') { $('tvRangeText').textContent = `Stap op je board · meten begint over ${d.left}`; setMeter('tvRangeMeter', 'tvRangeMax', 0, 0); }
+      else { $('tvRangeText').textContent = 'Kantel rustig helemaal naar links en naar rechts'; setMeter('tvRangeMeter', 'tvRangeMax', Number(d.current) || 0, Number(d.max) || 0); }
+      break;
+    case 'rangeDone':
+      $('tvRange').hidden = true;
+      tvStep('tvRangeStep', true);
+      if (d.skipped) $('tvRangeStep').textContent = '4. Kantelbereik overgeslagen ✓';
+      break;
     case 'start': if (!game.state.running) enterGame(); break;
     case 'restart': enterGame(); break;
     case 'pause': pauseRun(); break;
@@ -355,6 +465,7 @@ let controllerState = 'ready';
 function controllerStep(step) {
   $('controllerConnectStep').hidden = step !== 'connect';
   $('controllerCalStep').hidden = step !== 'cal';
+  $('controllerRangeStep').hidden = step !== 'range';
   $('controllerMain').hidden = step !== 'main';
 }
 

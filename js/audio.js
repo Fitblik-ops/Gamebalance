@@ -105,6 +105,11 @@ export function createAudio() {
       if (good) { tone(660, 0.12, 'triangle', 0.07); tone(880, 0.18, 'triangle', 0.06, 0.10); }
       else tone(180, 0.20, 'sawtooth', 0.035);
     },
+    perfect() {
+      if (!soundOn) return;
+      tone(784, 0.10, 'triangle', 0.07); tone(988, 0.10, 'triangle', 0.065, 0.08); tone(1319, 0.22, 'triangle', 0.06, 0.16);
+    },
+    record() { tone(523, 0.14, 'triangle', 0.06); tone(659, 0.14, 'triangle', 0.06, 0.14); tone(784, 0.14, 'triangle', 0.06, 0.28); tone(1047, 0.4, 'triangle', 0.065, 0.42); },
     start() { tone(392, 0.12, 'triangle', 0.045); tone(523, 0.16, 'triangle', 0.05, 0.13); tone(659, 0.20, 'triangle', 0.055, 0.29); },
     finish() { tone(523, 0.18, 'triangle', 0.05); tone(392, 0.28, 'triangle', 0.05, 0.2); },
   };

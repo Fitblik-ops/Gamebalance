@@ -17,6 +17,15 @@ const players = {
     const gain = 0.9 + s.speed / 38;
     return { lr: Math.max(-1, Math.min(1, next.x / (4.7 * gain))), fb: 0.8 };
   },
+  // Een redelijke thuisspeler: kijkt pas vooruit als het poortje dichtbij is, stuurt met ruis, neutrale snelheid.
+  thuisspeler: (s, rng) => {
+    const next = s.gates.filter(g => !g.passed && g.z > -16).sort((a, b) => b.z - a.z)[0];
+    if (!next) return { lr: 0, fb: 0 };
+    const gain = 0.9 + s.speed / 38;
+    // Balansfout: langzaam slingeren rond het doel, zoals op een echt board.
+    const wobble = Math.sin(s.distance * 0.37) * 0.12 + Math.sin(s.distance * 0.11 + 1) * 0.08;
+    return { lr: Math.max(-1, Math.min(1, next.x / (4.7 * gain) + wobble)), fb: 0 };
+  },
   slordig: (s, rng) => {
     const p = players.perfect(s);
     return { lr: p.lr + (rng() - 0.5) * 0.35, fb: 0 };
@@ -39,21 +48,28 @@ function mulberry(seed) {
   };
 }
 
+const DELAYS = { thuisspeler: 0.35, slordig: 0.25 };
+
 const rows = [];
 for (const [name, play] of Object.entries(players)) {
-  let score = 0, hits = 0, gates = 0, level = 0;
+  let score = 0, hits = 0, gates = 0, level = 0, combo = 0;
   for (let r = 0; r < RUNS; r++) {
     const rng = mulberry(r + 1);
     const game = createGame(rng);
     game.start();
     let fin = null;
+    // Menselijke reactietijd: de invoer komt pas na `delay` seconden aan.
+    const delay = DELAYS[name] || 0;
+    const buffer = [];
     while (!fin) {
-      const ev = game.step(DT, play(game.state, rng));
+      buffer.push(play(game.state, rng));
+      const inp = buffer.length > delay / DT ? buffer.shift() : { lr: 0, fb: 0 };
+      const ev = game.step(DT, inp);
       fin = ev.find(e => e.type === 'finish');
     }
-    score += fin.score; hits += fin.hits; gates += fin.hits + fin.misses; level += fin.level;
+    score += fin.score; hits += fin.hits; gates += fin.hits + fin.misses; level += fin.level; combo += fin.bestStreak;
   }
-  rows.push({ speler: name, score: Math.round(score / RUNS), 'gehaald %': (hits / gates * 100).toFixed(1), poortjes: (gates / RUNS).toFixed(1), eindniveau: (level / RUNS).toFixed(2) });
+  rows.push({ speler: name, score: Math.round(score / RUNS), 'gehaald %': (hits / gates * 100).toFixed(1), poortjes: (gates / RUNS).toFixed(1), eindniveau: (level / RUNS).toFixed(2), 'beste combo': (combo / RUNS).toFixed(1) });
 }
 console.table(rows);
 const idle = rows.find(r => r.speler === 'stilstaan').score;

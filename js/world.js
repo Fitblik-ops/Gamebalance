@@ -71,21 +71,40 @@ export function createWorld(canvas) {
     blue.position.set(side * 7.08, 0.04, -58); scene.add(blue);
   }
 
-  // Groeven in de piste
+  // Groeven in de piste: periodiek, zodat ze naadloos mee kunnen schuiven.
+  const GROOVE_SEG = 4.7, GROOVE_PERIOD = GROOVE_SEG * 8;
+  const grooves = new THREE.Group();
   for (let i = 0; i < 13; i++) {
     const x = -5.7 + i * 0.95;
     const pts = [];
-    for (let j = 0; j <= 24; j++) pts.push(new THREE.Vector3(x + Math.sin(j * 0.43 + i) * 0.12, 0.012, -2 - j * 4.7));
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+    for (let j = 0; j <= 34; j++) pts.push(new THREE.Vector3(x + Math.sin(j * Math.PI / 4 + i) * 0.12, 0.012, 12 - j * GROOVE_SEG));
+    grooves.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
       new THREE.LineBasicMaterial({ color: i % 3 === 0 ? 0xd1e7f0 : 0xe5f2f7, transparent: true, opacity: 0.72 })));
+  }
+  scene.add(grooves);
+
+  // Pistemarkeringen langs de rand: het sterkste signaal voor snelheid.
+  const STAKE_GAP = 8, STAKES = 18;
+  const stakeGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.1, 6);
+  const stakeMats = [new THREE.MeshStandardMaterial({ color: 0xff8a3d, roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: 0x2b6cb0, roughness: 0.6 })];
+  const stakes = [];
+  for (let i = 0; i < STAKES; i++) {
+    for (const s of [-1, 1]) {
+      const m = new THREE.Mesh(stakeGeo, stakeMats[i % 2]);
+      m.position.set(s * 6.75, 0.55, 10 - i * STAKE_GAP);
+      m.userData.baseZ = 10 - i * STAKE_GAP;
+      scene.add(m); stakes.push(m);
+    }
   }
 
   // Bomen
   const trunkGeo = new THREE.CylinderGeometry(0.09, 0.15, 1.15, 6);
   const tierGeo = [0, 1, 2].map(k => new THREE.ConeGeometry(0.92 - k * 0.17, 1.55 - k * 0.18, 7));
   const tierSnowGeo = [0, 1, 2].map(k => new THREE.ConeGeometry(0.56 - k * 0.1, 0.42, 7));
-  for (let i = 0; i < 32; i++) {
-    const z = -5 - i * 4.4;
+  const TREE_ROWS = 34, TREE_GAP = 4.4, TREE_SPAN = TREE_ROWS * TREE_GAP;
+  const trees = [];
+  for (let i = 0; i < TREE_ROWS; i++) {
+    const z = 10 - i * TREE_GAP;
     for (const side of [-1, 1]) {
       const tree = new THREE.Group();
       const trunk = new THREE.Mesh(trunkGeo, M.trunk); trunk.position.y = 0.55; tree.add(trunk);
@@ -95,7 +114,8 @@ export function createWorld(canvas) {
       }
       tree.position.set(side * (8.1 + (i % 4) * 0.75), 0, z);
       tree.rotation.y = (i % 5) * 0.16;
-      scene.add(tree);
+      tree.userData.baseZ = z;
+      scene.add(tree); trees.push(tree);
     }
   }
 
@@ -132,13 +152,16 @@ export function createWorld(canvas) {
     const g = new THREE.Group();
     const left = new THREE.Mesh(poleGeo, M.poleRed); left.position.set(-GATES.poleHalfWidth, 0.85, 0); g.add(left);
     const right = new THREE.Mesh(poleGeo, M.poleBlue); right.position.set(GATES.poleHalfWidth, 0.85, 0); g.add(right);
-    const bar = new THREE.Mesh(barGeo, M.bar); bar.position.y = 1.65; g.add(bar);
+    const bar = new THREE.Mesh(barGeo, M.bar.clone()); bar.position.y = 1.65; g.add(bar);
+    g.userData.bar = bar;
     const flag = new THREE.Mesh(flagGeo, M.flag); flag.position.z = 0.07; g.add(flag);
     const base = new THREE.Mesh(baseGeo, M.gateBase); base.position.set(-GATES.poleHalfWidth, 0.05, 0); g.add(base);
     scene.add(g);
     return g;
   }
   const gateMeshes = [];
+  const RESULT_COLORS = { hit: 0x4ade80, perfect: 0xffcf78, miss: 0xef4444 };
+  const wrap = (z, lo, hi) => { const span = hi - lo; return lo + ((((z - lo) % span) + span) % span); };
 
   // Sneeuwvlokken
   const FLAKES = 150;
@@ -165,7 +188,27 @@ export function createWorld(canvas) {
   // Zet de wereld in lijn met de spelstaat en tekent één frame.
   function render(state, dt, now) {
     while (gateMeshes.length < state.gates.length) gateMeshes.push(makeGate());
-    state.gates.forEach((g, i) => gateMeshes[i].position.set(g.x, 0, g.z));
+    state.gates.forEach((g, i) => {
+      const mesh = gateMeshes[i];
+      mesh.position.set(g.x, 0, g.z);
+      // Kleur en 'pop' na beoordeling: groen gehaald, goud perfect, rood gemist.
+      const bar = mesh.userData.bar;
+      const since = state.distance - g.resultAt;
+      if (g.result && since < 6) {
+        bar.material.color.setHex(RESULT_COLORS[g.result]);
+        const pop = g.result === 'miss' ? 1 : 1 + Math.max(0, 0.35 - since * 0.12);
+        mesh.scale.set(pop, pop, pop);
+      } else {
+        bar.material.color.setHex(0xffffff);
+        mesh.scale.set(1, 1, 1);
+      }
+    });
+
+    // Decor schuift mee met de afgelegde afstand.
+    const d = state.distance;
+    for (const t of trees) t.position.z = wrap(t.userData.baseZ + d, 12 - TREE_SPAN, 12);
+    for (const m of stakes) m.position.z = wrap(m.userData.baseZ + d, 12 - STAKES * STAKE_GAP, 12);
+    grooves.position.z = d % GROOVE_PERIOD;
 
     board.position.set(state.boardX, 0, 3);
     board.rotation.set(state.pitch, 0, state.roll);
