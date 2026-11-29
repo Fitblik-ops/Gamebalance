@@ -149,7 +149,9 @@ export function createGame(rng = Math.random) {
     const lr = clamp(input.lr || 0, -1, 1);
     const fb = clamp(input.fb || 0, -1, 1);
 
-    const targetSpeed = state.practice ? PRACTICE.speed : state.easy ? SPEED.base : SPEED.base + clamp(fb, -SPEED.fbClamp, SPEED.fbClamp) * SPEED.fbRange;
+    // Snelheid groeit met je niveau (en zakt weer mee terug); voor/achter verschuift dat maar een beetje.
+    const levelSpeed = lerp(SPEED.base, SPEED.baseEnd, progress());
+    const targetSpeed = state.practice ? PRACTICE.speed : state.easy ? levelSpeed : levelSpeed + clamp(fb, -SPEED.fbClamp, SPEED.fbClamp) * SPEED.fbRange;
     state.speed += (targetSpeed - state.speed) * Math.min(1, dt * SPEED.response);
 
     let targetX = clamp(lr * STEER.range, -PISTE.halfWidth, PISTE.halfWidth);

@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.10.0';
+export const VERSION = '2.11.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -17,7 +17,7 @@ export const GATES = {
   recycleZ: 8,         // hier wordt een poortje naar achteren verplaatst
   // Afstand tussen poortjes (wereld-eenheden), korter naarmate het niveau stijgt
   gapStart: 26,
-  gapEnd: 9,
+  gapEnd: 12,
   // Hoe ver poortjes uit het midden mogen staan, breder naarmate het niveau stijgt
   ampStart: 1.6,
   ampEnd: 5.0,
@@ -53,8 +53,9 @@ export const PISTE = {
 };
 
 export const SPEED = {
-  base: 30,         // km/u in neutrale stand
-  fbRange: 18,      // km/u erbij of eraf bij volledig voor- of achterover
+  base: 28,         // km/u in neutrale stand op niveau 1
+  baseEnd: 42,      // km/u in neutrale stand op niveau 10: hoe beter je rijdt, hoe sneller
+  fbRange: 5,       // km/u erbij of eraf bij volledig voor- of achterover (bewust klein)
   fbClamp: 0.8,     // maximale invloed van voor/achter
   response: 1.15,   // hoe snel de snelheid naar het doel gaat
   worldScale: 0.34, // km/u naar wereld-eenheden per seconde

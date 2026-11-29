@@ -51,7 +51,7 @@ export function createWorld(canvas) {
   const glowTex = new THREE.CanvasTexture(glow); glowTex.colorSpace = THREE.SRGBColorSpace;
   const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, fog: false, depthWrite: false, transparent: true }));
   sunSprite.scale.set(70, 70, 1);
-  sunSprite.position.set(-34, 62, -240);
+  sunSprite.position.set(-34, 92, -240);
   sunSprite.renderOrder = 0;
   scene.add(sunSprite);
 
@@ -94,14 +94,6 @@ export function createWorld(canvas) {
   snow.position.set(0, -0.05, -58);
   snow.receiveShadow = true;
   scene.add(snow);
-  const powder = new THREE.MeshStandardMaterial({ color: 0xe6f0f7, roughness: 1, map: powderTex });
-  for (const side of [-1, 1]) {
-    const off = new THREE.Mesh(new THREE.PlaneGeometry(40, 190, 1, 1), powder);
-    off.rotation.x = -Math.PI / 2;
-    off.position.set(side * (7.3 + 20), -0.04, -58);
-    off.receiveShadow = true;
-    scene.add(off);
-  }
 
   // Bergen: grillige low-poly pieken met rots onder en sneeuw boven, in één mesh (geen losse kap).
   function rand(seed) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
@@ -139,21 +131,89 @@ export function createWorld(canvas) {
     m.rotation.y = i * 0.7;
     scene.add(m);
   }
-  for (let i = 0; i < 15; i++) {
-    const z = -12 - i * 9;
-    mountain(-19 - (i % 3) * 2, z, 10, 16 + (i % 4) * 4, 10, i);
-    mountain(19 + (i % 2) * 2, z - 3, 11, 18 + (i % 5) * 3, 11, i + 2);
+  // Berghellingen langs de piste: één doorlopend terrein per kant in plaats van losse kegels.
+  // Vlak bij de piste golvende poedersneeuw, verderop stijgend naar grillige toppen. Rots waar het
+  // te steil is voor sneeuw.
+  function hash(x, y) { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); }
+  function vnoise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   }
-  // Verre bergketen in nevelige tinten, achter het dal: geeft diepte.
-  const farMat = new THREE.MeshBasicMaterial({ color: 0x9fbdd3, fog: false });
-  const farSnow = new THREE.MeshBasicMaterial({ color: 0xe6f1f7, fog: false });
-  for (let i = 0; i < 11; i++) {
-    const x = -110 + i * 22 + (i % 3) * 5;
-    const h = 38 + ((i * 37) % 5) * 9;
-    const far = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 7), farMat);
-    far.scale.set(22, h, 14); far.position.set(x, h / 2 - 3, -205); scene.add(far);
-    const top = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 7), farSnow);
-    top.scale.set(22 * 0.3, h * 0.3, 14 * 0.3); top.position.set(x, h - h * 0.15 - 3 + 0.01, -205 + 0.5); scene.add(top);
+  function fbm(x, y) { let s = 0, amp = 0.5, f = 1; for (let o = 0; o < 5; o++) { s += amp * vnoise(x * f, y * f); f *= 2.03; amp *= 0.5; } return s; }
+  const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  const SNOW_C = new THREE.Color(0xf3f8fc), SNOW_SHADE = new THREE.Color(0xc9dcea), ROCK_C = new THREE.Color(0x5a6f82), ROCK_D = new THREE.Color(0x3f5164);
+  for (const side of [-1, 1]) {
+    const W = 75, L = 230;
+    const geo = new THREE.PlaneGeometry(W, L, 90, 140);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const lx = pos.getX(i) + W / 2;          // afstand vanaf de pisterand
+      const z = pos.getZ(i) - 95;
+      const n = fbm(lx * 0.045 + (side > 0 ? 40 : 0), z * 0.035);
+      const ridge = 1 - Math.abs(fbm(lx * 0.03 + 7, z * 0.022 + (side > 0 ? 13 : 0)) * 2 - 1);
+      let h = smooth(4, 45, lx) * (6 + n * 26 + ridge * ridge * 22);
+      h += smooth(0.5, 3, lx) * (vnoise(lx * 0.5, z * 0.5) - 0.5) * 0.6; // golvende poedersneeuw
+      pos.setY(i, h);
+    }
+    geo.computeVertexNormals();
+    const nrm = geo.attributes.normal;
+    for (let i = 0; i < pos.count; i++) {
+      const h = pos.getY(i), slope = 1 - nrm.getY(i);
+      const rocky = smooth(0.32, 0.5, slope + (hash(i, 3) - 0.5) * 0.12) * smooth(2, 6, h);
+      const c = SNOW_C.clone().lerp(SNOW_SHADE, Math.min(1, slope * 1.6));
+      c.lerp(hash(i, 9) > 0.5 ? ROCK_C : ROCK_D, rocky);
+      c.toArray(colors, i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+    terrain.position.set(side * (7.5 + W / 2), -0.03, -95);
+    if (side < 0) terrain.scale.x = -1;
+    terrain.receiveShadow = true;
+    scene.add(terrain);
+  }
+  // Wolken: zachte slierten hoog in de lucht, die heel langzaam drijven.
+  const cloudCanvas = document.createElement('canvas'); cloudCanvas.width = 256; cloudCanvas.height = 128;
+  const cc = cloudCanvas.getContext('2d');
+  for (let i = 0; i < 26; i++) {
+    const x = 40 + Math.random() * 176, y = 50 + Math.random() * 40, r = 18 + Math.random() * 30;
+    const g = cc.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    cc.fillStyle = g; cc.fillRect(0, 0, 256, 128);
+  }
+  const cloudTex = new THREE.CanvasTexture(cloudCanvas); cloudTex.colorSpace = THREE.SRGBColorSpace;
+  const clouds = [];
+  for (let i = 0; i < 7; i++) {
+    const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, fog: false, transparent: true, depthWrite: false, opacity: 0.55 + Math.random() * 0.3 }));
+    const w = 60 + Math.random() * 50;
+    c.scale.set(w, w * 0.32, 1);
+    c.position.set(-150 + i * 50 + Math.random() * 20, 55 + Math.random() * 30, -230 - Math.random() * 20);
+    scene.add(c); clouds.push(c);
+  }
+  // Verre bergketen aan het eind van het dal: zelfde terrein-techniek, nevelig blauw en met sneeuwtoppen.
+  {
+    const geo = new THREE.PlaneGeometry(520, 80, 160, 24);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    const haze = new THREE.Color(0xa9c6db), rock = new THREE.Color(0x6f8ea8), snowTop = new THREE.Color(0xeef5fa);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const depth = smooth(40, -40, z); // achterste rij het hoogst
+      const ridge = 1 - Math.abs(fbm(x * 0.012 + 3, z * 0.02) * 2 - 1);
+      const h = (20 + ridge * ridge * 70 + fbm(x * 0.03, z * 0.05) * 25) * depth;
+      pos.setY(i, h);
+      const c = rock.clone().lerp(snowTop, smooth(35, 60, h + (hash(i, 1) - 0.5) * 10)).lerp(haze, 0.35);
+      c.toArray(colors, i * 3);
+    }
+    geo.computeVertexNormals();
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const far = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false }));
+    far.position.set(0, -6, -250);
+    scene.add(far);
   }
 
   // Pisteranden
@@ -192,8 +252,8 @@ export function createWorld(canvas) {
 
   // Bomen
   const trunkGeo = new THREE.CylinderGeometry(0.09, 0.15, 1.15, 6);
-  const tierGeo = [0, 1, 2].map(k => new THREE.ConeGeometry(0.92 - k * 0.17, 1.55 - k * 0.18, 7));
-  const tierSnowGeo = [0, 1, 2].map(k => new THREE.ConeGeometry(0.56 - k * 0.1, 0.42, 7));
+  const tierGeo = [0, 1, 2, 3].map(k => new THREE.ConeGeometry(0.95 - k * 0.2, 1.4 - k * 0.2, 9));
+  const tierSnowGeo = [0, 1, 2, 3].map(k => new THREE.ConeGeometry(0.6 - k * 0.12, 0.36, 9));
   const TREE_ROWS = 34, TREE_GAP = 4.4, TREE_SPAN = TREE_ROWS * TREE_GAP;
   const trees = [];
   for (let i = 0; i < TREE_ROWS; i++) {
@@ -201,9 +261,9 @@ export function createWorld(canvas) {
     for (const side of [-1, 1]) {
       const tree = new THREE.Group();
       const trunk = new THREE.Mesh(trunkGeo, M.trunk); trunk.position.y = 0.55; tree.add(trunk);
-      for (let k = 0; k < 3; k++) {
-        const cone = new THREE.Mesh(tierGeo[k], M.leaves[k]); cone.position.y = 1.05 + k * 0.53; tree.add(cone);
-        const cap = new THREE.Mesh(tierSnowGeo[k], M.treeSnow); cap.position.set(0, 1.55 + k * 0.53, 0.015); tree.add(cap);
+      for (let k = 0; k < 4; k++) {
+        const cone = new THREE.Mesh(tierGeo[k], M.leaves[k % 3]); cone.position.y = 1.0 + k * 0.5; tree.add(cone);
+        const cap = new THREE.Mesh(tierSnowGeo[k], M.treeSnow); cap.position.set(0, 1.42 + k * 0.5, 0.015); tree.add(cap);
       }
       tree.position.set(side * (8.1 + (i % 4) * 0.75 + ((i * 7) % 3) * 0.4), 0, z);
       tree.rotation.y = (i % 5) * 0.16;
@@ -306,29 +366,36 @@ export function createWorld(canvas) {
     trailGeo.attributes.position.needsUpdate = true;
   }
 
-  // Bochten: het board draait in de rijrichting en gaat op de kant. De kok staat regular
-  // (borst naar rechts): naar rechts is een frontside-bocht (op de tenen, naar voren leunen),
-  // naar links backside (op de hielen, door de knieën en naar achteren).
-  let vxSm = 0, axSm = 0, prevX = 0, yawSm = 0, leanSm = 0;
+  // Bochten zoals een echte snowboarder: je staat op één kant (frontside = tenen, backside = hielen)
+  // en wisselt pas van kant als je duidelijk de andere kant op wilt, en dan in een rustige
+  // overgang via een vlak board. Geen gewiebel bij elke kleine stuurcorrectie.
+  // De kok staat regular (borst naar rechts): naar rechts is frontside, naar links backside.
+  const CARVE = { switchSpeed: 1.1, holdSeconds: 0.3, transition: 0.55, maxLean: 0.42, maxYaw: 0.7 };
+  let vxSm = 0, prevX = 0, yawSm = 0, edge = 1, edgePos = 1, wantFor = 0, edgeFrom = 1, edgeT = 1;
   function updateCarve(state, dt) {
     if (dt <= 0) return;
     const vx = (state.boardX - prevX) / dt; prevX = state.boardX;
-    const k = Math.min(1, dt * 8);
-    const ax = (vx - vxSm) / dt;
-    vxSm += (vx - vxSm) * k;
-    axSm += (ax - axSm) * Math.min(1, dt * 5);
+    vxSm += (vx - vxSm) * Math.min(1, dt * 3);
+    // Welke kant wil de rijder op? Pas wisselen als dat even duidelijk zo blijft.
+    const want = Math.abs(vxSm) > CARVE.switchSpeed ? Math.sign(vxSm) : edge;
+    wantFor = want !== edge ? wantFor + dt : 0;
+    if (wantFor >= CARVE.holdSeconds) { edgeFrom = edgePos; edge = want; edgeT = 0; wantFor = 0; }
+    if (edgeT < 1) {
+      edgeT = Math.min(1, edgeT + dt / CARVE.transition);
+      const e = edgeT * edgeT * (3 - 2 * edgeT); // zacht in en uit
+      edgePos = edgeFrom + (edge - edgeFrom) * e;
+    }
+    // Hoe ver op de kant: meer bij een snellere bocht, altijd een beetje (een snowboard rijdt nooit vlak).
+    const depth = 0.12 + Math.min(1, Math.abs(vxSm) / 6) * (CARVE.maxLean - 0.12);
+    const lean = edgePos * depth;
     const fwd = Math.max(4, state.speed * SPEED.worldScale);
-    const yaw = Math.max(-0.85, Math.min(0.85, -Math.atan2(vxSm, fwd) * 1.6));
-    const lean = Math.max(-0.5, Math.min(0.5, vxSm * 0.05 + axSm * 0.018));
-    yawSm += (yaw - yawSm) * Math.min(1, dt * 7);
-    leanSm += (lean - leanSm) * Math.min(1, dt * 7);
+    const yaw = Math.max(-CARVE.maxYaw, Math.min(CARVE.maxYaw, -Math.atan2(vxSm, fwd) * 1.3));
+    yawSm += (yaw - yawSm) * Math.min(1, dt * 2.5);
     board.rotation.order = 'YXZ';
-    board.rotation.set(state.pitch, yawSm, -leanSm + state.roll * 0.25);
-    // Frontside (lean > 0): rechtop over de tenen. Backside (lean < 0): dieper door de knieën.
-    const squat = leanSm < 0 ? -leanSm * 0.5 : leanSm * 0.18;
+    board.rotation.set(state.pitch * 0.5, yawSm, -lean);
+    // Frontside: rechtop over de tenen. Backside: dieper door de knieën.
+    const squat = lean < 0 ? -lean * 0.55 : lean * 0.15;
     chef.position.y = -squat * 0.5;
-    chef.rotation.x = 0;
-    chef.rotation.z = 0;
     chef.scale.set(0.95, 0.95 * (1 - squat * 0.35), 0.95);
   }
 
@@ -489,6 +556,7 @@ export function createWorld(canvas) {
 
   function render(state, dt, now, emojiFor = () => null) {
     updateParticles(state, dt);
+    for (const c of clouds) { c.position.x += dt * 0.6; if (c.position.x > 200) c.position.x = -200; }
     while (gateMeshes.length < state.gates.length) gateMeshes.push(makeGate());
     state.gates.forEach((g, i) => {
       const mesh = gateMeshes[i];

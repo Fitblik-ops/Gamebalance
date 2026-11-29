@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.11.0 – Echte berghellingen, rustige bochten, snelheid per niveau (2026-11-29)
+
+- Graphics: de losse kegelbergen zijn vervangen door doorlopende berghellingen langs de piste, met golvende poedersneeuw, sneeuw op de vlakke stukken en rots waar het te steil is. Aan het eind van het dal ligt een nevelige bergketen met sneeuwtoppen. Wolken drijven langzaam door de lucht. Bomen hebben vier lagen takken.
+- Bochten: geen wiebelpop meer. De rijder blijft op één kant staan en wisselt pas van frontside naar backside (of andersom) als hij duidelijk een tijdje (0,3 s) de andere kant op stuurt. De wissel zelf duurt ruim een halve seconde, via een vlak board. Het board draait rustiger mee.
+- Snelheid groeit met je niveau: van 28 km/u op niveau 1 tot 42 km/u op niveau 10, en zakt weer mee als je niveau daalt. Voor/achter leunen geeft nog maar ±5 km/u (was ±18). Op hoge niveaus liggen de ingrediënten iets verder uit elkaar (12 in plaats van 9), zodat het bij die snelheid te doen blijft.
+- Menu's: de grote berg heeft nu een koksmuts als top (naar Stephans schets), en de kleinere toppen hebben kleine mutsjes.
+
 ## 2.10.0 – Realistischer, bochten en standaard 12° (2026-11-28)
 
 - Kantelbereik staat standaard op 12° in alle richtingen: na kalibreren ga je direct naar de bediening. Meten kan nog via 'Meer' → 'Kantelbereik meten' in het tv-menu. De instelling heet nu 'Volle uitslag bij …°' en betekent precies dat. Bestaande instellingen worden eenmalig teruggezet op het profiel.
