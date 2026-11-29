@@ -1,5 +1,5 @@
 // Mount Chef – opstart en schermflow. Verbindt invoer, spel, wereld, audio en koppeling.
-import { NET, PRESENCE, GAME, INPUT, START_LEVEL } from './config.js';
+import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS } from './config.js';
 import { createPresence } from './presence.js';
 import { createTiltMenu } from './tiltmenu.js';
 import { createKitchen, pickRecipe, loadCookbook, loadDishBest, saveDishScore, dishList, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
@@ -59,6 +59,7 @@ function showDishBanner(text) {
 
 // Rol van dit apparaat: null (lokaal), 'tv' (groot scherm) of 'controller' (telefoon).
 let role = null;
+let localGame = false; // 'Alleen hier': dit apparaat is scherm én besturing, met het game-hoofdmenu
 let link = null;          // actieve PeerJS-koppeling
 let lastRemoteAt = 0;
 let remoteTilt = { lr: 0, fb: 0 };
@@ -71,6 +72,9 @@ let tvTitleTimer = null;
 function show(id) {
   for (const s of SCREENS) $(s).classList.toggle('active', s === id);
   document.body.classList.toggle('tv-mode', role === 'tv');
+  if (id === 'home') localGame = false;
+  document.body.classList.toggle('local-mode', localGame);
+  if (role !== 'controller') document.body.classList.toggle('control-keyboard', input.settings.control === 'keyboard');
   document.body.classList.toggle('in-game', id === 'gameScreen');
   if (id !== 'gameScreen') menuMusic();
   if (id === 'home') hostFromHome();
@@ -105,24 +109,68 @@ const SLIDERS = { lrSens: v => v.toFixed(1) + '×', fbSens: v => v.toFixed(1) + 
 const LABELS = { lrSens: 'lrVal', fbSens: 'fbVal', dead: 'deadVal', smooth: 'smoothVal', maxTilt: 'maxVal', maxTiltFB: 'maxFBVal' };
 const CHECKS = ['invertLR', 'invertFB', 'swapAxes'];
 
+const KEY_NAMES = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'Spatie', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', Enter: 'Enter' };
+const keyName = code => KEY_NAMES[code] || code.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ');
+let capturingKey = null;
+
+// Niveau: super easy, easy, normal, pro of aangepast (alleen dan zie je de schuiven).
+const currentLevel = () => (superEasy() ? 'supereasy' : (PRESETS[input.preset] ? input.preset : 'custom'));
+
 function renderSettings() {
   for (const [k, fmt] of Object.entries(SLIDERS)) {
     $(k).value = input.settings[k];
     $(LABELS[k]).textContent = fmt(Number(input.settings[k]));
   }
   for (const k of CHECKS) $(k).checked = !!input.settings[k];
-  document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('selected', b.dataset.preset === input.preset));
+  const level = currentLevel();
+  document.querySelectorAll('[data-level]').forEach(b => b.classList.toggle('selected', b.dataset.level === level));
+  document.body.classList.toggle('level-custom', level === 'custom');
+  // Op de telefoon-controller is de sensor altijd de besturing.
+  const control = role === 'controller' ? 'sensor' : input.settings.control;
+  document.querySelectorAll('[data-control]').forEach(b => b.classList.toggle('selected', b.dataset.control === control));
+  document.body.classList.toggle('control-keyboard', control === 'keyboard');
+  document.querySelectorAll('[data-key]').forEach(b => {
+    const d = b.dataset.key;
+    b.classList.toggle('capturing', capturingKey === d);
+    b.querySelector('b').textContent = capturingKey === d ? 'druk een toets…' : keyName(input.settings.keys[d]);
+  });
+  renderSensor();
 }
-for (const k of Object.keys(SLIDERS)) $(k).addEventListener('input', e => { input.setSetting(k, Number(e.target.value)); renderSettings(); });
+// Verbind-knop alleen zolang er geen sensordata is; daarna de live cirkel en kalibreren.
+function renderSensor() {
+  const on = input.sensor.receiving;
+  $('connect').hidden = on;
+  $('sensorLive').hidden = !on;
+}
+for (const k of Object.keys(SLIDERS)) $(k).addEventListener('input', e => { input.setSetting(k, Number(e.target.value)); input.setCustom(); renderSettings(); });
 for (const k of CHECKS) $(k).addEventListener('change', e => input.setSetting(k, e.target.checked));
-document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => { input.applyPreset(b.dataset.preset); renderSettings(); }));
-renderSettings();
+document.querySelectorAll('[data-level]').forEach(b => b.addEventListener('click', () => {
+  const lvl = b.dataset.level;
+  if (lvl === 'custom') input.setCustom();
+  else input.applyPreset(lvl === 'supereasy' ? 'easy' : lvl);
+  setSuperEasy(lvl === 'supereasy');
+  renderSettings();
+}));
+document.querySelectorAll('[data-control]').forEach(b => b.addEventListener('click', () => {
+  input.setControl(b.dataset.control);
+  if (b.dataset.control === 'sensor' && !input.sensor.receiving) connectSensor();
+  renderSettings();
+}));
+document.querySelectorAll('[data-key]').forEach(b => b.addEventListener('click', () => {
+  capturingKey = b.dataset.key;
+  renderSettings();
+  input.captureKey(code => {
+    if (code) input.setKey(capturingKey, code);
+    capturingKey = null;
+    renderSettings();
+  });
+}));
 
 function openSettings() {
   const ctrl = role === 'controller';
   document.body.classList.toggle('settings-controller', ctrl);
   $('settingsTitle').textContent = ctrl ? '⚙ Sensorinstellingen' : '⚙ Instellingen';
-  $('backHome').textContent = ctrl ? 'TERUG NAAR BEDIENING' : 'TERUG';
+  sensorStatus('');
   renderSettings();
   show('settings');
 }
@@ -130,7 +178,9 @@ $('openSettings').onclick = openSettings;
 $('controllerSettings').onclick = openSettings;
 $('backHome').onclick = () => {
   document.body.classList.remove('settings-controller');
-  show(role === 'controller' ? 'controllerScreen' : 'home');
+  if (role === 'controller') show('controllerScreen');
+  else if (localGame) toBoardMenu();
+  else show('home');
 };
 
 // ---------- Sensor ----------
@@ -139,40 +189,42 @@ function sensorStatus(t) { $('sensorStatus').textContent = t; }
 async function connectSensor() {
   try {
     await input.connectSensor();
-    sensorStatus('Sensor zoekt verbinding…');
-    setTimeout(() => { if (!input.sensor.receiving) sensorStatus('Geen sensordata. Controleer toestemming en probeer opnieuw.'); }, 5000);
+    setTimeout(() => {
+      if (!input.sensor.receiving && activeScreen() === 'settings') sensorStatus('Geen sensordata. Dit apparaat heeft misschien geen bewegingssensor.');
+    }, 4000);
   } catch (e) {
     sensorStatus('Sensorfout: ' + e.message);
     if (role === 'controller') $('controllerConnectStatus').textContent = 'Sensorfout: ' + e.message;
   }
 }
 $('connect').onclick = connectSensor;
+// Waar geen toestemming nodig is (Android), zetten we de sensor zelf aan: dan hoef je niets te kiezen.
+function autoConnectSensor() {
+  const needsTap = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+  if (!needsTap && !input.sensor.listening) connectSensor();
+}
 $('controllerConnect').onclick = connectSensor;
 
+// Zodra de sensor data geeft, zijn we klaar: kalibreren slaan we over (kan later in de instellingen).
 input.onSensorData(({ first }) => {
   if (!first) return;
-  $('calibrate').disabled = false;
-  $('measureRange').disabled = false;
-  sensorStatus('Sensor ✓ · Leg je telefoon plat en kalibreer.');
-  if (role === 'controller') {
-    $('controllerCalibrate').disabled = false;
-    $('controllerCalStatus').textContent = 'Sensor ✓';
-    controllerStep(input.sensor.calibrated ? 'main' : 'cal');
-    link?.send({ type: 'sensor', connected: true });
-  }
+  input.autoCalibrate();
+  sensorStatus('');
+  renderSensor();
+  if (role === 'controller') controllerReady();
 });
+function controllerReady() {
+  controllerStep('main');
+  link?.send({ type: 'sensor', connected: true });
+  link?.send({ type: 'calibrated', done: true });
+  // Kantelbereik staat standaard op 12°; meten kan later via 'Meer' in het tv-menu.
+  link?.send({ type: 'rangeDone', ok: true, standard: true });
+}
 
 function calibrate() {
   if (!input.calibrate()) { sensorStatus('Verbind eerst de sensor.'); return; }
   sensorStatus('Gekalibreerd ✓');
-  $('calibrationSaved').textContent = '';
-  if (role === 'controller') {
-    show('controllerScreen');
-    link?.send({ type: 'calibrated', done: true });
-    // Kantelbereik staat standaard op 12°; meten kan later via 'Meer' in het tv-menu.
-    link?.send({ type: 'rangeDone', ok: true, standard: true });
-    controllerStep('main');
-  }
+  if (role === 'controller') link?.send({ type: 'calibrated', done: true });
 }
 
 // ---------- Kantelbereik meten ----------
@@ -199,11 +251,13 @@ $('measureRange').onclick = async () => {
   if (rangeBusy || !input.sensor.receiving) return;
   rangeBusy = true;
   $('measureRange').disabled = true;
+  $('rangeMeterBox').hidden = false;
   $('rangeStatus').textContent = 'Kantel steeds 5 seconden rustig: links, rechts, voor, achter…';
   const res = await input.measureRange(({ side, current, max }) => { $('rangeStatus').textContent = 'Kantel nu rustig naar ' + SIDE_WORD[side] + '…'; setMeter('rangeMeter', 'rangeMeterMax', current, max); });
   $('rangeStatus').textContent = res.ok
     ? rangeSummary(res)
     : 'Te weinig beweging gemeten. Probeer het opnieuw en kantel verder.';
+  $('rangeMeterBox').hidden = true;
   renderSettings();
   $('measureRange').disabled = false;
   rangeBusy = false;
@@ -302,16 +356,6 @@ $('controllerRangeSkip').onclick = () => {
   finishControllerRange();
 };
 $('calibrate').onclick = calibrate;
-$('controllerCalibrate').onclick = calibrate;
-$('recalibrateSettings').onclick = () => {
-  rangeCancel?.();
-  input.uncalibrate();
-  document.body.classList.remove('settings-controller');
-  $('controllerCalibrate').disabled = !input.sensor.receiving;
-  $('controllerCalStatus').textContent = 'Leg je telefoon horizontaal en leg een nieuwe kalibratie vast.';
-  controllerStep('cal');
-  show('controllerScreen');
-};
 
 // ---------- Audio ----------
 function renderAudioButtons() {
@@ -369,7 +413,7 @@ function setPhase(p) {
 // Handsfree werkt op de tv zodra de telefoon klaar is, en lokaal als de sensor gekalibreerd is.
 function handsfreeActive() {
   if (role === 'tv') return tvHandsfreeReady;
-  if (role === null) return input.sensor.receiving && input.sensor.calibrated;
+  if (role === null) return input.settings.control === 'sensor' && input.sensor.receiving && input.sensor.calibrated;
   return false;
 }
 
@@ -544,6 +588,7 @@ function stopToMenu() {
   $('finishOverlay').classList.remove('show');
   setPhase('idle');
   chosenRecipe = null;
+  if (localGame) { toBoardMenu(); return; }
   show('home');
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch { /* */ }
 }
@@ -562,16 +607,26 @@ function toBoardMenu() {
   setPhase('idle');
   chosenRecipe = null;
   tvMore = false;
-  if (role === 'tv') { show('tvReady'); $('tvReady').classList.add('title-only'); }
+  if (role === 'tv' || localGame) { show('tvReady'); $('tvReady').classList.add('title-only'); }
   else show('home');
 }
 
 // Welke keuzes er op dit moment met het board te maken zijn. Tijdens een afdaling: geen.
 function menuOptions() {
-  if (!handsfreeActive()) return null;
+  // Lokaal werkt het menu ook met toetsen (vasthouden) of door te klikken.
+  if (!handsfreeActive() && !localGame) return null;
   const scr = activeScreen();
   const music = [audio.musicOn ? 'Muziek uit' : 'Muziek aan', () => audio.setMusic(!audio.musicOn)];
-  if (role === 'tv' && scr === 'tvReady' && phase === 'idle' && !rangeOnTv) {
+  const host = role === 'tv' || localGame;
+  if (localGame && scr === 'tvReady' && phase === 'idle' && tvMore) {
+    return {
+      up: ['Uitleg', () => show('help')],
+      left: ['Instellingen', () => { tvMore = false; openSettings(); }],
+      right: music,
+      down: ['Terug', () => { tvMore = false; }],
+    };
+  }
+  if (host && scr === 'tvReady' && phase === 'idle' && !rangeOnTv) {
     if (tvMore) {
       return {
         up: ['Uitleg', () => show('help')],
@@ -587,8 +642,8 @@ function menuOptions() {
       down: ['Meer', () => { tvMore = true; }],
     };
   }
-  if (role === 'tv' && scr === 'help') return { down: ['Terug', () => show('tvReady')] };
-  if (role === 'tv' && scr === 'cookbook') {
+  if (host && scr === 'help') return { down: ['Terug', () => show('tvReady')] };
+  if (host && scr === 'cookbook') {
     const d = dishes[cbIndex];
     return {
       left: ['Vorige', () => moveCookbook(-1)],
@@ -615,7 +670,21 @@ function menuOptions() {
   return null;
 }
 
-$('openLocalGame').onclick = () => { closeLink(); role = null; enterGame(false); };
+// 'Alleen hier': eerst het game-hoofdmenu (start, kookboek, …), niet meteen de afdaling in.
+$('openLocalGame').onclick = () => {
+  closeLink();
+  role = null;
+  localGame = true;
+  // De tik op SPEEL mag de sensor aanzetten (iPhone vraagt dan om toestemming).
+  if (input.settings.control === 'sensor' && !input.sensor.listening) connectSensor();
+  toBoardMenu();
+  lockLandscape();
+};
+$('exitGame').onclick = () => {
+  localGame = false;
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch { /* */ }
+  show('home');
+};
 $('pause').onclick = () => pauseRun(false);
 $('resume').onclick = () => resumeRun(handsfreeActive());
 $('restart').onclick = () => startRun(handsfreeActive());
@@ -911,7 +980,6 @@ let controllerState = 'ready';
 
 function controllerStep(step) {
   $('controllerConnectStep').hidden = step !== 'connect';
-  $('controllerCalStep').hidden = step !== 'cal';
   $('controllerRangeStep').hidden = step !== 'range';
   $('controllerMain').hidden = step !== 'main';
 }
@@ -941,16 +1009,13 @@ function startController(code) {
   setControllerState('ready');
   $('controllerConnectStatus').textContent = 'Verbinding maken met tv…';
   show('controllerScreen');
+  autoConnectSensor();
   try {
     link = join(code, {
       onStatus: t => { $('controllerConnectStatus').textContent = t; },
       onConnect: () => {
         $('controllerConnectStatus').textContent = 'Verbonden met tv ✓';
-        if (input.sensor.receiving) {
-          link.send({ type: 'sensor', connected: true });
-          if (input.sensor.calibrated) { link.send({ type: 'calibrated', done: true }); link.send({ type: 'rangeDone', ok: true, standard: true }); }
-          controllerStep(input.sensor.calibrated ? 'main' : 'cal');
-        }
+        if (input.sensor.receiving) { input.autoCalibrate(); controllerReady(); }
       },
       onData: d => {
         if (d.type === 'finished') setControllerState('finished');
@@ -990,9 +1055,9 @@ $('disconnectTv').onclick = () => { link?.send({ type: 'disconnect' }); setTimeo
 
 // ---------- Overige navigatie ----------
 $('openHelp').onclick = () => show('help');
-$('helpBack').onclick = () => show(role === 'tv' ? 'tvReady' : 'home');
+$('helpBack').onclick = () => show(role === 'tv' || localGame ? 'tvReady' : 'home');
 $('openCookbook').onclick = openCookbook;
-$('cookbookBack').onclick = () => show(role === 'tv' ? 'tvReady' : 'home');
+$('cookbookBack').onclick = () => show(role === 'tv' || localGame ? 'tvReady' : 'home');
 
 // ---------- Kookboek ----------
 let dishes = [];
@@ -1036,11 +1101,8 @@ const EASY_KEY = 'mountChefSuperEasy';
 const superEasy = () => !!load(EASY_KEY, false);
 function setSuperEasy(on) {
   save(EASY_KEY, !!on);
-  $('superEasy').checked = !!on;
   if (role === 'controller') link?.send({ type: 'easy', on: !!on });
 }
-$('superEasy').checked = superEasy();
-$('superEasy').addEventListener('change', e => setSuperEasy(e.target.checked));
 $('castHelp').onclick = () => show('castGuide');
 $('castBack').onclick = () => show('home');
 $('castStart').onclick = () => {
@@ -1080,7 +1142,10 @@ function frame(now) {
     link.dropConnection();
   }
 
-  const tilt = role === 'tv' ? remoteTilt : input.read(dt);
+  const tilt = role === 'tv' ? remoteTilt : input.read(dt, role === 'controller' ? 'sensor' : undefined);
+  if (input.sensor.receiving && activeScreen() === 'settings') {
+    $('liveDot').style.transform = `translate(${(tilt.lr || 0) * 44}px, ${-(tilt.fb || 0) * 44}px)`;
+  }
 
   // Controller: stuur kanteling naar de tv (begrensd tot NET.tiltSendHz).
   if (role === 'controller' && link?.connected) {

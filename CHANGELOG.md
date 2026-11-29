@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.15.0 – Game-hoofdmenu bij Alleen hier, eenvoudiger instellingen (2026-11-29)
+
+- 'Alleen hier' opent eerst het game-hoofdmenu (Start, Kookboek, Super easy, Meer) in plaats van direct de afdaling. Linksboven staat 'Game afsluiten' om terug te gaan naar de website. Kiezen kan met het board, met de toetsen (vasthouden) of door te klikken. Onder 'Meer' staan Uitleg, Instellingen en Muziek.
+- 'Menu' of 'Stoppen' tijdens of na een afdaling gaat terug naar het game-hoofdmenu, niet meer naar de website.
+- Sensor: waar geen toestemming nodig is (Android) gaat hij vanzelf aan. Kalibreren wordt overgeslagen: een plat board is al 0°. Kalibreren en kantelbereik meten kan nog in de instellingen.
+- Instellingen: kies je besturing (sensor of toetsenbord). Bij toetsenbord kies je zelf de toetsen (klik een richting en druk een toets). Bij sensor verdwijnt de verbind-knop zodra hij werkt, en zie je een cirkel met een stip die live laat zien hoe je board reageert, met 'Kalibreer sensor' en 'Meet kantelbereik' ernaast.
+- Vijf niveauknoppen: Super easy, Easy, Normal, Pro en Aangepast. De schuiven zie je alleen bij Aangepast. De drie vinkjes onderaan blijven staan.
+
 ## 2.14.0 – Startscherm met QR, geluid op iPad, bochten in de juiste volgorde (2026-11-29)
 
 - Startscherm: links staan direct de QR-code en de cijfercode; de aparte START-stap is weg. Scant een telefoon de code, dan wordt dit scherm de tv. Het blok om een code in te voeren verschijnt alleen op telefoons en tablets (op een telefoon bovenaan).

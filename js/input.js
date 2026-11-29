@@ -1,6 +1,6 @@
 // Invoer: bewegingssensor (telefoon op het board) en toetsenbord als fallback.
 // Uitvoer altijd genormaliseerd: lr en fb tussen -1 en 1.
-import { SENSOR_DEFAULTS, PRESETS, INPUT, SETTINGS_VERSION, PRESENCE } from './config.js';
+import { SENSOR_DEFAULTS, PRESETS, INPUT, SETTINGS_VERSION, PRESENCE, DEFAULT_KEYS } from './config.js';
 import { KEYS, load, loadRaw, save } from './storage.js';
 
 const clamp1 = v => Math.max(-1, Math.min(1, v));
@@ -43,6 +43,22 @@ export function createInput() {
   if (settings.version !== SETTINGS_VERSION) { settings.version = SETTINGS_VERSION; saveSettings(); }
 
   function setSetting(key, value) { settings[key] = value; saveSettings(); }
+  // Aangepast: de schuiven zijn vrij in te stellen.
+  function setCustom() { preset = 'custom'; save(KEYS.preset, 'custom'); }
+
+  // Besturing: 'sensor' (telefoon op het board) of 'keyboard'. Standaard: sensor op touchtoestellen.
+  if (settings.control !== 'sensor' && settings.control !== 'keyboard') {
+    settings.control = matchMedia('(pointer: coarse)').matches ? 'sensor' : 'keyboard';
+  }
+  if (!settings.keys) settings.keys = { ...DEFAULT_KEYS };
+  function setControl(c) { settings.control = c; saveSettings(); }
+  function setKey(dir, code) {
+    // Een toets hoort bij één richting: haal hem weg bij een andere richting.
+    for (const d of Object.keys(settings.keys)) if (settings.keys[d] === code) settings.keys[d] = settings.keys[dir];
+    settings.keys[dir] = code;
+    keys.clear();
+    saveSettings();
+  }
 
   // Onrust van de sensor: standaarddeviatie van de kanteling over het laatste venster.
   const samples = [];
@@ -93,6 +109,8 @@ export function createInput() {
   }
 
   function uncalibrate() { sensor.calibrated = false; }
+  // Kalibreren slaan we over: een plat board geeft al 0°. Een eerdere kalibratie blijft gelden.
+  function autoCalibrate() { if (sensor.receiving && !sensor.calibrated) { sensor.calibrated = true; out.lr = out.fb = 0; } }
 
   // Kanteling ten opzichte van de kalibratie, in graden, in schermassen.
   function tiltDegrees() {
@@ -163,30 +181,35 @@ export function createInput() {
   }
 
   // Leest de actuele invoer. Toetsenbord wint zodra er een pijltoets is ingedrukt.
-  function read(dt) {
+  function read(dt, control = settings.control) {
     updateKeyboard(dt);
     if (sensor.receiving) updateSensor(dt);
     const kbActive = keys.size > 0 || Math.abs(kb.lr) > 0.01 || Math.abs(kb.fb) > 0.01;
-    if (kbActive || !sensor.receiving) return { lr: kb.lr, fb: kb.fb };
+    if (kbActive || !sensor.receiving || control === 'keyboard') return { lr: kb.lr, fb: kb.fb };
     return { lr: out.lr, fb: out.fb };
   }
 
-  const KEYMAP = {
-    ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-    ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
-  };
+  let capture = null; // wacht op een nieuwe toets voor deze richting
+  const dirFor = code => Object.keys(settings.keys).find(d => settings.keys[d] === code);
   window.addEventListener('keydown', e => {
+    if (capture) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const fn = capture; capture = null;
+      fn(e.code === 'Escape' ? null : e.code);
+      return;
+    }
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
-    const k = KEYMAP[e.code];
+    const k = dirFor(e.code);
     if (k) { keys.add(k); e.preventDefault(); }
-  });
-  window.addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys.delete(k); });
+  }, true);
+  window.addEventListener('keyup', e => { const k = dirFor(e.code); if (k) keys.delete(k); });
   window.addEventListener('blur', () => keys.clear());
 
   return {
     settings, sensor,
     get preset() { return preset; },
-    applyPreset, setSetting, connectSensor, calibrate, uncalibrate, read, measureRange, tiltDegrees, activity,
+    captureKey(fn) { capture = fn; },
+    applyPreset, setSetting, setCustom, setControl, setKey, autoCalibrate, connectSensor, calibrate, uncalibrate, read, measureRange, tiltDegrees, activity,
     onSensorData(fn) { listeners.sensorData.push(fn); },
   };
 }

@@ -141,7 +141,40 @@ p { color: var(--text-soft); line-height: 1.45; }
 .control { margin: 4px 0; }
 .control label { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 4px; font-size: clamp(11px, 1.1vw, 13px); }
 .control input { width: 100%; accent-color: var(--mint); }
-.checks { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; }
+/* Segmentknoppen: besturing en niveau */
+.seg { display: flex; gap: 6px; margin: 4px 0; }
+.seg button { flex: 1; min-width: 0; padding: 9px 6px; font-size: clamp(10px, 1.1vw, 13px); white-space: nowrap; }
+.seg button.selected { background: var(--mint); color: var(--ink); border-color: var(--mint); box-shadow: 0 0 18px #5be5d555; }
+.level-row button[data-level="supereasy"].selected { background: var(--gold); border-color: var(--gold); }
+body.settings-controller .local-setting { display: none; }
+/* Sensor: live cirkel met een stip die precies laat zien hoe het board reageert */
+.sensor-block #connect { margin: 4px 0; }
+.sensor-live { display: flex; gap: 16px; align-items: center; }
+.live-circle { position: relative; flex: none; width: 112px; height: 112px; border-radius: 50%; border: 2px solid #ffffff55; background: radial-gradient(circle, #0b2440 0 30%, #071629 31%); box-shadow: inset 0 0 0 28px #ffffff08; }
+.live-cross::before, .live-cross::after { content: ''; position: absolute; background: #ffffff22; }
+.live-cross::before { left: 50%; top: 8px; bottom: 8px; width: 1px; }
+.live-cross::after { top: 50%; left: 8px; right: 8px; height: 1px; }
+.live-dot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 14px var(--mint); }
+.sensor-actions { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: center; }
+.sensor-actions .meter, .sensor-actions .sub { grid-column: 1 / -1; margin: 2px 0; }
+body.control-keyboard:not(.settings-controller) .sensor-block { display: none; }
+/* Toetsen kiezen: klik een richting en druk de toets */
+.keys-block { display: none; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+body.control-keyboard:not(.settings-controller) .keys-block { display: grid; }
+.keys-block button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; }
+.keys-block button span { font-size: 20px; color: var(--mint); }
+.keys-block button b { font-size: 12px; }
+.keys-block button.capturing { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.custom-only { display: none; }
+body.level-custom .custom-only { display: block; }
+/* Lokaal spelen: het game-hoofdmenu met een knop terug naar de website */
+.exit-game { display: none; position: absolute; top: 14px; left: 14px; z-index: 45; padding: 8px 14px; font-size: 12px; }
+body.local-mode #tvReady .exit-game { display: block; }
+.tm-slot { pointer-events: auto; cursor: pointer; }
+.tm-slot[hidden] { display: none; }
+body.local-mode.control-keyboard .tm-hint { visibility: hidden; }
+@media (max-width: 620px) { .sensor-actions { grid-template-columns: 1fr; } .level-row { flex-wrap: wrap; } .level-row button { flex: 1 1 30%; } }
 .preset-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
 .preset-row button { padding: 7px; font-size: 12px; }
 .preset-row button.selected { background: var(--mint); color: var(--ink); border-color: var(--mint); }

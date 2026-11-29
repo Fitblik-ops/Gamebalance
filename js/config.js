@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.14.0';
+export const VERSION = '2.15.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -118,6 +118,9 @@ export const SENSOR_DEFAULTS = {
   lrSens: 1.0, fbSens: 0.8, dead: 2.5, smooth: 65, maxTilt: 12, maxTiltFB: 12,
   invertLR: false, invertFB: false, swapAxes: false,
 };
+
+// Toetsenbord: standaard de pijltjes. Spelers kunnen per richting een eigen toets kiezen.
+export const DEFAULT_KEYS = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' };
 
 // Stabilisatie is lager dan in 1.x: directe respons is belangrijker dan vloeiendheid.
 export const PRESETS = {

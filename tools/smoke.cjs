@@ -81,6 +81,12 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await page.click('#openSettings');
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${OUT}/settings-${name}.png` });
+    check(await page.locator('[data-level]').count() === 5, `${name}: vijf niveauknoppen`);
+    check(!(await visible(page, '#lrSens')), `${name}: schuiven verborgen buiten Aangepast`);
+    await page.click('[data-level="custom"]');
+    check(await visible(page, '#lrSens'), `${name}: Aangepast toont de schuiven`);
+    await page.screenshot({ path: `${OUT}/settings-custom-${name}.png` });
+    await page.click('[data-level="easy"]');
     await page.locator('#backHome').scrollIntoViewIfNeeded();
     check(await inViewport(page, '#backHome'), `${name}: Terug-knop in instellingen bereikbaar`);
     await page.click('#backHome');
@@ -100,6 +106,11 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await page.waitForTimeout(800);
     await page.click('#openLocalGame');
     await page.waitForTimeout(500);
+    check(await visible(page, '#tvReady') && await visible(page, '#exitGame'), "'Alleen hier' opent het game-hoofdmenu met Game afsluiten");
+    check(await visible(page, '#tiltMenu .tm-up'), 'hoofdmenu toont de keuzes');
+    await page.screenshot({ path: `${OUT}/local-menu.png` });
+    await page.click('#tiltMenu .tm-up');
+    await page.waitForTimeout(3600);
     check(await page.evaluate(() => window.__mountChef.game.state.running), 'afdaling loopt');
     await page.keyboard.down('ArrowRight');
     await page.waitForTimeout(1800);
@@ -116,6 +127,12 @@ const inViewport = (page, sel) => page.evaluate(s => {
     check(await visible(page, '#finishOverlay'), 'eindscherm verschijnt');
     check(await page.evaluate(() => !!localStorage.getItem('mountChefRecord')) || (await page.textContent('#finalScore')) === '0', 'record wordt bewaard');
     await page.screenshot({ path: `${OUT}/finish-desktop.png` });
+    await page.click('#tiltMenu .tm-down');
+    await page.waitForTimeout(300);
+    check(await visible(page, '#tvReady'), 'Menu na de afdaling gaat naar het game-hoofdmenu');
+    await page.click('#exitGame');
+    await page.waitForTimeout(300);
+    check(await visible(page, '#openLocalGame'), 'Game afsluiten gaat terug naar de website');
     check(errors.length === 0, `geen fouten in console (${errors.join(' | ')})`);
     await ctx.close();
   }
@@ -126,9 +143,11 @@ const inViewport = (page, sel) => page.evaluate(s => {
     const { page, errors } = await open(ctx, base, { onboarded: false });
     await page.waitForTimeout(800);
     // Stuur automatisch naar het volgende poortje.
-    await page.evaluate(() => { const mc = window.__mountChef; mc.input.read = () => { const s = mc.game.state; const n = s.gates.filter(g => !g.passed).sort((a, b) => b.z - a.z)[0]; if (!n) return { lr: 0, fb: 0 }; return { lr: Math.max(-1, Math.min(1, n.x / 5.9)), fb: 0 }; }; });
     await page.click('#openLocalGame');
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(300);
+    await page.click('#tiltMenu .tm-up');
+    await page.evaluate(() => { const mc = window.__mountChef; mc.input.read = () => { const s = mc.game.state; const n = s.gates.filter(g => !g.passed).sort((a, b) => b.z - a.z)[0]; if (!n || !s.running) return { lr: 0, fb: 0 }; return { lr: Math.max(-1, Math.min(1, n.x / 5.9)), fb: 0 }; }; });
+    await page.waitForTimeout(3600);
     check(await page.evaluate(() => window.__mountChef.game.state.practice), 'eerste keer start een oefenronde');
     check(await visible(page, '#practiceHint'), 'oefenronde toont aanwijzing');
     await page.screenshot({ path: `${OUT}/practice.png` });
@@ -160,10 +179,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await phone.page.waitForTimeout(300); // toestemming is asynchroon
     await orient(0, 0);
     await phone.page.waitForTimeout(200);
-    check(await visible(phone.page, '#controllerCalStep'), 'telefoon gaat naar kalibratiestap');
-    await phone.page.click('#controllerCalibrate');
-    await phone.page.waitForTimeout(300);
-    check(await visible(phone.page, '#controllerMain'), 'na kalibreren direct naar de bediening (kantelbereik standaard 12°)');
+    check(await visible(phone.page, '#controllerMain'), 'sensor geeft data: kalibreren overgeslagen, direct naar de bediening');
     check((await tv.page.textContent('#tvCalStep')).includes('✓'), 'tv ziet kalibratie');
     check((await tv.page.textContent('#tvRangeStep')).includes('✓'), 'tv: kantelbereik staat standaard goed');
     check(await phone.page.evaluate(() => window.__mountChef.input.settings.maxTilt) === 12, 'standaard volle uitslag bij 12°');

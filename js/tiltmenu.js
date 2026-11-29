@@ -16,6 +16,17 @@ export function createTiltMenu(root) {
   const slots = {};
   for (const d of DIRS) slots[d] = root.querySelector('.tm-' + d);
   const dot = root.querySelector('.tm-dot');
+  let current = null;
+  // Klikken of tikken op een keuze werkt ook (handig met muis of toetsenbord).
+  for (const d of DIRS) {
+    slots[d].addEventListener('click', () => {
+      const opt = current && current[d];
+      if (!opt) return;
+      armed = false; neutralFor = 0; holdDir = null; holdFor = 0;
+      flash(d);
+      opt[1]();
+    });
+  }
 
   function direction(lr, fb) {
     const ax = Math.abs(lr), ay = Math.abs(fb);
@@ -32,6 +43,7 @@ export function createTiltMenu(root) {
       lastKey = key; armed = false; neutralFor = 0; holdDir = null; holdFor = 0;
       render(options);
     }
+    current = options;
     if (!options) return;
     const lr = tilt.lr || 0, fb = tilt.fb || 0;
     dot.style.transform = `translate(${lr * 40}px, ${-fb * 40}px)`;
