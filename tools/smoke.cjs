@@ -286,10 +286,13 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await orient(0.3, 0.3);
     await phone.page.waitForTimeout(5000);
     check(await phase() === 'running', `rustig staan zonder sensor-events pauzeert niet (${await phase()})`);
-    // Standaard pauzeer je met het board: naar achteren houden.
+    // Achterover kantelen tijdens het rijden pauzeert niet (gebeurde per ongeluk); pauzeren doe je met de knop op de telefoon.
     await stand(600);
-    await standTilt(2000, -16);
-    check(await phase() === 'paused', `board naar achteren houden = pauze (${await phase()})`);
+    await standTilt(3500, -16);
+    check(await phase() === 'running', `board naar achteren houden pauzeert niet (${await phase()})`);
+    await phone.page.click('#controllerStart');
+    await tv.page.waitForTimeout(400);
+    check(await phase() === 'paused', `knop op de telefoon = pauze (${await phase()})`);
     await stand(800);
     await standTilt(2400, 16);
     await stand(3400);

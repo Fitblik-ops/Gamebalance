@@ -3,6 +3,12 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { GATES, SPEED } from './config.js';
 
+// Kleurcorrectie (iets meer verzadiging en contrast) in de shaders zelf, in plaats van een CSS-filter
+// op het canvas. Zo'n filter kost op tv's elke frame een extra bewerking van het hele scherm; dit
+// kost niets extra en ziet er hetzelfde uit (beide bewerkingen zijn lineair, dus ook met doorzichtigheid gelijk).
+const GRADE = 'vec3 gC = gl_FragColor.rgb; float gL = dot(gC, vec3(0.2126, 0.7152, 0.0722)); gC = mix(vec3(gL), gC, 1.08); gl_FragColor.rgb = clamp((gC - 0.5) * 1.035 + 0.5, 0.0, 1.0);';
+if (!THREE.ShaderChunk.colorspace_fragment.includes('gC')) THREE.ShaderChunk.colorspace_fragment += '\n' + GRADE;
+
 // opts.lite: lichtere versie voor het raster bij 'Tegelijk' (meerdere werelden op één scherm).
 export function createWorld(canvas, opts = {}) {
   const lite = !!opts.lite;
@@ -38,7 +44,7 @@ export function createWorld(canvas, opts = {}) {
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: new THREE.Color(0x3d8fd6) }, mid: { value: new THREE.Color(0x8cc4ea) }, bottom: { value: new THREE.Color(HORIZON) } },
     vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 bottom; varying float h; void main(){ vec3 c = h < 0.12 ? mix(bottom, mid, smoothstep(0.0, 0.12, h)) : mix(mid, top, smoothstep(0.12, 0.6, h)); gl_FragColor = vec4(c, 1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 bottom; varying float h; void main(){ vec3 c = h < 0.12 ? mix(bottom, mid, smoothstep(0.0, 0.12, h)) : mix(mid, top, smoothstep(0.12, 0.6, h)); gl_FragColor = vec4(c, 1.0); ' + GRADE + ' }',
   }));
   sky.renderOrder = -1;
   scene.add(sky);
@@ -524,7 +530,7 @@ export function createWorld(canvas, opts = {}) {
   const pMat = new THREE.ShaderMaterial({
     uniforms: { map: { value: new THREE.CanvasTexture(dot) }, scale: { value: 300 } },
     vertexShader: 'attribute vec3 color; attribute float alpha; attribute float psize; varying vec3 vC; varying float vA; uniform float scale; void main(){ vC = color; vA = alpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = psize * scale / -mv.z; gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'uniform sampler2D map; varying vec3 vC; varying float vA; void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vC, t.a * vA); if (gl_FragColor.a < 0.01) discard; }',
+    fragmentShader: 'uniform sampler2D map; varying vec3 vC; varying float vA; void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vC, t.a * vA); if (gl_FragColor.a < 0.01) discard; ' + GRADE + ' }',
     transparent: true, depthWrite: false,
   });
   pMatRef = pMat; resize();
@@ -666,14 +672,18 @@ export function createWorld(canvas, opts = {}) {
     // Camera volgt het board; frame-onafhankelijk gedempt (oorspronkelijk per frame bij 30 fps).
     const k = (perFrame) => 1 - Math.pow(1 - perFrame, dt * 30);
     // Snelheid voel je: breder beeld naarmate je harder gaat, en boven 70 km/u een licht trillende camera.
+    // Het trillen is een vloeiende golf (6 à 9 per seconde), geen willekeurige sprong per frame: dat laatste
+    // zag eruit als haperend beeld, zeker op een tv.
     const targetFov = state.running ? Math.min(84, 62 + Math.max(0, state.speed - 30) * 0.3) : 62;
     camera.fov += (targetFov - camera.fov) * k(0.04);
     camera.updateProjectionMatrix();
     camera.position.x += (state.boardX * 0.30 - camera.position.x) * k(0.045);
     camera.position.y += (6.2 - camera.position.y) * k(0.035);
-    const shake = state.running ? Math.max(0, (state.speed - 70) / 30) * 0.045 : 0;
-    camera.position.y += (Math.random() - 0.5) * shake;
-    camera.lookAt(state.boardX * 0.25 + (Math.random() - 0.5) * shake, 1, -16);
+    const shake = state.running ? Math.max(0, (state.speed - 70) / 30) * 0.03 : 0;
+    const sy = Math.sin(now * 0.041) * 0.6 + Math.sin(now * 0.057 + 1.3) * 0.4;
+    const sx = Math.sin(now * 0.037 + 0.7) * 0.6 + Math.sin(now * 0.053) * 0.4;
+    camera.position.y += sy * shake * 0.5;
+    camera.lookAt(state.boardX * 0.25 + sx * shake * 0.5, 1, -16);
     renderer.render(scene, camera);
   }
 

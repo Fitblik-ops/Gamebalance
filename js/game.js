@@ -77,9 +77,12 @@ export function createGame(rng = Math.random) {
   // Makkelijkere niveaus hebben een ruimer raakvenster (de ring is ook groter).
   const hitScale = () => (SKILL[state.easy ? 'supereasy' : state.skill] || SKILL.normal).window;
   const levelInt = () => clamp(Math.round(state.level), DIFFICULTY.min, DIFFICULTY.max);
-  const progress = () => (state.level - DIFFICULTY.min) / (DIFFICULTY.max - DIFFICULTY.min);
-  const amp = () => lerp(GATES.ampStart, GATES.ampEnd, progress());
-  const gap = () => lerp(GATES.gapStart, GATES.gapEnd, progress());
+  // Niveau 1 t/m 10: de gewone opbouw. 10 t/m 40: expert, met een eigen opbouw daarbovenop.
+  const progress = () => clamp((state.level - DIFFICULTY.min) / (DIFFICULTY.base - DIFFICULTY.min), 0, 1);
+  const expert = () => clamp((state.level - DIFFICULTY.base) / (DIFFICULTY.max - DIFFICULTY.base), 0, 1);
+  const amp = () => lerp(lerp(GATES.ampStart, GATES.ampEnd, progress()), GATES.ampExpert, expert());
+  const gap = () => lerp(lerp(GATES.gapStart, GATES.gapEnd, progress()), GATES.gapExpert, expert());
+  const reachMargin = () => lerp(GATES.reachMargin, GATES.reachMarginExpert, expert());
   const rand = (lo, hi) => lo + rng() * (hi - lo);
   const side = () => (rng() < 0.5 ? -1 : 1);
 
@@ -89,6 +92,9 @@ export function createGame(rng = Math.random) {
     const n = Math.round(rand(PATTERNS.minLength, PATTERNS.maxLength));
     const types = ['slalom', 'sweep', 'cluster'];
     if (lvl >= 4) types.push('zigzag');
+    // Expert: steeds meer bochtenwerk (slalom en zigzag) en minder rustige stukken.
+    if (lvl >= 15) types.push('slalom', 'zigzag');
+    if (lvl >= 25) types.push('slalom', 'zigzag', 'zigzag');
     const type = types[Math.floor(rng() * types.length)];
     const a = amp();
     if (type === 'slalom') return { type, n, i: 0, s: side(), a: a * rand(0.55, 0.9) };
@@ -109,11 +115,11 @@ export function createGame(rng = Math.random) {
     p.i++;
     // Het eerste poortje van een nieuw patroon krijgt wat extra ruimte.
     if (p.i === 1) g *= 1.2;
-    x = clamp(x, -GATES.ampEnd, GATES.ampEnd);
+    x = clamp(x, -Math.max(GATES.ampEnd, GATES.ampExpert), Math.max(GATES.ampEnd, GATES.ampExpert));
     // Haalbaar houden: niet verder opzij dan je in de beschikbare tijd kunt komen (met marge),
     // gerekend met een beheerste snelheid. Ga je harder, dan moet je eerst afremmen met een bocht.
     const t = g / (SPEED.control * SPEED.worldScale);
-    const reach = REACH(t) * GATES.reachMargin;
+    const reach = REACH(t) * reachMargin();
     x = clamp(x, lastX - reach, lastX + reach);
     lastX = x;
     return { x, gap: g };

@@ -287,7 +287,7 @@ body.settings-controller .sensor-only { display: none !important; }
 
 /* Spel */
 #gameScreen { flex-direction: column; background: linear-gradient(180deg, #8fc9e2 0%, #eaf7fb 55%, #d7eaf1 100%); }
-#gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; filter: saturate(1.08) contrast(1.035); }
+#gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; } /* kleurcorrectie zit in de shaders (world.js) */
 .hud {
   position: absolute; display: flex; justify-content: space-between; align-items: flex-start; gap: 9px; pointer-events: none;
   top: max(14px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right));
@@ -295,13 +295,13 @@ body.settings-controller .sensor-only { display: none !important; }
 .hud b {
   padding: 10px 14px; border-radius: 15px; letter-spacing: .025em; font-size: clamp(12px, 2vw, 17px);
   background: linear-gradient(145deg, #09243bef, #0b1c30dc); border: 1px solid #d9f5ff55;
-  box-shadow: 0 8px 28px #06203355, inset 0 1px #ffffff22; backdrop-filter: blur(10px);
+  box-shadow: 0 8px 28px #06203355, inset 0 1px #ffffff22; /* geen backdrop-blur: die moet elke frame opnieuw over het 3D-beeld */
 }
 .hud-score { color: #b9f7e9; }
 .hud-combo { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--gold); color: #3a2300; font-weight: 900; }
 .hud-combo.bump { animation: bump .25s ease-out; }
 @keyframes bump { 0% { transform: scale(1.5); } 100% { transform: scale(1); } } .hud-level { color: #ffe0a8; } .hud-time { color: #e5f4ff; } .hud-speed { color: #b8e7ff; }
-.hud button { pointer-events: auto; padding: 8px 13px; border-radius: 14px; background: #0b2942e8; border: 1px solid #d5f2ff55; backdrop-filter: blur(8px); }
+.hud button { pointer-events: auto; padding: 8px 13px; border-radius: 14px; background: #0b2942f2; border: 1px solid #d5f2ff55; }
 #levelChange {
   position: absolute; top: calc(36% + 92px); right: max(3vw, env(safe-area-inset-right)); width: 180px; text-align: center; transform: translateY(-5px);
   opacity: 0; pointer-events: none; padding: 8px 14px; border-radius: 999px; background: #0a2639e8;
@@ -679,7 +679,3 @@ body.ring-menu .tv-title-only h1 { animation: none; }
 .mp-speed[data-band="fast"] { color: #ffcf78; }
 .mp-speed[data-band="max"] { color: #ff7a59; }
 
-/* Pauzeren met het board: naar achteren vasthouden vult de ring. */
-#holdPause { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 6; width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; font-size: 40px; font-weight: 900; color: #fff; opacity: 0; pointer-events: none; transition: opacity .15s;
-  background: radial-gradient(circle, #09243bee 58%, transparent 60%), conic-gradient(var(--gold) calc(var(--p, 0) * 360deg), #ffffff33 0); }
-#holdPause.show { opacity: 1; }

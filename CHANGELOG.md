@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.26.0 – Geen pauze meer door achterover kantelen, vloeiender beeld, niveaus tot 40 (2026-11-29)
+
+- Pauzeren door het board achterover te kantelen is weg (keuze van Stephan): het gebeurde per ongeluk tijdens het rijden. Pauzeren kan met de knop op de telefoon, of handsfree met 'Pauze als je afstapt' in de instellingen.
+- Schokkend beeld: boven 70 km/u trilde de camera met een willekeurige sprong per frame. Op een tv zag dat eruit als haperen. Nu is het een vloeiende golf (kleiner).
+- Sneller tekenen zonder ander beeld: de kleurcorrectie (verzadiging en contrast) zat als CSS-filter op het hele canvas. Dat kost op tv's elke frame een extra bewerking van het hele scherm. Ze zit nu in de shaders zelf, met hetzelfde resultaat. De vage achtergrond (backdrop-blur) achter de HUD-blokjes is weg; die waren al bijna dekkend.
+- Niveaus tot 40. Niveau 1 t/m 10 blijven zoals ze waren. Van 10 tot 40 liggen de ingrediënten steeds dichter op elkaar (afstand 16 → 11), verder uit elkaar (tot bijna de rand) en vragen ze scherpere bochten (85% van een volle bocht in plaats van 60%). Vanaf 15 en 25 komen er steeds meer slalom- en zigzagstukken. Elke afdaling begint 3 onder je vorige hoogste niveau, dus 40 haal je alleen over veel afdalingen.
+- Haalbaarheid (tools/reach.mjs, nu ook niveau 15 t/m 40): met een beheerste snelheid is op elk niveau 100% haalbaar.
+
 ## 2.25.1 – Ring vegen op mobiel werkt weer (2026-11-29)
 
 - Oorzaak: de ring luisterde alleen naar pointer-events. Op een telefoon breekt de browser die af (pointercancel) zodra hij een horizontale veeg als scrollen of 'terug' ziet, al na een paar pixels. De ring kreeg dus nooit een hele veeg binnen. Dit speelde ook al in 2.24.0.

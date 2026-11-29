@@ -1,5 +1,5 @@
 // Mount Chef – opstart en schermflow. Verbindt invoer, spel, wereld, audio en koppeling.
-import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS, AFTER_RUN, PLAYERS, BOARD_PAUSE } from './config.js';
+import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS, AFTER_RUN, PLAYERS } from './config.js';
 import { createPresence } from './presence.js';
 import { createRingMenu } from './ringmenu.js';
 import { createKitchen, loadCookbook, loadDishBest, saveDishScore, dishList, nextDish, saveLastDish, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
@@ -738,19 +738,6 @@ function onPresence(ev) {
     else if (phase === 'countdown') cancelCountdown();
   }
   // Opstappen doet bewust niets: in de pauze en op het eindscherm kies je met het board-menu.
-}
-
-// Pauzeren met het board: tijdens de afdaling naar achteren kantelen en vasthouden (sturen gebruikt alleen links/rechts).
-let backHold = 0;
-function boardPause(dt, mt) {
-  const el = $('holdPause');
-  const back = phase === 'running' && !game.state.practice && (handsfreeActive() || role === 'tv')
-    && -(mt.fb || 0) >= BOARD_PAUSE.threshold && Math.abs(mt.lr || 0) < -(mt.fb || 0) * 0.7;
-  backHold = back ? backHold + dt : 0;
-  const p = Math.min(1, backHold / BOARD_PAUSE.seconds);
-  el.classList.toggle('show', p > 0.15);
-  el.style.setProperty('--p', String(p));
-  if (p >= 1) { backHold = 0; el.classList.remove('show'); pauseRun(false); }
 }
 
 // ---------- Menu's bedienen met het board ----------
@@ -1544,7 +1531,6 @@ function frame(now) {
   if (pev && handsfreeActive()) onPresence(pev);
   // Zonder tv: de ring bedien je met vegen en tikken (of pijltjes), niet met de sensor; die stuurt pas in de afdaling.
   ringMenu.update(realDt, touchRing() ? input.readMenu('keyboard') : menuTilt, ringSpec());
-  boardPause(realDt, menuTilt);
   // Zonder tik geen geluid (en op iPad ook geen 'wakker blijven'): laat zien dat één tik helpt.
   const scr = activeScreen();
   $('tapHint').hidden = !(audio.soundOn && !audio.running && role !== 'controller' && scr === 'tvReady');

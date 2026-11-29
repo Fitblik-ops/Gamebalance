@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.25.1';
+export const VERSION = '2.26.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -22,6 +22,10 @@ export const GATES = {
   ampStart: 2.6,     // ook op niveau 1 al lekker verspreid
   ampEnd: 5.0,
   reachMargin: 0.6,   // ingrediënten liggen hooguit op 60% van wat een perfecte bocht haalt
+  // Expertniveaus (11 t/m 40): steeds dichter op elkaar, verder uit elkaar en scherpere bochten.
+  gapExpert: 11,          // afstand op niveau 40
+  ampExpert: 5.5,         // tot bijna de rand van de piste
+  reachMarginExpert: 0.85, // bijna de volle bocht nodig
 };
 
 // Poortjes komen in patronen, niet als losse toevalswaarden.
@@ -39,7 +43,8 @@ export const PRACTICE = {
 
 export const DIFFICULTY = {
   min: 1,
-  max: 10,
+  base: 10,  // tot hier: de gewone opbouw (zoals voorheen)
+  max: 40,   // daarboven expertniveaus; in theorie haalbaar over meerdere afdalingen
   upOnHit: 0.28,     // sneller omhoog als je goed rijdt
   streakBonus: 0.1,  // en nog iets sneller met een reeks van 5+
   downOnMiss: 0.6,
@@ -134,7 +139,7 @@ export const INPUT = {
 export const SENSOR_DEFAULTS = {
   lrSens: 1.0, fbSens: 0.8, dead: 2.5, smooth: 65, maxTilt: 12, maxTiltFB: 12,
   invertLR: false, invertFB: false, swapAxes: false,
-  autoPause: false, // pauze als je afstapt: standaard uit (gaf te vaak een valse pauze); pauzeren = board naar achteren houden
+  autoPause: false, // pauze als je afstapt: standaard uit (gaf te vaak een valse pauze); pauzeren met de knop op de telefoon (achterover kantelen pauzeert bewust niet: dat gebeurde per ongeluk tijdens het rijden)
 };
 
 // Toetsenbord: standaard de pijltjes. Spelers kunnen per richting een eigen toets kiezen.
@@ -165,8 +170,6 @@ export const PRESENCE = {
 };
 
 // Menu's bedienen met het board: kantel in een richting en houd vast.
-// Tijdens de afdaling pauzeren met het board: naar achteren kantelen en vasthouden.
-export const BOARD_PAUSE = { threshold: 0.7, seconds: 1.5 };
 
 export const TILT_MENU = {
   holdSeconds: 2.0,     // zo lang vasthouden om te kiezen
