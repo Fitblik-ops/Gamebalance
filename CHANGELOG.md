@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.20.0 – Samen spelen: om de beurt (geesten) en tegelijk (2 tot 4 spelers) (2026-11-29)
+
+- Hoofdmenu: nieuwe keuze 👥 Samen, met twee modi.
+- Om de beurt: één board en één telefoon. Kies 2, 3 of 4 spelers en een gerecht. Iedereen rijdt na elkaar hetzelfde parcours (vast zaadje, start op niveau 1). Wie na jou rijdt, ziet jouw afdaling als doorzichtige geest met een nummer, plus een live stand rechtsboven. Na elke afdaling volgt de stand met 'Speler N' als volgende keuze. Na de laatste speler: eindstand met 🏆, Nog een keer of Ander gerecht. Werkt op de tv en bij 'Alleen hier'.
+- Tegelijk (alleen op de tv): spelers 2 tot 4 scannen dezelfde QR-code of voeren dezelfde code in. Scant er een tweede telefoon terwijl je in het menu staat, dan opent de lobby vanzelf. Elke telefoon ziet welke speler hij is (kleur en nummer). Een vijfde telefoon wordt geweigerd.
+- Op de tv verschijnt een raster: 2 naast elkaar, of 2×2 bij 3 of 4 spelers. Elke speler heeft een eigen piste met een eigen niveau (van de eigen telefoon), maar hetzelfde parcours en hetzelfde gerecht. Iedere telefoon kan pauzeren. Speler 1 bedient de ring.
+- Uitslag met 🥇🥈🥉, Nog een keer, Spelers (terug naar de lobby) of Menu.
+- Techniek: `js/multi.js` (nieuw), `host()` in net.js accepteert extra telefoons op plek 2 tot 4, `seededRng` en `setRng` in game.js, geesten en een lichte modus (geen schaduwen, pixelratio 1) in world.js.
+- Rooktest: nieuwe onderdelen voor om de beurt en voor tegelijk met 4 nagebootste telefoons. `ONLY=turns,multi` draait alleen die onderdelen.
+
 ## 2.19.0 – Na de afdaling naar het kookboek, Start = kookboek (2026-11-29)
 
 - Na een afdaling gaat het spel niet meer direct door. Na 2,5 s eindscherm opent het kookboek op het gerecht dat je net speelde, met je score van deze afdaling (en 🏆 als het je beste ooit is). Na 3,5 s draait het kookboek door naar het volgende gerecht. Daar kies je zelf wanneer je start.

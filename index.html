@@ -193,6 +193,7 @@
     </div>
     <div id="controllerMain" hidden>
       <h1>Mount Chef</h1>
+      <div class="player-badge" id="playerBadge" hidden></div>
       <p class="sub handsfree-note">Kijk naar de tv. Je board is de afstandsbediening.</p>
       <button class="primary wide big" id="controllerStart">▶ AFDALING STARTEN</button>
       <button class="wide" id="controllerStop">■ GAME STOPPEN</button>
@@ -200,6 +201,55 @@
       <button class="wide" id="controllerSettings">⚙ INSTELLINGEN</button>
       <button class="danger wide" id="disconnectTv">ONTKOPPELEN</button>
     </div>
+  </div>
+</section>
+
+<!-- Samen spelen -->
+<section id="together" class="screen">
+  <div class="panel together-panel">
+    <div class="together-icons" aria-hidden="true"><span>🏂</span><span>🏂</span></div>
+    <h2>Samen</h2>
+  </div>
+</section>
+
+<!-- Om de beurt: stand van de wedstrijd -->
+<section id="match" class="screen">
+  <div class="panel match-panel">
+    <div class="match-head"><span id="matchDish"></span><h2 id="matchTitle">🔁 Om de beurt</h2></div>
+    <div class="match-rows" id="matchRows"></div>
+  </div>
+</section>
+
+<!-- Tegelijk: spelers koppelen -->
+<section id="lobby" class="screen">
+  <div class="panel lobby-panel">
+    <h2>👥 Tegelijk</h2>
+    <div class="lobby-body">
+      <div class="lobby-join"><div class="lobby-qr" id="lobbyQr"></div><div class="lobby-code" id="lobbyCode"></div></div>
+      <div class="lobby-slots" id="lobbySlots"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Tegelijk: raster met een piste per speler -->
+<section id="multiScreen" class="screen">
+  <div class="mp-grid" id="mpGrid">
+    <div class="mp-cell" data-cell="0"><canvas></canvas><div class="mp-hud"><b class="mp-tag"></b><span class="mp-score">0</span><span class="mp-items"></span></div><div class="mp-toast"></div><div class="mp-off">📵</div></div>
+    <div class="mp-cell" data-cell="1"><canvas></canvas><div class="mp-hud"><b class="mp-tag"></b><span class="mp-score">0</span><span class="mp-items"></span></div><div class="mp-toast"></div><div class="mp-off">📵</div></div>
+    <div class="mp-cell" data-cell="2"><canvas></canvas><div class="mp-hud"><b class="mp-tag"></b><span class="mp-score">0</span><span class="mp-items"></span></div><div class="mp-toast"></div><div class="mp-off">📵</div></div>
+    <div class="mp-cell" data-cell="3"><canvas></canvas><div class="mp-hud"><b class="mp-tag"></b><span class="mp-score">0</span><span class="mp-items"></span></div><div class="mp-toast"></div><div class="mp-off">📵</div></div>
+  </div>
+  <div class="mp-time" id="mpTime">60</div>
+  <div class="mp-dish" id="mpDish"></div>
+  <div class="mp-countdown" id="mpCountdown"></div>
+  <div class="mp-pause" id="mpPause">Ⅱ</div>
+</section>
+
+<!-- Tegelijk: uitslag -->
+<section id="multiResult" class="screen">
+  <div class="panel match-panel">
+    <div class="match-head"><span id="mrDish"></span><h2>🏁 Uitslag</h2></div>
+    <div class="match-rows" id="mrRows"></div>
   </div>
 </section>
 
@@ -249,6 +299,7 @@
     <div class="rc-head"><span id="rcEmoji"></span><span id="rcName"></span></div>
     <div class="rc-items" id="rcItems"></div>
   </div>
+  <div id="ghostBoard" hidden></div>
   <div id="dishBanner" aria-live="polite"></div>
   <div id="levelChange" aria-live="polite"></div>
   <div id="eventToast" aria-live="polite"><strong id="eventPoints">+100</strong><span id="eventLabel">GEPAKT!</span></div>

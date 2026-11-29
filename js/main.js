@@ -1,16 +1,17 @@
 // Mount Chef – opstart en schermflow. Verbindt invoer, spel, wereld, audio en koppeling.
-import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS, AFTER_RUN } from './config.js';
+import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS, AFTER_RUN, PLAYERS } from './config.js';
 import { createPresence } from './presence.js';
 import { createRingMenu } from './ringmenu.js';
 import { createKitchen, loadCookbook, loadDishBest, saveDishScore, dishList, nextDish, saveLastDish, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
 import { load, save } from './storage.js';
-import { createGame, multiplierFor } from './game.js';
+import { createGame, multiplierFor, seededRng } from './game.js';
+import { createMulti } from './multi.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { makeCode, host, join } from './net.js';
 
 const $ = id => document.getElementById(id);
-const SCREENS = ['home', 'settings', 'help', 'cookbook', 'gameScreen', 'castGuide', 'tvReady', 'controllerScreen'];
+const SCREENS = ['home', 'settings', 'help', 'cookbook', 'gameScreen', 'castGuide', 'tvReady', 'controllerScreen', 'together', 'match', 'lobby', 'multiScreen', 'multiResult'];
 
 const input = createInput();
 const audio = createAudio();
@@ -24,8 +25,89 @@ const emojiFor = item => (!item ? null : item === 'bonus' ? BONUS.emoji : item =
 
 // Gekozen gerecht uit het kookboek (opnieuw spelen); null = het eerstvolgende nieuwe gerecht.
 let chosenRecipe = null;
+
+// ---------- Om de beurt (geesten) ----------
+// Met één board en één telefoon na elkaar dezelfde afdaling; wie na jou rijdt, ziet jouw geest.
+// match: { players, turn, recipe, seed, runs: [{ score, samples, cooked }], current: [samples] }
+let match = null;
+let ghostAccum = 0;
+const playerColor = n => PLAYERS.css[(n - 1) % PLAYERS.css.length];
+function newMatch(players) {
+  match = { players, turn: 0, recipe: null, seed: 0, runs: [], current: [] };
+}
+function matchTurnLabel() { return 'Speler ' + (match.turn + 1); }
+// Waar was deze geest op tijdstip t? (monsters liggen op volgorde van tijd)
+function sampleAt(samples, t) {
+  if (!samples.length) return null;
+  let lo = 0, hi = samples.length - 1;
+  if (t <= samples[0].t) return samples[0];
+  if (t >= samples[hi].t) return samples[hi];
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (samples[mid].t <= t) lo = mid; else hi = mid; }
+  const a = samples[lo], b = samples[hi], f = (t - a.t) / ((b.t - a.t) || 1);
+  return { t, d: a.d + (b.d - a.d) * f, x: a.x + (b.x - a.x) * f, e: a.e + (b.e - a.e) * f, s: a.s };
+}
+function ghostList() {
+  if (!match || game.state.practice) return [];
+  const t = GAME.runSeconds - game.state.time;
+  const out = [];
+  match.runs.forEach((run, i) => {
+    const g = sampleAt(run.samples, t);
+    if (!g) return;
+    out.push({ x: g.x, z: 3 - (g.d - game.state.distance), edge: g.e, color: PLAYERS.colors[i % PLAYERS.colors.length], label: String(i + 1), score: g.s, n: i + 1 });
+  });
+  return out;
+}
+let ghostBoardAt = 0;
+function renderGhostBoard(ghosts, now) {
+  const el = $('ghostBoard');
+  if (!match) { el.hidden = true; return; }
+  if (now - ghostBoardAt < 200) return;
+  ghostBoardAt = now;
+  const rows = ghosts.map(g => ({ n: g.n, score: g.score, me: false }));
+  rows.push({ n: match.turn + 1, score: game.state.score, me: true });
+  rows.sort((a, b) => b.score - a.score);
+  el.hidden = rows.length < 2;
+  el.innerHTML = rows.map(r => `<div class="gb${r.me ? ' me' : ' ghost'}" style="--pc:${playerColor(r.n)}"><i>${r.n}</i>${r.score.toLocaleString('nl-NL')}</div>`).join('');
+}
+function recordGhost(dt) {
+  if (!match || game.state.practice) return;
+  ghostAccum += dt;
+  if (ghostAccum < 1 / PLAYERS.ghostSampleHz) return;
+  ghostAccum = 0;
+  const st = game.state;
+  match.current.push({ t: GAME.runSeconds - st.time, d: st.distance, x: st.boardX, e: st.edge, s: st.score });
+}
+
+// Het scherm met de stand: wie is aan de beurt, wie staat er voor.
+function showMatch() {
+  if (!match) return;
+  resetGameView();
+  setPhase('idle');
+  const r = match.recipe;
+  $('matchDish').textContent = r ? r.emoji : '';
+  $('matchTitle').textContent = '🔁 Om de beurt';
+  const done = match.turn >= match.players;
+  const best = Math.max(...match.runs.map(x => x.score), 0);
+  $('matchRows').innerHTML = Array.from({ length: match.players }, (_, i) => {
+    const run = match.runs[i];
+    const cls = run ? (done && run.score === best && best > 0 ? ' win' : '') : (i === match.turn ? ' turn' : ' wait');
+    const score = run ? run.score.toLocaleString('nl-NL') : (i === match.turn ? '▶' : '·');
+    const note = run ? `<small>${run.hits}/${run.hits + run.misses} gepakt${run.cooked && r ? ' · ' + r.emoji + '✓' : ''}</small>` : '';
+    return `<div class="match-row${cls}" style="--pc:${playerColor(i + 1)}"><span class="pd">${i + 1}</span><span class="pn">${done && run && run.score === best && best > 0 ? '🏆 ' : ''}Speler ${i + 1}${note}</span><span class="ps">${score}</span></div>`;
+  }).join('');
+  show('match');
+}
+function startTurn() {
+  if (!match) return;
+  if (!match.recipe) { openCookbook(); return; }
+  if (match.turn >= match.players) { match.turn = 0; match.runs = []; match.seed = (Math.random() * 2 ** 31) >>> 0; }
+  chosenRecipe = match.recipe;
+  if (role !== 'tv') role = null;
+  enterGame(handsfreeActive() || localGame);
+}
+function endMatch() { match = null; toBoardMenu(); }
 function newKitchen() {
-  kitchen = createKitchen(chosenRecipe || nextDish());
+  kitchen = createKitchen(chosenRecipe || nextDish(), match ? seededRng(match.seed ^ 0x5bd1e995) : Math.random);
 
   game.setItemProvider(kitchen.nextItem);
   renderRecipe();
@@ -84,10 +166,27 @@ function show(id) {
 }
 const activeScreen = () => SCREENS.find(s => $(s).classList.contains('active'));
 
+// 'Tegelijk': extra telefoons (speler 2 t/m 4) en het raster op de tv. Zie multi.js.
+let pairUrl = '', pairCodeNow = '';
+const multi = createMulti({
+  $, show, activeScreen, emojiFor, audio,
+  getLink: () => link,
+  loadWorld: () => worldReady,
+  recipe: () => nextDish(),
+  p1Level: () => currentLevel(),
+  p1Tilt: () => remoteTilt,
+  pairUrl: () => pairUrl,
+  pairCode: () => pairCodeNow,
+  toMenu: () => toBoardMenu(),
+  // Scant er een tweede telefoon terwijl je in het menu staat, dan gaat de tv naar 'Tegelijk'.
+  onJoin: () => { if (phase === 'idle' && ['tvReady', 'together', 'cookbook'].includes(activeScreen()) && tvHandsfreeReady) multi.openLobby(); },
+});
+
 // ---------- 3D-wereld laden (los, zodat menu's ook werken zonder WebGL) ----------
-import('./world.js')
-  .then(m => { world = m.createWorld($('gameCanvas')); })
-  .catch(e => { engineError = e?.message || String(e); console.error(e); });
+let worldModule = null;
+const worldReady = import('./world.js')
+  .then(m => { worldModule = m; world = m.createWorld($('gameCanvas')); return m; })
+  .catch(e => { engineError = e?.message || String(e); console.error(e); return null; });
 
 $('gameCanvas').addEventListener('webglcontextlost', e => {
   e.preventDefault();
@@ -432,7 +531,9 @@ function prepareRun() {
   game.state.easy = superEasy();
   { const lvl = currentLevel(); game.state.skill = lvl === 'custom' ? 'normal' : lvl; }
   $('practiceHint').hidden = true;
-  $('recipeCard').hidden = needsPractice();
+  $('recipeCard').hidden = needsPractice() && !match;
+  $('ghostBoard').hidden = true;
+  ghostBoardAt = 0;
   $('dishBanner').classList.remove('show');
   snapshots = []; snapAccum = 0;
   refreshHud();
@@ -465,12 +566,22 @@ function startRun(withCountdown = false) {
   cancelCountdown();
   prepareRun();
   // Eerste keer op dit apparaat: eerst een oefenronde.
-  const begin = needsPractice() ? goPractice : () => {
+  const begin = needsPractice() && !match ? goPractice : () => {
     // Start een paar niveaus onder je hoogste niveau van de vorige afdaling.
-    const lvl = Math.max(1, (load(PEAK_KEY, 1) || 1) - START_LEVEL.below);
+    // Om de beurt start iedereen op niveau 1 met hetzelfde parcours: zo is het eerlijk.
+    const lvl = match ? 1 : Math.max(1, (load(PEAK_KEY, 1) || 1) - START_LEVEL.below);
+    game.setRng(match ? seededRng(match.seed) : null);
+    if (match) { match.current = []; ghostAccum = 0; }
     game.start(lvl);
     refreshHud();
-    if (lvl > 1) {
+    if (match) {
+      const lc = $('levelChange');
+      lc.textContent = matchTurnLabel().toUpperCase();
+      lc.className = 'show up';
+      lc.style.color = playerColor(match.turn + 1);
+      clearTimeout(levelTimer);
+      levelTimer = setTimeout(() => { lc.className = ''; lc.style.color = ''; }, 1800);
+    } else if (lvl > 1) {
       const lc = $('levelChange');
       lc.textContent = 'START OP NIVEAU ' + lvl;
       lc.className = 'show up';
@@ -567,6 +678,7 @@ function rewind() {
   if (!pick) return;
   game.restore(pick.snap);
   snapshots = snapshots.filter(sn => sn.elapsed <= pick.elapsed);
+  if (match) match.current = match.current.filter(sm => sm.t <= pick.elapsed);
   refreshHud();
 }
 
@@ -591,6 +703,7 @@ function stopToMenu() {
   $('finishOverlay').classList.remove('show');
   setPhase('idle');
   chosenRecipe = null;
+  match = null;
   if (localGame) { toBoardMenu(); return; }
   show('home');
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch { /* */ }
@@ -606,6 +719,8 @@ function onPresence(ev) {
 
 // ---------- Menu's bedienen met het board ----------
 function toBoardMenu() {
+  match = null; matchSetup = false;
+  multi.stop();
   resetGameView();
   setPhase('idle');
   chosenRecipe = null;
@@ -648,7 +763,15 @@ function shiftLevel(step, wrapAround = false) {
 }
 
 const musicItem = () => ({ id: 'music', icon: '♫', label: audio.musicOn ? 'Muziek aan' : 'Muziek uit', note: audio.musicOn ? 'Muziek staat aan' : 'Muziek staat uit', action: () => audio.setMusic(!audio.musicOn) });
-const backToMenu = () => show(role === 'tv' || localGame ? 'tvReady' : 'home');
+const backToMenu = () => { match = null; matchSetup = false; multi.stop(); show(role === 'tv' || localGame ? 'tvReady' : 'home'); };
+let matchSetup = false;
+function openTogether() { match = null; matchSetup = false; multi.stop(); show('together'); }
+function openMatchSetup() { newMatch(2); matchSetup = true; $('matchDish').textContent = ''; $('matchTitle').textContent = '🔁 Om de beurt'; $('matchRows').innerHTML = ''; show('match'); }
+const setTogetherNote = () => {};
+function renderSetupRows(n) {
+  const html = Array.from({ length: n }, (_, i) => `<div class="match-row wait" style="--pc:${playerColor(i + 1)}"><span class="pd">${i + 1}</span><span class="pn">Speler ${i + 1}</span><span class="ps">·</span></div>`).join('');
+  if ($('matchRows').innerHTML !== html) $('matchRows').innerHTML = html;
+}
 let ringSelected = null;
 const setRingNote = it => { const t = it ? (it.note || it.label) : ''; if ($('ringNote').textContent !== t) $('ringNote').textContent = t; };
 
@@ -663,6 +786,7 @@ function ringSpec() {
     const lvl = currentLevel();
     const items = [
       { id: 'cookbook', icon: '▶', label: 'Start', note: 'Kies je gerecht', action: openCookbook },
+      { id: 'together', icon: '👥', label: 'Samen', note: 'Tegen elkaar', action: openTogether },
       { id: 'level', icon: '📶', label: LEVEL_NAME[lvl], note: '▲ moeilijker · ▼ makkelijker', up: () => shiftLevel(1), down: () => shiftLevel(-1), action: () => shiftLevel(1, true) },
       musicItem(),
       { id: 'help', icon: 'ⓘ', label: 'Uitleg', note: 'Zo werkt het', action: () => show('help') },
@@ -675,16 +799,42 @@ function ringSpec() {
     return { key: 'main', items, onSelect: setRingNote };
   }
   if (!boardReady) return null;
+  if (scr === 'together') {
+    const items = [{ id: 'turns', icon: '🔁', label: 'Om de beurt', note: 'Eén board, tegen elkaars geest', action: () => openMatchSetup() }];
+    if (role === 'tv') items.push({ id: 'multi', icon: '📱', label: 'Tegelijk', note: '2 tot 4 telefoons', action: () => multi.openLobby() });
+    items.push({ id: 'back', icon: '↩', label: 'Terug', action: backToMenu });
+    return { key: 'together', items, back: backToMenu, onSelect: setTogetherNote };
+  }
+  if (scr === 'match' && match) {
+    if (!match.recipe && !match.runs.length && match.turn === 0 && matchSetup) {
+      return { key: 'matchSetup', items: [2, 3, 4].map(n => ({ id: 'p' + n, icon: String(n), label: n + ' spelers', action: () => { newMatch(n); matchSetup = false; openCookbook(); } }))
+        .concat([{ id: 'back', icon: '↩', label: 'Terug', action: openTogether }]), back: openTogether, start: 'p2',
+        onSelect: it => renderSetupRows(it?.id?.startsWith('p') ? Number(it.id.slice(1)) : 0) };
+    }
+    if (match.turn < match.players) {
+      return { key: 'matchTurn', items: [
+        { id: 'next', icon: '▶', label: matchTurnLabel(), action: startTurn },
+        { id: 'level', icon: '📶', label: LEVEL_NAME[currentLevel()], up: () => shiftLevel(1), down: () => shiftLevel(-1), action: () => shiftLevel(1, true) },
+        { id: 'stop', icon: '■', label: 'Stoppen', action: endMatch },
+      ], back: endMatch };
+    }
+    return { key: 'matchDone', items: [
+      { id: 'again', icon: '↻', label: 'Nog een keer', action: startTurn },
+      { id: 'dish', icon: '📖', label: 'Ander gerecht', action: () => { match.recipe = null; match.turn = 0; match.runs = []; openCookbook(); } },
+      { id: 'menu', icon: '☰', label: 'Menu', action: endMatch },
+    ], back: endMatch };
+  }
+  { const ms = multi.ringSpec(scr); if (ms) return ms; }
   if (scr === 'cookbook') {
     const items = dishes.map((d, i) => ({
       id: 'dish' + i, icon: d.playable ? d.recipe.emoji : '🔒', label: d.playable ? d.recipe.name : '???', locked: !d.playable,
       action: d.playable ? () => playDish(d.recipe) : null,
     }));
-    items.push({ id: 'back', icon: '↩', label: 'Terug', action: backToMenu });
+    items.push({ id: 'back', icon: '↩', label: 'Terug', action: match ? endMatch : backToMenu });
     const nextId = nextDish().id;
     const next = dishes.findIndex(d => d.recipe.id === nextId);
     return {
-      key: 'cookbook', items, back: backToMenu, start: 'dish' + Math.max(0, next),
+      key: 'cookbook', items, back: match ? endMatch : backToMenu, start: 'dish' + Math.max(0, next),
       onSelect: it => {
         if (!it || it.id === ringSelected) return;
         ringSelected = it.id;
@@ -699,8 +849,11 @@ function ringSpec() {
         { id: 'resume', icon: '▶', label: 'Verder', action: () => resumeRun(true) },
         { id: 'restart', icon: '↻', label: 'Opnieuw', action: () => startRun(true) },
         musicItem(),
-        { id: 'stop', icon: '■', label: 'Stoppen', action: toBoardMenu },
+        { id: 'stop', icon: '■', label: 'Stoppen', action: match ? showMatch : toBoardMenu },
       ] };
+    }
+    if (phase === 'finished' && match) {
+      return { key: 'finishMatch', items: [{ id: 'scores', icon: '🏁', label: 'Stand', action: showMatch }], back: showMatch };
     }
     if (phase === 'finished') {
       return { key: 'finish', items: [
@@ -839,7 +992,11 @@ function renderFinishDish(score) {
 
 function showFinish(ev) {
   renderFinishDish(ev.score);
-  if (ev.peak) save(PEAK_KEY, ev.peak);
+  if (match) {
+    match.runs[match.turn] = { score: ev.score, hits: ev.hits, misses: ev.misses, cooked: !!kitchen?.cooked, samples: match.current };
+    match.current = [];
+    match.turn++;
+  } else if (ev.peak) save(PEAK_KEY, ev.peak);
   const prev = load(RECORD_KEY, null);
   const isRecord = ev.score > 0 && (!prev || ev.score > prev.score);
   if (isRecord) save(RECORD_KEY, { score: ev.score, date: new Date().toISOString().slice(0, 10) });
@@ -868,7 +1025,7 @@ function showFinish(ev) {
   if (role === 'tv') link?.send({ type: 'finished', score: ev.score, skill: ev.level });
   // Na een korte juich-pauze naar het kookboek: eerst je score bij dit gerecht, dan het volgende gerecht.
   clearTimeout(afterRunTimer);
-  afterRunTimer = setTimeout(() => { if (phase === 'finished') cookbookAfterRun(); }, AFTER_RUN.toCookbook);
+  afterRunTimer = setTimeout(() => { if (phase === 'finished') (match ? showMatch : cookbookAfterRun)(); }, AFTER_RUN.toCookbook);
 }
 
 function cookbookAfterRun() {
@@ -895,7 +1052,7 @@ window.addEventListener('keydown', e => {
     e.preventDefault();
     if (game.state.running) pauseRun(false); else resumeRun(false);
   } else if (e.code === 'Enter' && $('finishOverlay').classList.contains('show')) {
-    startRun(false);
+    if (match) showMatch(); else startRun(false);
   } else if (e.code === 'Escape') {
     stopToMenu();
   }
@@ -916,6 +1073,7 @@ function closeLink() {
   homeHosting = false;
   try { link?.destroy(); } catch { /* */ }
   link = null;
+  multi.reset();
   remoteTilt = { lr: 0, fb: 0 }; remoteMenuTilt = { lr: 0, fb: 0 };
   lastRemoteAt = 0;
 }
@@ -951,6 +1109,7 @@ function startTvPairing() {
   url.search = ''; url.hash = '';
   url.searchParams.set('mode', 'controller');
   url.searchParams.set('code', code);
+  pairUrl = url.href; pairCodeNow = code;
   // Alleen fouten tonen; wachten op de telefoon spreekt voor zich.
   const status = t => { $('pairStatus').textContent = /fout|niet gelukt/i.test(t) ? t : ''; };
   if (window.QRCode) {
@@ -981,7 +1140,8 @@ function startTvPairing() {
         show('tvReady');
       },
       onData: onTvData,
-      onClose: () => { if (role !== 'tv') return; resetGameView(); scheduleTvReset(500); },
+      onExtra: ev => { if (role === 'tv') multi.onExtra(ev); else if (ev.type === 'join') link?.dropExtra(ev.slot); },
+      onClose: () => { if (role !== 'tv') return; resetGameView(); multi.reset(); scheduleTvReset(500); },
     });
     status('');
   } catch (e) {
@@ -996,6 +1156,8 @@ function scheduleTvReset(ms) {
 
 function onTvData(d) {
   lastRemoteAt = Date.now();
+  if (multi.active() && ['start', 'restart', 'pause', 'resume', 'menu'].includes(d.type)) { multi.command(1, d.type); return; }
+  if (match && (d.type === 'start' || d.type === 'restart') && (phase === 'idle' || phase === 'finished')) { startTurn(); return; }
   switch (d.type) {
     case 'tilt':
       remoteTilt = { lr: Number(d.lr) || 0, fb: Number(d.fb) || 0 };
@@ -1086,8 +1248,10 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
 
+let tvBusy = false;
 function startController(code) {
   closeLink();
+  tvBusy = false;
   role = 'controller';
   keepAwake();
   controllerStep('connect');
@@ -1099,6 +1263,7 @@ function startController(code) {
     link = join(code, {
       onStatus: t => { $('controllerConnectStatus').textContent = t; },
       onConnect: () => {
+        if (tvBusy) return;
         $('controllerConnectStatus').textContent = 'Verbonden met tv ✓';
         if (input.sensor.receiving) { input.autoCalibrate(); input.holdAngle(); controllerReady(); }
       },
@@ -1111,10 +1276,16 @@ function startController(code) {
           if (activeScreen() === 'settings') renderSettings();
         }
         if (d.type === 'state') setControllerState({ idle: 'ready', countdown: 'running', running: 'running', paused: 'paused', autoPaused: 'paused', finished: 'finished' }[d.state] || 'ready');
-        if (d.type === 'busy') $('controllerConnectStatus').textContent = 'Er is al een telefoon met deze tv verbonden.';
+        if (d.type === 'busy') { tvBusy = true; $('controllerConnectStatus').textContent = 'Deze tv heeft al 4 spelers.'; }
+        if (d.type === 'player') {
+          const b = $('playerBadge');
+          b.hidden = false;
+          b.style.setProperty('--pc', d.color || '#fff');
+          b.innerHTML = `<i>${Number(d.slot) || ''}</i>Speler ${Number(d.slot) || ''}`;
+        }
       },
       onClose: () => {
-        $('controllerConnectStatus').textContent = 'Verbinding met tv verbroken. Scan de QR-code opnieuw.';
+        if (!tvBusy) $('controllerConnectStatus').textContent = 'Verbinding met tv verbroken. Scan de QR-code opnieuw.';
         controllerStep('connect');
       },
     });
@@ -1169,6 +1340,7 @@ function moveCookbook(step) {
 }
 function renderCookbook() {
   const cooked = dishes.filter(d => d.cooked).length;
+  document.querySelector('#cookbook .cb-head h2').textContent = match ? `🔁 Om de beurt · ${match.players} spelers` : '📖 Kookboek';
   $('cbCount').textContent = `${cooked}/${dishes.length}`;
   const d = dishes[cbIndex];
   const r = d.recipe;
@@ -1194,6 +1366,10 @@ function renderCookbook() {
 }
 $('cbPlay').onclick = () => { const d = dishes[cbIndex]; if (d?.playable) playDish(d.recipe); };
 function playDish(recipe) {
+  if (match) {
+    match.recipe = recipe; match.turn = 0; match.runs = [];
+    match.seed = (Math.random() * 2 ** 31) >>> 0;
+  }
   chosenRecipe = recipe;
   if (role !== 'tv') role = null;
   enterGame(handsfreeActive());
@@ -1296,6 +1472,7 @@ function frame(now) {
       snapshots.push({ elapsed: GAME.runSeconds - game.state.time, snap: game.snapshot() });
       if (snapshots.length > 40) snapshots.shift();
     }
+    recordGhost(dt);
     for (const ev of game.step(dt, tilt)) {
       if (ev.type === 'gate') { if (game.state.practice) audio.gate(ev.hit); else showGateEvent(ev); }
       else if (ev.type === 'finish') showFinish(ev);
@@ -1306,7 +1483,12 @@ function frame(now) {
     updatePracticeHint();
   }
 
-  if (world && activeScreen() === 'gameScreen') world.render(game.state, dt, now, emojiFor);
+  if (world && activeScreen() === 'gameScreen') {
+    const ghosts = ghostList();
+    renderGhostBoard(ghosts, now);
+    world.render(game.state, dt, now, emojiFor, ghosts);
+  }
+  if (role === 'tv') multi.frame(dt, now);
 }
 requestAnimationFrame(frame);
 
@@ -1321,4 +1503,4 @@ if (params.get('mode') === 'controller' && /^\d{6}$/.test(params.get('code') || 
 }
 
 // Voor tests en debuggen in de console.
-window.__mountChef = { game, input, presence, ring: ringMenu, afterRun: AFTER_RUN, get audioPlaying() { return audio.playing; }, get role() { return role; }, get phase() { return phase; } };
+window.__mountChef = { game, input, presence, multi, get match() { return match; }, ring: ringMenu, afterRun: AFTER_RUN, get audioPlaying() { return audio.playing; }, get role() { return role; }, get phase() { return phase; } };

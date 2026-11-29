@@ -12,6 +12,18 @@ export function multiplierFor(streak) {
 
 // Hoe ver je opzij kunt komen in t seconden, vanuit rechtdoor, met de echte bochtdynamiek
 // (eerst houding, dan board, dan richting). Gebruikt om nooit onhaalbare ingrediënten te leggen.
+// Herhaalbare toevalsreeks: zelfde zaadje = zelfde parcours (voor wedstrijden en geesten).
+export function seededRng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 const REACH = (() => {
   const dt = 1 / 60, table = [0];
   let lean = 0, edge = 0, vx = 0, x = 0;
@@ -278,5 +290,7 @@ export function createGame(rng = Math.random) {
   }
 
   reset();
-  return { state, hitScale, reset, start, startPractice, step, levelInt, snapshot, restore, addBonus, setItemProvider(fn) { itemProvider = fn; } };
+  return { state, hitScale, reset, start, startPractice, step, levelInt, snapshot, restore, addBonus, setItemProvider(fn) { itemProvider = fn; },
+    // Vaste toevalsreeks (zelfde parcours voor iedereen in een wedstrijd); null = weer gewoon willekeurig.
+    setRng(fn) { rng = fn || Math.random; } };
 }

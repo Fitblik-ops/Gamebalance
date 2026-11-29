@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.19.0';
+export const VERSION = '2.20.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -170,3 +170,11 @@ export const NET = {
 // Na een afdaling: eerst even het eindscherm, dan het kookboek met je score,
 // daarna draait het kookboek door naar het volgende gerecht (in ms).
 export const AFTER_RUN = { toCookbook: 2500, toNextDish: 3500 };
+
+// Samen spelen: kleur per speler (1 t/m 4), voor geesten, raster en uitslag.
+export const PLAYERS = {
+  max: 4,
+  colors: [0xffcf78, 0x4fd1c5, 0xf472b6, 0x60a5fa],
+  css: ['#ffcf78', '#4fd1c5', '#f472b6', '#60a5fa'],
+  ghostSampleHz: 10, // zo vaak per seconde bewaren we waar je rijdt (voor de geest)
+};

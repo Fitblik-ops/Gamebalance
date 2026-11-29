@@ -3,13 +3,15 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { GATES, SPEED } from './config.js';
 
-export function createWorld(canvas) {
+// opts.lite: lichtere versie voor het raster bij 'Tegelijk' (meerdere werelden op één scherm).
+export function createWorld(canvas, opts = {}) {
+  const lite = !!opts.lite;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+  renderer.setPixelRatio(lite ? 1 : Math.min(window.devicePixelRatio || 1, 1.25));
   // Filmische kleuren en echte schaduwen: het grootste verschil tussen 'speelgoed' en 'echt'.
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !lite || !!opts.shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const HORIZON = 0xcfe6f2;
@@ -341,6 +343,39 @@ export function createWorld(canvas) {
   board.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const boardLift = -0.4; // board ligt op de sneeuw
 
+  // Geesten: doorzichtige kopieën van de kok, voor 'Om de beurt' (de afdalingen van de spelers vóór jou).
+  const ghostMeshes = [];
+  function makeGhost(color, label) {
+    const g = board.clone(true);
+    const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.42, depthWrite: false });
+    g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = false; } });
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d');
+    x.fillStyle = '#' + new THREE.Color(color).getHexString(); x.beginPath(); x.arc(32, 32, 28, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#fff'; x.font = 'bold 38px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label, 32, 34);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+    tag.scale.set(0.7, 0.7, 1); tag.position.y = 3.1;
+    g.add(tag);
+    g.userData.key = color + label;
+    scene.add(g);
+    return g;
+  }
+  function updateGhosts(list) {
+    list.forEach((gh, i) => {
+      let mesh = ghostMeshes[i];
+      if (!mesh || mesh.userData.key !== gh.color + gh.label) {
+        if (mesh) scene.remove(mesh);
+        mesh = ghostMeshes[i] = makeGhost(gh.color, gh.label);
+      }
+      mesh.visible = gh.z < 10 && gh.z > -120;
+      mesh.position.set(gh.x, boardLift, gh.z);
+      mesh.rotation.order = 'YXZ';
+      mesh.rotation.set(0, -(gh.edge || 0) * 1.0, -(gh.edge || 0) * 0.42);
+    });
+    for (let i = list.length; i < ghostMeshes.length; i++) if (ghostMeshes[i]) ghostMeshes[i].visible = false;
+  }
+
   // Spoor in de sneeuw: een lint achter het board dat met de wereld mee schuift.
   const TRAIL = 90;
   const trailPts = [];
@@ -559,7 +594,8 @@ export function createWorld(canvas) {
     pGeo.attributes.psize.needsUpdate = true;
   }
 
-  function render(state, dt, now, emojiFor = () => null) {
+  function render(state, dt, now, emojiFor = () => null, ghosts = []) {
+    updateGhosts(ghosts);
     updateParticles(state, dt);
     for (const c of clouds) { c.position.x += dt * 0.6; if (c.position.x > 200) c.position.x = -200; }
     while (gateMeshes.length < state.gates.length) gateMeshes.push(makeGate());
