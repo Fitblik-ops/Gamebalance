@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.17.2 – Startpagina opgeschoond (2026-11-29)
+
+- De vijf knoppen onderaan de startpagina zijn weg (kookboek, instellingen en uitleg zitten in het game-menu).
+- Geen muziek meer op de website zelf; de muziek begint pas in de game (tv-scherm of Alleen hier).
+- Duidelijke labels: links 'Telefoon als controller · Scan de QR-code met je telefoon', op telefoon/tablet 'Koppel met je tv · Voer de code van je tv in of scan de QR-code op de tv'.
+
 ## 2.17.1 – Minder stabilisatie (2026-11-29)
 
 - Stabilisatie per niveau: Super easy 50%, Easy 45%, Normal 40%, Pro 35% (was 95/85/75/65). Bestaande instellingen worden eenmalig op het gekozen niveau gezet.

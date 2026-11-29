@@ -174,7 +174,6 @@ function openSettings() {
   renderSettings();
   show('settings');
 }
-$('openSettings').onclick = openSettings;
 $('controllerSettings').onclick = openSettings;
 $('backHome').onclick = () => {
   document.body.classList.remove('settings-controller');
@@ -362,7 +361,6 @@ $('calibrate').onclick = calibrate;
 // ---------- Audio ----------
 function renderAudioButtons() {
   const label = audio.musicOn ? '♫ MUZIEK AAN' : '♫ MUZIEK UIT';
-  $('menuMusic').textContent = label;
   $('controllerMusic').textContent = label;
   $('musicToggle').textContent = audio.musicOn ? '♫' : '♪';
   $('musicToggle').style.opacity = audio.musicOn ? '1' : '.55';
@@ -371,7 +369,7 @@ function renderAudioButtons() {
 }
 audio.onChange(renderAudioButtons);
 renderAudioButtons();
-$('menuMusic').onclick = $('musicToggle').onclick = () => audio.setMusic(!audio.musicOn);
+$('musicToggle').onclick = () => audio.setMusic(!audio.musicOn);
 $('soundToggle').onclick = () => { audio.setSound(!audio.soundOn); if (audio.soundOn) audio.tone(660, 0.1, 'sine', 0.04); };
 
 // ---------- Spel ----------
@@ -444,6 +442,8 @@ function prepareRun() {
 // Menumuziek op alle schermen buiten de afdaling. De telefoon op het board blijft stil.
 function menuMusic() {
   if (role === 'controller' || !audio.musicOn || !audio.soundOn) return;
+  // Op de website zelf geen muziek: pas in de game (tv-scherm of 'Alleen hier').
+  if (role !== 'tv' && !localGame) { audio.stopMusic(); return; }
   // Zonder eerdere tik of toets mag de browser geen geluid starten; dan wachten we op de eerste.
   if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   audio.startMusic('menu');
@@ -1118,9 +1118,7 @@ $('controllerSound').onclick = () => { audio.setSound(!audio.soundOn); link?.sen
 $('disconnectTv').onclick = () => { link?.send({ type: 'disconnect' }); setTimeout(() => { closeLink(); role = null; show('home'); }, 100); };
 
 // ---------- Overige navigatie ----------
-$('openHelp').onclick = () => show('help');
 $('helpBack').onclick = backToMenu;
-$('openCookbook').onclick = openCookbook;
 $('cookbookBack').onclick = backToMenu;
 
 // ---------- Kookboek ----------
@@ -1173,7 +1171,6 @@ function setSuperEasy(on) {
   save(EASY_KEY, !!on);
   if (role === 'controller') link?.send({ type: 'easy', on: !!on });
 }
-$('castHelp').onclick = () => show('castGuide');
 $('castBack').onclick = () => show('home');
 $('castStart').onclick = () => {
   if (!input.sensor.receiving || !input.sensor.calibrated) {
@@ -1197,7 +1194,6 @@ for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) {
   }, { capture: true, passive: true });
 }
 
-const bigScreen = matchMedia('(min-width: 900px)');
 
 // ---------- Kantelbeveiliging op de controller ----------
 // De telefoon ligt plat op het board; draait het scherm per ongeluk, dan klopten links/rechts niet meer.
@@ -1256,7 +1252,7 @@ function frame(now) {
   ringMenu.update(realDt, menuTilt, ringSpec());
   // Zonder tik geen geluid (en op iPad ook geen 'wakker blijven'): laat zien dat één tik helpt.
   const scr = activeScreen();
-  $('tapHint').hidden = !(audio.soundOn && !audio.running && role !== 'controller' && ((scr === 'home' && bigScreen.matches) || scr === 'tvReady'));
+  $('tapHint').hidden = !(audio.soundOn && !audio.running && role !== 'controller' && scr === 'tvReady');
 
   if (game.state.running) {
     snapAccum += dt;
@@ -1290,4 +1286,4 @@ if (params.get('mode') === 'controller' && /^\d{6}$/.test(params.get('code') || 
 }
 
 // Voor tests en debuggen in de console.
-window.__mountChef = { game, input, presence, ring: ringMenu, get role() { return role; }, get phase() { return phase; } };
+window.__mountChef = { game, input, presence, ring: ringMenu, get audioPlaying() { return audio.playing; }, get role() { return role; }, get phase() { return phase; } };

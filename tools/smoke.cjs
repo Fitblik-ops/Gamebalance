@@ -78,8 +78,12 @@ const inViewport = (page, sel) => page.evaluate(s => {
     const { page, errors } = await open(ctx, base);
     await page.screenshot({ path: `${OUT}/home-${name}.png` });
     check(await visible(page, '#openLocalGame'), `${name}: startscherm zichtbaar`);
-    await page.click('#openSettings');
-    await page.waitForTimeout(200);
+    check(!(await visible(page, '.launch-footer')), `${name}: geen knoppenbalk onderaan`);
+    await page.click('#openLocalGame');
+    await page.waitForTimeout(400);
+    await page.click('#ringMenu [data-id="settings"]');
+    await page.waitForTimeout(900);
+    check(await visible(page, '#settings'), `${name}: instellingen via het ringmenu`);
     await page.screenshot({ path: `${OUT}/settings-${name}.png` });
     check(await page.locator('[data-level]').count() === 5, `${name}: vijf niveauknoppen`);
     check(!(await visible(page, '#lrSens')), `${name}: schuiven verborgen buiten Aangepast`);
@@ -90,10 +94,13 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await page.locator('#backHome').scrollIntoViewIfNeeded();
     check(await inViewport(page, '#backHome'), `${name}: Terug-knop in instellingen bereikbaar`);
     await page.click('#backHome');
-    check(await visible(page, '#openLocalGame'), `${name}: terug naar startscherm`);
-    await page.click('#openHelp'); await page.waitForTimeout(150);
+    check(await visible(page, '#tvReady'), `${name}: terug naar het game-menu`);
+    await page.click('#ringMenu [data-id="help"]'); await page.waitForTimeout(900);
     await page.screenshot({ path: `${OUT}/help-${name}.png` });
-    await page.click('#ringMenu [data-id="back"]');
+    await page.click('#ringMenu [data-id="back"]'); await page.waitForTimeout(300);
+    await page.click('#ringMenu [data-id="exit"]'); await page.waitForTimeout(900);
+    check(await visible(page, '#openLocalGame'), `${name}: Afsluiten gaat terug naar de website`);
+    check(!(await page.evaluate(() => window.__mountChef.audioPlaying)), `${name}: geen muziek op de website`);
     check(errors.length === 0, `${name}: geen fouten in console (${errors.join(' | ')})`);
     await ctx.close();
   }
