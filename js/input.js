@@ -109,6 +109,10 @@ export function createInput() {
   }
 
   function uncalibrate() { sensor.calibrated = false; }
+  // Controller: houd de schermstand van het begin vast, zodat per ongeluk draaien de besturing niet omgooit.
+  let heldAngle = null;
+  function holdAngle() { if (heldAngle == null) heldAngle = screenAngle(); }
+  const angleChanged = () => heldAngle != null && screenAngle() !== heldAngle;
   // Kalibreren slaan we over: een plat board geeft al 0°. Een eerdere kalibratie blijft gelden.
   function autoCalibrate() { if (sensor.receiving && !sensor.calibrated) { sensor.calibrated = true; out.lr = out.fb = 0; } }
 
@@ -116,7 +120,7 @@ export function createInput() {
   function tiltDegrees() {
     let x = sensor.raw.g - sensor.base.g;
     let y = sensor.raw.b - sensor.base.b;
-    const angle = screenAngle();
+    const angle = heldAngle ?? screenAngle();
     // Draai de sensorassen naar het coördinatenstelsel van het zichtbare scherm.
     if (angle >= 45 && angle < 135) { const t = x; x = y; y = -t; }
     else if (angle >= 225 && angle < 315) { const t = x; x = -y; y = t; }
@@ -209,6 +213,7 @@ export function createInput() {
     settings, sensor,
     get preset() { return preset; },
     captureKey(fn) { capture = fn; },
+    holdAngle, angleChanged,
     applyPreset, setSetting, setCustom, setControl, setKey, autoCalibrate, connectSensor, calibrate, uncalibrate, read, measureRange, tiltDegrees, activity,
     onSensorData(fn) { listeners.sensorData.push(fn); },
   };

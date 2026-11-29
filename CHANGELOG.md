@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.16.0 – Ringmenu, nieuw kookboek, scherm blijft aan (2026-11-29)
+
+- Hoofdmenu als ring rond het Mount Chef-bord. De keuze bovenaan is geselecteerd en staat ook kort op het bord. Links/rechts kantelen draait de ring, naar voren vasthouden = gaan. Met touch: veeg om te draaien, of tik op een keuze; die draait naar boven en opent. Alle keuzes staan in één ring (Start, Kookboek, Super easy, Muziek, Uitleg, en op de tv Kantelbereik; lokaal Instellingen en Afsluiten).
+- Kookboek opnieuw: het gekozen gerecht staat groot met ingrediënten en je beste score, daaronder een strook met alle gerechten. Geen overlappende scores meer.
+- Scherm blijft aan op tv, telefoon en lokaal (Wake Lock, met een stil filmpje als terugval voor iPad/iPhone). Zolang er nog niet getikt is, staat er "Tik op het scherm" in beeld, want zonder tik mag de browser geen geluid maken.
+- Controller: het scherm wordt waar mogelijk vastgezet in staand (Android). De besturing houdt altijd de schermstand van het begin aan. Draait het scherm toch, dan vraagt de telefoon om de draaivergrendeling aan te zetten.
+- Zit je op de telefoon in de instellingen, dan bestuur je de tv niet; loopt er een afdaling, dan gaat die op pauze.
+
 ## 2.15.0 – Game-hoofdmenu bij Alleen hier, eenvoudiger instellingen (2026-11-29)
 
 - 'Alleen hier' opent eerst het game-hoofdmenu (Start, Kookboek, Super easy, Meer) in plaats van direct de afdaling. Linksboven staat 'Game afsluiten' om terug te gaan naar de website. Kiezen kan met het board, met de toetsen (vasthouden) of door te klikken. Onder 'Meer' staan Uitleg, Instellingen en Muziek.

@@ -2,6 +2,7 @@
 import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS } from './config.js';
 import { createPresence } from './presence.js';
 import { createTiltMenu } from './tiltmenu.js';
+import { createRingMenu } from './ringmenu.js';
 import { createKitchen, pickRecipe, loadCookbook, loadDishBest, saveDishScore, dishList, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
 import { load, save } from './storage.js';
 import { createGame, multiplierFor } from './game.js';
@@ -17,6 +18,7 @@ const audio = createAudio();
 const game = createGame();
 const presence = createPresence();
 const tiltMenu = createTiltMenu(document.getElementById('tiltMenu'));
+const ringMenu = createRingMenu(document.getElementById('ringMenu'), document.getElementById('ringNote'));
 
 // ---------- Keuken ----------
 let kitchen = null;
@@ -168,6 +170,8 @@ document.querySelectorAll('[data-key]').forEach(b => b.addEventListener('click',
 
 function openSettings() {
   const ctrl = role === 'controller';
+  // Instellingen op de telefoon tijdens een afdaling: zet de tv op pauze.
+  if (ctrl && (controllerState === 'running')) { link?.send({ type: 'pause' }); setControllerState('paused'); }
   document.body.classList.toggle('settings-controller', ctrl);
   $('settingsTitle').textContent = ctrl ? '⚙ Sensorinstellingen' : '⚙ Instellingen';
   sensorStatus('');
@@ -203,7 +207,7 @@ function autoConnectSensor() {
   const needsTap = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
   if (!needsTap && !input.sensor.listening) connectSensor();
 }
-$('controllerConnect').onclick = connectSensor;
+$('controllerConnect').onclick = () => { lockPortrait(); connectSensor(); };
 
 // Zodra de sensor data geeft, zijn we klaar: kalibreren slaan we over (kan later in de instellingen).
 input.onSensorData(({ first }) => {
@@ -211,7 +215,7 @@ input.onSensorData(({ first }) => {
   input.autoCalibrate();
   sensorStatus('');
   renderSensor();
-  if (role === 'controller') controllerReady();
+  if (role === 'controller') { input.holdAngle(); controllerReady(); }
 });
 function controllerReady() {
   controllerStep('main');
@@ -403,7 +407,6 @@ let tvHandsfreeReady = false;
 let remoteAct = null;
 let remoteActAt = 0;
 let rangeOnTv = false;
-let tvMore = false; // tv-menu: tweede laag met uitleg, kantelbereik en muziek
 
 function setPhase(p) {
   phase = p;
@@ -606,9 +609,34 @@ function toBoardMenu() {
   resetGameView();
   setPhase('idle');
   chosenRecipe = null;
-  tvMore = false;
   if (role === 'tv' || localGame) { show('tvReady'); $('tvReady').classList.add('title-only'); }
   else show('home');
+}
+
+// Het hoofdmenu: een ring van keuzes rond het Mount Chef-bord. Bovenaan = geselecteerd.
+function exitLocal() {
+  localGame = false;
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch { /* */ }
+  show('home');
+}
+function ringItems() {
+  if (activeScreen() !== 'tvReady' || phase !== 'idle' || rangeOnTv) return null;
+  if (!(localGame || (role === 'tv' && tvHandsfreeReady))) return null;
+  $('tvReady').classList.add('title-only'); // klaar: het bord met de ring eromheen
+  const easy = superEasy();
+  const items = [
+    { id: 'start', icon: '▶', label: 'Start', note: 'Start de afdaling', action: () => { chosenRecipe = null; enterGame(true); } },
+    { id: 'cookbook', icon: '📖', label: 'Kookboek', note: 'Kies een gerecht', action: openCookbook },
+    { id: 'easy', icon: '⭐', label: easy ? 'Super easy aan' : 'Super easy uit', note: easy ? 'Super easy staat aan' : 'Super easy staat uit', action: () => setSuperEasy(!superEasy()) },
+    { id: 'music', icon: '♫', label: audio.musicOn ? 'Muziek aan' : 'Muziek uit', note: audio.musicOn ? 'Muziek staat aan' : 'Muziek staat uit', action: () => audio.setMusic(!audio.musicOn) },
+    { id: 'help', icon: 'ⓘ', label: 'Uitleg', note: 'Zo werkt het', action: () => show('help') },
+  ];
+  if (role === 'tv') items.push({ id: 'range', icon: '↔', label: 'Kantelbereik', note: 'Meet hoe ver je kantelt', action: () => link?.send({ type: 'remeasure' }) });
+  else items.push(
+    { id: 'settings', icon: '⚙', label: 'Instellingen', note: 'Besturing en niveau', action: openSettings },
+    { id: 'exit', icon: '✕', label: 'Afsluiten', note: 'Terug naar de website', action: exitLocal },
+  );
+  return items;
 }
 
 // Welke keuzes er op dit moment met het board te maken zijn. Tijdens een afdaling: geen.
@@ -618,30 +646,7 @@ function menuOptions() {
   const scr = activeScreen();
   const music = [audio.musicOn ? 'Muziek uit' : 'Muziek aan', () => audio.setMusic(!audio.musicOn)];
   const host = role === 'tv' || localGame;
-  if (localGame && scr === 'tvReady' && phase === 'idle' && tvMore) {
-    return {
-      up: ['Uitleg', () => show('help')],
-      left: ['Instellingen', () => { tvMore = false; openSettings(); }],
-      right: music,
-      down: ['Terug', () => { tvMore = false; }],
-    };
-  }
-  if (host && scr === 'tvReady' && phase === 'idle' && !rangeOnTv) {
-    if (tvMore) {
-      return {
-        up: ['Uitleg', () => show('help')],
-        left: ['Kantelbereik meten', () => { tvMore = false; link?.send({ type: 'remeasure' }); }],
-        right: music,
-        down: ['Terug', () => { tvMore = false; }],
-      };
-    }
-    return {
-      up: ['Start', () => { chosenRecipe = null; enterGame(true); }],
-      left: ['Kookboek', openCookbook],
-      right: [superEasy() ? 'Super easy: aan' : 'Super easy: uit', () => setSuperEasy(!superEasy())],
-      down: ['Meer', () => { tvMore = true; }],
-    };
-  }
+  if (scr === 'tvReady') return null; // daar staat het ringmenu
   if (host && scr === 'help') return { down: ['Terug', () => show('tvReady')] };
   if (host && scr === 'cookbook') {
     const d = dishes[cbIndex];
@@ -675,16 +680,13 @@ $('openLocalGame').onclick = () => {
   closeLink();
   role = null;
   localGame = true;
+  keepAwake();
   // De tik op SPEEL mag de sensor aanzetten (iPhone vraagt dan om toestemming).
   if (input.settings.control === 'sensor' && !input.sensor.listening) connectSensor();
   toBoardMenu();
   lockLandscape();
 };
-$('exitGame').onclick = () => {
-  localGame = false;
-  try { if (document.fullscreenElement) document.exitFullscreen(); } catch { /* */ }
-  show('home');
-};
+
 $('pause').onclick = () => pauseRun(false);
 $('resume').onclick = () => resumeRun(handsfreeActive());
 $('restart').onclick = () => startRun(handsfreeActive());
@@ -902,6 +904,7 @@ function startTvPairing() {
       onStatus: status,
       onConnect: () => {
         role = 'tv';
+        keepAwake();
         homeHosting = false;
         lastRemoteAt = Date.now();
         tvHandsfreeReady = false;
@@ -990,16 +993,34 @@ function setControllerState(s) {
   $('controllerStop').hidden = s === 'finished';
 }
 
-// Een telefoon op het board raakt niemand aan: voorkom dat het scherm op slot gaat.
+// Niemand raakt de tv of de telefoon op het board aan: voorkom dat het scherm op slot gaat.
+// Eerst de Wake Lock-API; lukt dat niet (oudere iPad/iPhone, Firefox op iOS), dan een stil,
+// onzichtbaar filmpje in een lus. Dat houdt het scherm ook wakker, maar mag pas na een tik starten.
 let wakeLock = null;
+let awakeVideo = null;
+const needsAwake = () => role === 'controller' || role === 'tv' || localGame;
 async function keepAwake() {
+  if (!needsAwake() || document.hidden) return;
+  if (wakeLock && !wakeLock.released) return;
   try {
-    if ('wakeLock' in navigator && role === 'controller' && !document.hidden) {
+    if ('wakeLock' in navigator) {
       wakeLock = await navigator.wakeLock.request('screen');
+      return;
     }
-  } catch { /* niet ondersteund of geweigerd */ }
+  } catch { /* niet ondersteund of geweigerd: val terug op het filmpje */ }
+  try {
+    if (!awakeVideo) {
+      awakeVideo = document.createElement('video');
+      awakeVideo.src = 'media/awake.mp4';
+      awakeVideo.muted = true; awakeVideo.loop = true;
+      awakeVideo.setAttribute('playsinline', ''); awakeVideo.setAttribute('muted', '');
+      awakeVideo.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0';
+      document.body.appendChild(awakeVideo);
+    }
+    if (awakeVideo.paused) await awakeVideo.play();
+  } catch { /* nog geen tik geweest; de volgende tik probeert het opnieuw */ }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && role === 'controller') keepAwake(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
 
 function startController(code) {
   closeLink();
@@ -1015,7 +1036,7 @@ function startController(code) {
       onStatus: t => { $('controllerConnectStatus').textContent = t; },
       onConnect: () => {
         $('controllerConnectStatus').textContent = 'Verbonden met tv ✓';
-        if (input.sensor.receiving) { input.autoCalibrate(); controllerReady(); }
+        if (input.sensor.receiving) { input.autoCalibrate(); input.holdAngle(); controllerReady(); }
       },
       onData: d => {
         if (d.type === 'finished') setControllerState('finished');
@@ -1076,20 +1097,25 @@ function moveCookbook(step) {
 function renderCookbook() {
   const cooked = dishes.filter(d => d.cooked).length;
   $('cbCount').textContent = `${cooked}/${dishes.length}`;
-  $('cbGrid').innerHTML = dishes.map((d, i) => {
-    const r = d.recipe;
-    const cls = ['cb-dish', d.cooked ? 'cooked' : '', d.playable ? '' : 'locked', d.isNext ? 'next' : '', i === cbIndex ? 'sel' : ''].join(' ');
-    const info = d.cooked
-      ? `<span class="cb-score">${d.best ? d.best.toLocaleString('nl-NL') : '–'}</span><small>beste score · ${d.cooked}× gekookt</small>`
-      : d.isNext ? '<span class="cb-new">NIEUW</span>' : '<span class="cb-lock">🔒</span>';
-    const items = Object.keys(r.needs).map(k => INGREDIENTS[k].emoji).join('');
-    return `<button class="${cls}" data-i="${i}"${d.playable ? '' : ' disabled'}><span class="cb-emoji">${d.playable ? r.emoji : '❔'}</span><span class="cb-name">${d.playable ? r.name : '???'}</span><span class="cb-items">${d.playable ? items : ''}</span><span class="cb-info">${info}</span></button>`;
+  const d = dishes[cbIndex];
+  const r = d.recipe;
+  const hero = $('cbHero');
+  hero.className = 'cb-hero ' + (d.cooked ? 'cooked' : d.playable ? 'next' : 'locked');
+  const needs = Object.entries(r.needs).map(([k, n]) => `<span>${INGREDIENTS[k].emoji} ${n > 1 ? n + '× ' : ''}${INGREDIENTS[k].name}</span>`).join('');
+  const stat = d.cooked
+    ? `<div class="cb-stat"><span class="cb-score">${d.best ? d.best.toLocaleString('nl-NL') : '–'}</span><small>beste score · ${d.cooked}× gekookt</small></div>`
+    : d.playable ? '<span class="cb-tag">NIEUW</span>' : '<div class="cb-stat"><small>🔒 Kook eerst de vorige gerechten</small></div>';
+  hero.innerHTML = `<span class="cb-big">${d.playable ? r.emoji : '❔'}</span><div class="cb-body"><h3 class="cb-title">${d.playable ? r.name : '???'}</h3>${d.playable ? `<div class="cb-needs">${needs}</div>` : ''}${stat}</div>`;
+  $('cbGrid').innerHTML = dishes.map((x, i) => {
+    const cls = ['cb-thumb', x.cooked ? 'cooked' : '', x.playable ? '' : 'locked', x.isNext ? 'next' : '', i === cbIndex ? 'sel' : ''].join(' ');
+    return `<button class="${cls}" data-i="${i}" aria-label="${x.playable ? x.recipe.name : 'Nog op slot'}">${x.playable ? x.recipe.emoji : '🔒'}</button>`;
   }).join('');
   $('cbGrid').querySelectorAll('button[data-i]').forEach(b => {
-    b.onclick = () => { const d = dishes[Number(b.dataset.i)]; if (d.playable) playDish(d.recipe); };
+    b.onclick = () => { cbIndex = Number(b.dataset.i); renderCookbook(); };
   });
-  $('cbGrid').querySelector('.sel')?.scrollIntoView?.({ block: 'nearest' });
+  $('cbPlay').disabled = !d.playable;
 }
+$('cbPlay').onclick = () => { const d = dishes[cbIndex]; if (d?.playable) playDish(d.recipe); };
 function playDish(recipe) {
   chosenRecipe = recipe;
   if (role !== 'tv') role = null;
@@ -1120,11 +1146,32 @@ window.addEventListener('pagehide', () => { if (role === 'tv') audio.stopMusic()
 // Browsers starten geluid pas na een tik of toets: dan begint de menumuziek.
 for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) {
   window.addEventListener(ev, () => {
+    keepAwake();
     if (role === 'controller' || !audio.soundOn) return;
     audio.unlock();
     if (activeScreen() !== 'gameScreen' && !audio.playing) menuMusic();
   }, { capture: true, passive: true });
 }
+
+const bigScreen = matchMedia('(min-width: 900px)');
+
+// ---------- Kantelbeveiliging op de controller ----------
+// De telefoon ligt plat op het board; draait het scherm per ongeluk, dan klopten links/rechts niet meer.
+// 1. Waar het kan (Android) zetten we het scherm vast in staand.
+// 2. De sensor gebruikt altijd de stand van het begin, ook als het scherm toch draait.
+// 3. Draait het scherm toch, dan vragen we om de draaivergrendeling aan te zetten.
+async function lockPortrait() {
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+    if (screen.orientation?.lock) await screen.orientation.lock('portrait');
+  } catch { /* niet ondersteund (iPhone): dan geldt stap 2 en 3 */ }
+}
+function checkRotation() {
+  const turned = role === 'controller' && input.sensor.receiving && input.angleChanged();
+  $('rotateLock').hidden = !turned;
+}
+window.addEventListener('orientationchange', () => setTimeout(checkRotation, 300));
+screen.orientation?.addEventListener?.('change', () => setTimeout(checkRotation, 300));
 
 // ---------- Hoofdlus ----------
 let last = performance.now();
@@ -1150,7 +1197,9 @@ function frame(now) {
   // Controller: stuur kanteling naar de tv (begrensd tot NET.tiltSendHz).
   if (role === 'controller' && link?.connected) {
     tiltAccum += dt;
-    if (tiltAccum >= 1 / NET.tiltSendHz) { tiltAccum = 0; link.send({ type: 'tilt', lr: tilt.lr, fb: tilt.fb, act: input.activity() }); }
+    // In een menu op de telefoon (instellingen) bestuur je de tv niet: dan sturen we 'recht'.
+    const inMenu = activeScreen() !== 'controllerScreen';
+    if (tiltAccum >= 1 / NET.tiltSendHz) { tiltAccum = 0; link.send({ type: 'tilt', lr: inMenu ? 0 : tilt.lr, fb: inMenu ? 0 : tilt.fb, act: input.activity() }); }
   }
 
   // Handsfree: op- en afstappen herkennen aan de onrust van de sensor.
@@ -1160,6 +1209,10 @@ function frame(now) {
   const pev = presence.update(realDt, act);
   if (pev && handsfreeActive()) onPresence(pev);
   tiltMenu.update(realDt, tilt, menuOptions());
+  ringMenu.update(realDt, tilt, ringItems());
+  // Zonder tik geen geluid (en op iPad ook geen 'wakker blijven'): laat zien dat één tik helpt.
+  const scr = activeScreen();
+  $('tapHint').hidden = !(audio.soundOn && !audio.running && role !== 'controller' && ((scr === 'home' && bigScreen.matches) || scr === 'tvReady'));
 
   if (game.state.running) {
     snapAccum += dt;
@@ -1193,4 +1246,4 @@ if (params.get('mode') === 'controller' && /^\d{6}$/.test(params.get('code') || 
 }
 
 // Voor tests en debuggen in de console.
-window.__mountChef = { game, input, presence, get role() { return role; }, get phase() { return phase; } };
+window.__mountChef = { game, input, presence, ring: ringMenu, get role() { return role; }, get phase() { return phase; } };

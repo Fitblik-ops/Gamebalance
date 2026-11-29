@@ -165,7 +165,10 @@
 
 <!-- Tv: wachten tot de telefoon klaar is -->
 <section id="tvReady" class="screen">
-  <button id="exitGame" class="exit-game">✕ GAME AFSLUITEN</button>
+  <div id="ringMenu" class="ring-menu" hidden>
+    <div class="ring-items"></div>
+    <div class="ring-pad" aria-hidden="true"><div class="ring-dot"></div></div>
+  </div>
   <div class="tv-ready-card">
     <div id="tvChecklist" class="tv-checklist">
       <div id="tvPhoneStep">Telefoon ○</div>
@@ -177,7 +180,7 @@
         <div class="meter big"><div class="meter-fill" id="tvRangeMeter"></div><div class="meter-max" id="tvRangeMax"></div></div>
       </div>
     </div>
-    <div class="tv-title-only"><svg class="toque" viewBox="0 0 120 100" aria-hidden="true"><g fill="#fff"><circle cx="34" cy="44" r="26"/><circle cx="86" cy="44" r="26"/><circle cx="60" cy="30" r="30"/><rect x="28" y="48" width="64" height="34" rx="6"/></g><rect x="28" y="70" width="64" height="16" rx="5" fill="#e6eef5"/><path d="M40 52v18M60 50v20M80 52v18" stroke="#d3dfe8" stroke-width="3" stroke-linecap="round"/></svg><h1>MOUNT CHEF</h1></div>
+    <div class="tv-title-only"><svg class="toque" viewBox="0 0 120 100" aria-hidden="true"><g fill="#fff"><circle cx="34" cy="44" r="26"/><circle cx="86" cy="44" r="26"/><circle cx="60" cy="30" r="30"/><rect x="28" y="48" width="64" height="34" rx="6"/></g><rect x="28" y="70" width="64" height="16" rx="5" fill="#e6eef5"/><path d="M40 52v18M60 50v20M80 52v18" stroke="#d3dfe8" stroke-width="3" stroke-linecap="round"/></svg><h1>MOUNT CHEF</h1><p class="ring-note" id="ringNote"></p></div>
   </div>
 </section>
 
@@ -212,9 +215,10 @@
 <!-- Uitleg -->
 <section id="cookbook" class="screen">
   <div class="panel cookbook-panel">
-    <h2>📖 Kookboek <span class="cb-count" id="cbCount"></span></h2>
-    <div class="cb-grid" id="cbGrid"></div>
-    <button id="cookbookBack">TERUG</button>
+    <div class="cb-head"><h2>📖 Kookboek</h2><span class="cb-count" id="cbCount"></span></div>
+    <div class="cb-hero" id="cbHero"></div>
+    <div class="cb-strip" id="cbGrid"></div>
+    <div class="row cb-actions"><button id="cookbookBack">TERUG</button><button class="primary" id="cbPlay">▶ SPEEL</button></div>
   </div>
 </section>
 
@@ -295,6 +299,8 @@
 </section>
 
 <!-- Menu bedienen met het board -->
+<div id="rotateLock" class="rotate-lock" hidden><div class="rl-icon">📱🔒</div><b>Zet de draaivergrendeling aan</b><span>en draai je telefoon terug</span></div>
+<div id="tapHint" class="tap-hint" hidden>🔊 Tik op het scherm</div>
 <div id="tiltMenu" hidden aria-live="polite">
   <div class="tm-slot tm-up"><div class="tm-ring"><span>↑</span></div><div class="tm-label"></div></div>
   <div class="tm-slot tm-left"><div class="tm-ring"><span>←</span></div><div class="tm-label"></div></div>
