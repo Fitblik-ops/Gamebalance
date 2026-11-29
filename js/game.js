@@ -1,5 +1,5 @@
 // Pure spellogica: geen DOM, geen Three.js. Zo is de balans los te testen (zie tools/sim.mjs).
-import { GAME, GATES, PATTERNS, DIFFICULTY, COMBO, PISTE, SPEED, STEER, PRACTICE, ASSIST, EASY, CARVE } from './config.js';
+import { GAME, GATES, PATTERNS, DIFFICULTY, COMBO, PISTE, SPEED, STEER, PRACTICE, ASSIST, CARVE, SKILL } from './config.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -9,6 +9,21 @@ export function multiplierFor(streak) {
   COMBO.thresholds.forEach((need, i) => { if (streak >= need) m = i + 1; });
   return m;
 }
+
+// Hoe ver je opzij kunt komen in t seconden, vanuit rechtdoor, met de echte bochtdynamiek
+// (eerst houding, dan board, dan richting). Gebruikt om nooit onhaalbare ingrediënten te leggen.
+const REACH = (() => {
+  const dt = 1 / 60, table = [0];
+  let lean = 0, edge = 0, vx = 0, x = 0;
+  for (let i = 1; i <= 6 / dt; i++) {
+    lean += (1 - lean) * Math.min(1, dt * CARVE.bodyRate);
+    edge += (lean - edge) * Math.min(1, dt * CARVE.edgeRate);
+    vx += (edge * CARVE.maxSide - vx) * Math.min(1, dt * CARVE.sideRate);
+    x += vx * dt;
+    if (i % 3 === 0) table.push(x); // elke 0,05 s
+  }
+  return t => table[Math.max(0, Math.min(table.length - 1, Math.floor(t / 0.05)))];
+})();
 
 export function createGame(rng = Math.random) {
   const state = {
@@ -28,7 +43,8 @@ export function createGame(rng = Math.random) {
     bestStreak: 0,
     distance: 0,
     practice: false,
-    easy: false,     // super easy: leunen = met vaste snelheid opzij
+    easy: false,     // super easy
+    skill: 'normal', // super easy / easy / normal / pro: hoeveel hulp je krijgt
     vx: 0,
     carve: 0,
     lean: 0,
@@ -36,9 +52,12 @@ export function createGame(rng = Math.random) {
     gates: [],
   };
   let pattern = null;
+  let lastX = 0;
   let itemProvider = null; // levert per poortje een ingrediënt (zie kitchen.js)
   const nextItem = () => (itemProvider && !state.practice ? itemProvider() : null);
 
+  // Makkelijkere niveaus hebben een ruimer raakvenster (de ring is ook groter).
+  const hitScale = () => (SKILL[state.easy ? 'supereasy' : state.skill] || SKILL.normal).window;
   const levelInt = () => clamp(Math.round(state.level), DIFFICULTY.min, DIFFICULTY.max);
   const progress = () => (state.level - DIFFICULTY.min) / (DIFFICULTY.max - DIFFICULTY.min);
   const amp = () => lerp(GATES.ampStart, GATES.ampEnd, progress());
@@ -72,7 +91,14 @@ export function createGame(rng = Math.random) {
     p.i++;
     // Het eerste poortje van een nieuw patroon krijgt wat extra ruimte.
     if (p.i === 1) g *= 1.2;
-    return { x: clamp(x, -GATES.ampEnd, GATES.ampEnd), gap: g };
+    x = clamp(x, -GATES.ampEnd, GATES.ampEnd);
+    // Haalbaar houden: niet verder opzij dan je in de beschikbare tijd kunt komen (met marge),
+    // gerekend met de topsnelheid van dit niveau.
+    const t = g / (lerp(SPEED.base, SPEED.baseEnd, progress()) * SPEED.worldScale);
+    const reach = REACH(t) * GATES.reachMargin;
+    x = clamp(x, lastX - reach, lastX + reach);
+    lastX = x;
+    return { x, gap: g };
   }
 
   function reset(startLevel = DIFFICULTY.min) {
@@ -84,6 +110,7 @@ export function createGame(rng = Math.random) {
     state.level = clamp(startLevel, DIFFICULTY.min, DIFFICULTY.max);
     state.peak = state.level;
     pattern = null;
+    lastX = 0;
     state.gates = [];
     let z = GATES.firstZ;
     for (let i = 0; i < GATES.count; i++) {
@@ -106,7 +133,7 @@ export function createGame(rng = Math.random) {
 
   function judge(gate) {
     const dx = Math.abs(gate.x - state.boardX);
-    const hit = dx < GATES.poleHalfWidth;
+    const hit = dx < GATES.poleHalfWidth * hitScale();
     const perfect = dx < GATES.perfectHalfWidth;
     const before = levelInt();
     let points = 0;
@@ -118,7 +145,7 @@ export function createGame(rng = Math.random) {
       state.score += points;
       state.hits++;
       if (perfect) state.perfects++;
-      state.level = Math.min(DIFFICULTY.max, state.level + DIFFICULTY.upOnHit);
+      state.level = Math.min(DIFFICULTY.max, state.level + DIFFICULTY.upOnHit + (state.streak >= 5 ? DIFFICULTY.streakBonus : 0));
       state.peak = Math.max(state.peak || 0, levelInt());
     } else {
       state.streak = 0;
@@ -162,33 +189,25 @@ export function createGame(rng = Math.random) {
     const targetSpeed = state.practice ? PRACTICE.speed : levelSpeed * (1 - brake);
     state.speed += (targetSpeed - state.speed) * Math.min(1, dt * SPEED.response);
 
+    // Niveau van de speler (super easy .. pro): bepaalt hoeveel de stuurhulp doet, niet hoe traag het stuurt.
+    const skill = SKILL[state.easy ? 'supereasy' : state.skill] || SKILL.normal;
+    state.window = skill.window; // voor de ring in beeld
     // Stuurhulp: helpt je naar het eerstvolgende ingrediënt als je die kant op stuurt.
-    const help = state.practice ? ASSIST.start : lerp(ASSIST.start, ASSIST.end, progress());
-    if (state.easy) {
-      // Super easy: richting telt, niet hoe ver je leunt.
-      const dir = Math.abs(lr) >= EASY.threshold ? Math.sign(lr) : 0;
-      let want = dir * EASY.speed;
-      // Sta je recht en ligt er een ingrediënt vlakbij je koers? Dan glijd je er vanzelf naartoe.
-      if (!dir) {
-        const next = nextAhead();
-        if (next && Math.abs(next.x - state.boardX) < ASSIST.radius) want = clamp((next.x - state.boardX) * 3, -EASY.speed, EASY.speed);
-      }
-      state.vx += (want - state.vx) * Math.min(1, dt * EASY.response);
-      state.boardX = clamp(state.boardX + state.vx * dt, -PISTE.halfWidth, PISTE.halfWidth);
-      state.edge = state.lean = clamp(state.vx / EASY.speed, -1, 1);
-    } else {
+    const help = state.practice ? ASSIST.start : Math.min(1, skill.help * lerp(ASSIST.start, ASSIST.end, progress()) / ASSIST.start);
+    {
       // Kantelen = een bocht inzetten, recht staan = rechtdoor op de plek waar je bent.
       // Je gaat dus niet vanzelf terug naar het midden van de piste.
       let intent = lr;
-      if (help > 0 && Math.abs(lr) >= ASSIST.minInput) {
-        const next = nextAhead();
-        if (next) {
-          const dx = next.x - state.boardX;
+      const next = nextAhead();
+      if (next) {
+        const dx = next.x - state.boardX;
+        const ideal = clamp((dx - state.vx * CARVE.anticipate) / CARVE.width, -1, 1);
+        if (help > 0 && Math.abs(lr) >= ASSIST.minInput && (Math.sign(dx) === Math.sign(lr) || Math.abs(dx) < 0.5)) {
           // Stuur je naar het ingrediënt toe, dan zet de hulp de bocht precies goed in en uit.
-          if (Math.sign(dx) === Math.sign(lr) || Math.abs(dx) < 0.5) {
-            const ideal = clamp((dx - state.vx * CARVE.anticipate) / CARVE.width, -1, 1);
-            intent += (ideal - intent) * help;
-          }
+          intent += (ideal - intent) * help;
+        } else if (skill.glide && Math.abs(lr) < ASSIST.minInput && Math.abs(dx) < ASSIST.radius * 1.5) {
+          // Super easy: sta je recht en ligt het ingrediënt vlakbij, dan glijd je er vanzelf heen.
+          intent = ideal * 0.8;
         }
       }
       // Eerst verandert je houding, dan draait het board, en pas dan verandert je richting.
@@ -259,5 +278,5 @@ export function createGame(rng = Math.random) {
   }
 
   reset();
-  return { state, reset, start, startPractice, step, levelInt, snapshot, restore, addBonus, setItemProvider(fn) { itemProvider = fn; } };
+  return { state, hitScale, reset, start, startPractice, step, levelInt, snapshot, restore, addBonus, setItemProvider(fn) { itemProvider = fn; } };
 }

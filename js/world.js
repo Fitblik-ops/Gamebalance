@@ -585,20 +585,20 @@ export function createWorld(canvas) {
         shadow.visible = false;
         ring.material.color.setHex(RESULT_COLORS[g.result]);
         ring.material.opacity = 0.9 * (1 - t);
-        ring.scale.setScalar(1 + t * 0.6);
+        ring.scale.setScalar((state.window || 1) * (1 + t * 0.6));
         core.visible = false;
       } else if (g.result === 'miss') {
         sp.position.y = 1.05; sp.scale.setScalar(1.2);
         sp.material.opacity = 0.35;
         ring.material.color.setHex(RESULT_COLORS.miss);
-        ring.material.opacity = 0.5; ring.scale.setScalar(1);
+        ring.material.opacity = 0.5; ring.scale.setScalar(state.window || 1);
         core.visible = false; shadow.visible = true;
       } else {
         sp.position.y = 1.05 + bob; sp.scale.setScalar(1.5);
         sp.material.opacity = 1;
         sp.visible = !!emoji;
         ring.material.color.setHex(RING_COLOR);
-        ring.material.opacity = 0.85; ring.scale.setScalar(1);
+        ring.material.opacity = 0.85; ring.scale.setScalar(state.window || 1);
         core.visible = true; shadow.visible = !!emoji;
       }
     });

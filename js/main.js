@@ -429,6 +429,7 @@ function prepareRun() {
   newKitchen();
   game.reset();
   game.state.easy = superEasy();
+  { const lvl = currentLevel(); game.state.skill = lvl === 'custom' ? 'normal' : lvl; }
   $('practiceHint').hidden = true;
   $('recipeCard').hidden = needsPractice();
   $('dishBanner').classList.remove('show');

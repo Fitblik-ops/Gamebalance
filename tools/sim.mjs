@@ -71,6 +71,7 @@ for (const [name, play] of Object.entries(players)) {
     const game = createGame(rng);
     game.start();
     game.state.easy = name === 'supereasy';
+    game.state.skill = process.env.SKILL || 'easy';
     let fin = null;
     // Menselijke reactietijd: de invoer komt pas na `delay` seconden aan.
     const delay = DELAYS[name] || 0;

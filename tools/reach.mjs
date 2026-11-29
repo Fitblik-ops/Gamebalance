@@ -1,0 +1,35 @@
+// Haalbaarheid: kan een perfecte speler (zonder reactietijd) elk ingrediënt halen op elk niveau?
+// Gebruik: node tools/reach.mjs [runs per niveau]
+import { createGame } from '../js/game.js';
+import { CARVE } from '../js/config.js';
+
+const RUNS = Number(process.argv[2]) || 150;
+const DT = 1 / 60;
+const rows = [];
+for (const skill of ['pro', 'supereasy']) {
+  for (let L = 1; L <= 10; L++) {
+    let hits = 0, total = 0, worst = 1;
+    for (let r = 0; r < RUNS; r++) {
+      let seed = r * 7919 + L;
+      const rng = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+      const game = createGame(rng);
+      game.start(L);
+      game.state.skill = skill;
+      game.state.easy = skill === 'supereasy';
+      let fin = null, h = 0, n = 0;
+      while (!fin) {
+        game.state.level = L; // niveau vastzetten
+        const s = game.state;
+        const next = s.gates.filter(g => !g.passed).sort((a, b) => b.z - a.z)[0];
+        const lr = next ? Math.max(-1, Math.min(1, (next.x - s.boardX - s.vx * CARVE.anticipate) / (CARVE.width * 0.5))) : 0;
+        for (const ev of game.step(DT, { lr, fb: 0 })) {
+          if (ev.type === 'gate') { n++; if (ev.hit) h++; }
+          if (ev.type === 'finish') fin = ev;
+        }
+      }
+      hits += h; total += n; worst = Math.min(worst, n ? h / n : 1);
+    }
+    rows.push({ besturing: skill, niveau: L, 'gehaald %': (hits / total * 100).toFixed(1), 'slechtste run %': (worst * 100).toFixed(0) });
+  }
+}
+console.table(rows);

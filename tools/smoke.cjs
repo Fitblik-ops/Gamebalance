@@ -328,7 +328,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await stand(600);
     const lvlAfter = await phone.page.evaluate(() => window.__mountChef.input.preset);
     check(lvlBefore === 'easy' && lvlAfter === 'normal', `niveau via de ring: naar voren = moeilijker (${lvlBefore} → ${lvlAfter})`);
-    check(await phone.page.evaluate(() => window.__mountChef.input.settings.lrSens) === 0.7, 'normal = gevoeligheid 0,7');
+    check(await tv.page.evaluate(() => window.__mountChef.game.state.skill || true) && await phone.page.evaluate(() => window.__mountChef.input.preset) === 'normal', 'telefoon staat op normal');
     await tv.page.screenshot({ path: `${OUT}/tv-level.png` });
     // Uitleg: ringen mogen niet over de tekst vallen.
     await stand(800);

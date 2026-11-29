@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.17.2';
+export const VERSION = '2.18.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -21,6 +21,7 @@ export const GATES = {
   // Hoe ver poortjes uit het midden mogen staan, breder naarmate het niveau stijgt
   ampStart: 1.6,
   ampEnd: 5.0,
+  reachMargin: 0.6,   // ingrediënten liggen hooguit op 60% van wat een perfecte bocht haalt
 };
 
 // Poortjes komen in patronen, niet als losse toevalswaarden.
@@ -39,7 +40,8 @@ export const PRACTICE = {
 export const DIFFICULTY = {
   min: 1,
   max: 10,
-  upOnHit: 0.22,
+  upOnHit: 0.28,     // sneller omhoog als je goed rijdt
+  streakBonus: 0.1,  // en nog iets sneller met een reeks van 5+
   downOnMiss: 0.6,
 };
 
@@ -99,10 +101,13 @@ export const ASSIST = {
 
 // Super easy: geen balans nodig. Leun je voorbij de drempel naar een kant, dan schuift de kok
 // met vaste snelheid die kant op; sta je recht, dan blijft hij waar hij is. Snelheid ligt vast.
-export const EASY = {
-  threshold: 0.12, // hoe ver je moet leunen (deel van de volle uitslag; laag, want super easy heeft lage gevoeligheid)
-  speed: 4.2,      // zijwaartse snelheid in wereld-eenheden per seconde
-  response: 9,     // hoe snel hij op gang komt en stopt
+// Niveau van de speler. Makkelijker = meer stuurhulp en een ruimer raakvenster, maar dezelfde
+// vlotte besturing. (Trage, ongevoelige besturing maakt het juist wiebeliger en moeilijker.)
+export const SKILL = {
+  supereasy: { help: 1.0, window: 1.5, glide: true }, // leun naar de kant van het ingrediënt, de rest gaat vanzelf
+  easy: { help: 0.85, window: 1.3 },
+  normal: { help: 0.6, window: 1.15 },
+  pro: { help: 0.35, window: 1.0 },
 };
 
 export const INPUT = {
@@ -124,16 +129,16 @@ export const SENSOR_DEFAULTS = {
 export const DEFAULT_KEYS = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' };
 
 // Stabilisatie is lager dan in 1.x: directe respons is belangrijker dan vloeiendheid.
-// Niveaus (Stephan, 29 nov): gevoeligheid flink omlaag en meer stabilisatie naarmate het makkelijker is.
+// Besturingsgevoel per niveau: overal vlot en direct (zoals Pro); het verschil zit in de hulp (zie SKILL).
 export const PRESETS = {
-  supereasy: { lrSens: 0.3, fbSens: 0.3, dead: 2.5, smooth: 50, maxTilt: 12, maxTiltFB: 12 },
-  easy: { lrSens: 0.5, fbSens: 0.5, dead: 2.5, smooth: 45, maxTilt: 12, maxTiltFB: 12 },
-  normal: { lrSens: 0.7, fbSens: 0.7, dead: 2, smooth: 40, maxTilt: 12, maxTiltFB: 12 },
+  supereasy: { lrSens: 0.9, fbSens: 0.9, dead: 2.5, smooth: 40, maxTilt: 12, maxTiltFB: 12 },
+  easy: { lrSens: 0.9, fbSens: 0.9, dead: 2.5, smooth: 40, maxTilt: 12, maxTiltFB: 12 },
+  normal: { lrSens: 1.0, fbSens: 1.0, dead: 2, smooth: 35, maxTilt: 12, maxTiltFB: 12 },
   pro: { lrSens: 1.0, fbSens: 1.0, dead: 1.5, smooth: 35, maxTilt: 12, maxTiltFB: 12 },
 };
 
 // Verhoog dit getal als bewaarde instellingen van spelers opnieuw op een profiel moeten worden gezet.
-export const SETTINGS_VERSION = 5; // 5: stabilisatie 50/45/40/35. 4: nieuwe niveaus en automatische schermstand (assen niet meer handmatig omwisselen)
+export const SETTINGS_VERSION = 6; // 6: niveaus via hulp i.p.v. trage besturing. 5: stabilisatie 50/45/40/35. 4: nieuwe niveaus en automatische schermstand (assen niet meer handmatig omwisselen)
 
 // Handsfree: van het board stappen = pauze, opstappen = aftellen en verder.
 // Een board met iemand erop trilt altijd een beetje; een leeg board ligt doodstil.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.18.0 – Niveaus via hulp, alles haalbaar, sneller stijgen (2026-11-29)
+
+- Niveaus: de besturing voelt nu op elk niveau even vlot en direct (zoals Pro). Lage gevoeligheid en veel stabilisatie maakten Super easy juist trager en wiebeliger. Het verschil zit nu in de hulp: hoe makkelijker, hoe meer de stuurhulp de bocht netjes inzet en uitrijdt, en hoe groter de ring rond een ingrediënt (Super easy 1,5×, Easy 1,3×, Normal 1,15×, Pro 1×). Op Super easy glijd je vanzelf naar een ingrediënt dat vlakbij ligt.
+- Haalbaarheid: ingrediënten liggen nooit verder opzij dan je met de echte bochtdynamiek kunt halen (met marge), gerekend met de topsnelheid van het niveau. Getest met tools/reach.mjs: een perfecte speler haalt op elk niveau 100%.
+- Sneller stijgen: +0,28 niveau per ingrediënt (was 0,22), en +0,1 extra bij een reeks van 5 of meer.
+
 ## 2.17.2 – Startpagina opgeschoond (2026-11-29)
 
 - De vijf knoppen onderaan de startpagina zijn weg (kookboek, instellingen en uitleg zitten in het game-menu).
