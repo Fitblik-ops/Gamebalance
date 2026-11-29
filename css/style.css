@@ -528,7 +528,7 @@ body.in-game #menuBg { display: none; }
 /* Ringmenu rond het Mount Chef-bord: bovenaan = geselecteerd, naar voren = gaan */
 .ring-menu { position: absolute; inset: 0; z-index: 40; pointer-events: none; user-select: none; --go: 0; --back: 0; }
 .ring-item { pointer-events: auto; }
-body.ring-menu .screen.active { touch-action: pan-y; }
+html:has(body.ring-menu), body.ring-menu, body.ring-menu .screen.active, body.ring-menu .ring-item { touch-action: pan-y; }
 .ring-items { position: absolute; inset: 6vh 4vw; }
 .ring-item {
   position: absolute; left: 50%; top: 50%; display: flex; flex-direction: column; align-items: center; gap: 6px;

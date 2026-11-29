@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.25.1 – Ring vegen op mobiel werkt weer (2026-11-29)
+
+- Oorzaak: de ring luisterde alleen naar pointer-events. Op een telefoon breekt de browser die af (pointercancel) zodra hij een horizontale veeg als scrollen of 'terug' ziet, al na een paar pixels. De ring kreeg dus nooit een hele veeg binnen. Dit speelde ook al in 2.24.0.
+- Vegen met de vinger gaat nu via touch-events. Die blijven doorkomen, en een horizontale veeg wordt niet meer als scrollen gezien. Muis en pen gebruiken nog steeds pointer-events.
+- Nieuwe test in mobiele emulatie (Pixel 7, echte touch-events): vegen naar links en rechts, vegen dat op een keuze begint, en tikken.
+
 ## 2.25.0 – Tegelijk zonder tv, ring met vegen en tikken bij Alleen hier (2026-11-29)
 
 - Tegelijk tussen telefoons: kies bij 'Alleen hier' Samen → Tegelijk. Je telefoon toont een code en QR-code. Op de andere telefoon(s) vul je die code in op de startpagina ('Meedoen met code') of scan je de QR-code. Daarna zie je op elke telefoon hetzelfde raster als op de tv: een piste per speler, live stand en de anderen als geest op je eigen piste. 2 tot 4 telefoons.

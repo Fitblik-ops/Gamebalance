@@ -4,7 +4,7 @@
 // - alle schermen op desktop, telefoon-landscape en telefoon-portrait
 // - lokaal spelen met toetsenbord tot het eindscherm
 // - koppeling tv <-> telefoon met een nagebootste PeerJS en sensor
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -518,6 +518,36 @@ const inViewport = (page, sel) => page.evaluate(s => {
     clearInterval(jiggle);
     const errs = [...tv.errors, ...phones.flatMap(p => p.errors)];
     check(errs.length === 0, `geen fouten in console (${errs.join(' | ')})`);
+    await ctx.close();
+  }
+
+  if (only('touch')) {
+    console.log('Ring met echte touch op een telefoon');
+    const ctx = await browser.newContext({ ...devices['Pixel 7 landscape'] });
+    const { page, errors } = await open(ctx, base);
+    await page.tap('#openLocalGame');
+    await page.waitForTimeout(1000);
+    const cdp = await ctx.newCDPSession(page);
+    const vp = page.viewportSize();
+    const swipe = async (x0, y, x1) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+      for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 8, y }] }); await page.waitForTimeout(16); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(500);
+    };
+    const sel = () => page.evaluate(() => window.__mountChef.ring.selectedId);
+    const s0 = await sel();
+    await swipe(vp.width / 2 + 40, vp.height * 0.85, vp.width / 2 - 40);
+    check(await sel() === 'together', `vegen naar links met de vinger draait de ring (${s0} → ${await sel()})`);
+    await swipe(vp.width / 2 - 40, vp.height * 0.5, vp.width / 2 + 40);
+    check(await sel() === s0, `vegen naar rechts draait terug (${await sel()})`);
+    const x = await page.evaluate(() => { const r = document.querySelector('#ringMenu [data-id="exit"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    await swipe(x[0] + 40, x[1], x[0] - 40);
+    check(await sel() === 'together' && await visible(page, '#tvReady'), 'vegen dat op een keuze begint draait ook, zonder die keuze te openen');
+    await page.tap('#ringMenu [data-id="cookbook"]');
+    await page.waitForTimeout(1300);
+    check(await visible(page, '#cookbook'), 'tikken opent een keuze');
+    check(errors.length === 0, `geen fouten in console (${errors.join(' | ')})`);
     await ctx.close();
   }
 

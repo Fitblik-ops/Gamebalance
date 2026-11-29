@@ -103,20 +103,35 @@ export function createRingMenu(root) {
   // Vegen met de vinger of muis: elke ~60 px een stap.
   let downX = null, downY = 0, moved = false;
   // Vegen werkt overal op het scherm zolang de ring zichtbaar is.
-  document.addEventListener('pointerdown', e => { if (root.hidden) return; downX = e.clientX; downY = e.clientY; moved = false; });
-  document.addEventListener('pointermove', e => {
+  // Vinger: touch-events, want de browser breekt pointer-events af (pointercancel) zodra hij een
+  // horizontale veeg als scrollen of 'terug' ziet. Touch-events blijven dan gewoon doorkomen.
+  const start = (x, y) => { if (root.hidden) return; downX = x; downY = y; moved = false; };
+  const move = (x, y) => {
     if (downX == null) return;
-    const dx = e.clientX - downX;
-    if (Math.abs(dx) > RING.swipe && Math.abs(dx) > Math.abs(e.clientY - downY)) {
+    const dx = x - downX;
+    if (Math.abs(dx) > RING.swipe && Math.abs(dx) > Math.abs(y - downY)) {
       moved = true;
       clearTimeout(pendingOpen);
       select(sel + (dx < 0 ? 1 : -1));
-      downX = e.clientX;
+      downX = x;
     }
-  });
+  };
   const up = () => { downX = null; };
-  document.addEventListener('pointerup', up);
-  document.addEventListener('pointercancel', up);
+  document.addEventListener('touchstart', e => { const t = e.touches[0]; if (t && e.touches.length === 1) start(t.clientX, t.clientY); }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    if (!t || downX == null) return;
+    // Horizontaal vegen is voor de ring: niet laten scrollen of 'terug' laten gaan.
+    if (e.cancelable && Math.abs(t.clientX - downX) > Math.abs(t.clientY - downY)) e.preventDefault();
+    move(t.clientX, t.clientY);
+  }, { passive: false });
+  document.addEventListener('touchend', up);
+  document.addEventListener('touchcancel', up);
+  // Muis (en pen): pointer-events.
+  document.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') start(e.clientX, e.clientY); });
+  document.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') move(e.clientX, e.clientY); });
+  document.addEventListener('pointerup', e => { if (e.pointerType !== 'touch') up(); });
+  document.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') up(); });
 
   function setProgress(dir, p) {
     root.style.setProperty('--go', dir === 'up' ? p : 0);
