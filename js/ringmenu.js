@@ -186,8 +186,14 @@ export function createRingMenu(root) {
     }
   }
 
+  // Zet een menu op een bepaalde keuze (ook als het menu nog niet zichtbaar is).
+  function focus(key, id) {
+    remembered.set(key, id);
+    if (spec?.key === key) { const i = items.findIndex(x => x.id === id); if (i >= 0) select(i); }
+  }
+
   return {
-    update,
+    update, focus,
     get selectedId() { return current()?.id; },
   };
 }

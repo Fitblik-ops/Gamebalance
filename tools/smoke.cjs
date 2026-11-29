@@ -114,15 +114,20 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await page.click('#openLocalGame');
     await page.waitForTimeout(500);
     check(await visible(page, '#tvReady') && await visible(page, '#ringMenu [data-id="exit"]'), "'Alleen hier' opent het ringmenu, met Afsluiten");
-    check(await page.evaluate(() => window.__mountChef.ring.selectedId) === 'start', 'Start staat bovenaan geselecteerd');
+    check(await page.evaluate(() => window.__mountChef.ring.selectedId) === 'cookbook', 'Start (kookboek) staat bovenaan geselecteerd');
+    check(!(await page.$('#ringMenu [data-id="start"]')), 'losse Start-knop is weg');
     await page.screenshot({ path: `${OUT}/local-menu.png` });
     // Vegen draait de ring.
     await page.mouse.move(640, 600); await page.mouse.down(); await page.mouse.move(560, 600, { steps: 5 }); await page.mouse.up();
-    check(await page.evaluate(() => window.__mountChef.ring.selectedId) === 'cookbook', 'vegen naar links draait de volgende keuze naar boven');
+    check(await page.evaluate(() => window.__mountChef.ring.selectedId) === 'level', 'vegen naar links draait de volgende keuze naar boven');
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${OUT}/local-menu-swipe.png` });
-    await page.click('#ringMenu [data-id="start"]');
-    check(await page.waitForFunction(() => window.__mountChef.game.state.running, null, { timeout: 7000 }).then(() => true, () => false), 'tik op Start: draait naar boven en start de afdaling');
+    await page.click('#ringMenu [data-id="cookbook"]');
+    await page.waitForTimeout(1200);
+    check(await visible(page, '#cookbook'), 'tik op Start: draait naar boven en opent het kookboek');
+    check(await page.evaluate(() => window.__mountChef.ring.selectedId) === 'dish0', 'kookboek staat op het eerstvolgende recept');
+    await page.click('#ringMenu .ring-item.sel');
+    check(await page.waitForFunction(() => window.__mountChef.game.state.running, null, { timeout: 7000 }).then(() => true, () => false), 'tik op het gerecht start de afdaling');
     const bx = () => page.evaluate(() => window.__mountChef.game.state.boardX);
     const x0 = await bx();
     await page.keyboard.down('ArrowRight');
@@ -143,9 +148,13 @@ const inViewport = (page, sel) => page.evaluate(s => {
     check(await visible(page, '#finishOverlay'), 'eindscherm verschijnt');
     check(await page.evaluate(() => !!localStorage.getItem('mountChefRecord')) || (await page.textContent('#finalScore')) === '0', 'record wordt bewaard');
     await page.screenshot({ path: `${OUT}/finish-desktop.png` });
-    await page.click('#ringMenu [data-id="menu"]');
+    await page.waitForTimeout(2600);
+    check(await visible(page, '#cookbook'), 'na de afdaling gaat hij vanzelf naar het kookboek');
+    check(await visible(page, '#cbHero .cb-result'), 'kookboek toont de score van deze afdaling');
+    await page.screenshot({ path: `${OUT}/cookbook-after-run.png` });
+    await page.click('#ringMenu [data-id="back"]');
     await page.waitForTimeout(900);
-    check(await visible(page, '#tvReady'), 'Menu na de afdaling gaat naar het game-hoofdmenu');
+    check(await visible(page, '#tvReady'), 'terug uit het kookboek gaat naar het game-hoofdmenu');
     await page.click('#ringMenu [data-id="exit"]');
     await page.waitForTimeout(400);
     await page.waitForTimeout(300);
@@ -162,7 +171,9 @@ const inViewport = (page, sel) => page.evaluate(s => {
     // Stuur automatisch naar het volgende poortje.
     await page.click('#openLocalGame');
     await page.waitForTimeout(300);
-    await page.click('#ringMenu [data-id="start"]');
+    await page.click('#ringMenu [data-id="cookbook"]');
+    await page.waitForTimeout(1200);
+    await page.click('#ringMenu .ring-item.sel');
     await page.evaluate(() => { const mc = window.__mountChef; mc.input.read = () => { const s = mc.game.state; const n = s.gates.filter(g => !g.passed).sort((a, b) => b.z - a.z)[0]; if (!n || !s.running) return { lr: 0, fb: 0 }; return { lr: Math.max(-1, Math.min(1, (n.x - s.boardX - s.vx * 0.45) / 1.2)), fb: 0 }; }; mc.input.readMenu = () => ({ lr: 0, fb: 0 }); });
     await page.waitForTimeout(3600);
     check(await page.evaluate(() => window.__mountChef.game.state.practice), 'eerste keer start een oefenronde');
@@ -179,6 +190,8 @@ const inViewport = (page, sel) => page.evaluate(s => {
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     const tv = await open(ctx, base);
+    // Het eindscherm-menu testen we hier: niet vanzelf doorgaan naar het kookboek.
+    await tv.page.evaluate(() => { window.__mountChef.afterRun.toCookbook = 1e9; });
     await tv.page.waitForTimeout(800);
     check(!(await visible(tv.page, '#homeTvCode')), 'code-invoer verborgen op een scherm zonder touch');
     const code = (await tv.page.textContent('#pairCode')).trim();
@@ -244,16 +257,19 @@ const inViewport = (page, sel) => page.evaluate(s => {
     const phase = () => tv.page.evaluate(() => window.__mountChef.phase);
     // Board-menu: eerst recht staan, dan 'voor' vasthouden = Start afdaling.
     await stand(1500);
-    await ringTo('start');
+    await ringTo('cookbook');
     await stand(600);
     check(await visible(tv.page, '#ringMenu'), 'tv toont het ringmenu');
     check(await tv.page.evaluate(() => document.getElementById('ringMenu').classList.contains('armed')), 'ringmenu is actief na even recht staan');
     await tv.page.screenshot({ path: `${OUT}/tv-menu.png` });
     await standTilt(600, 16);
-    check(await phase() === 'idle', 'kort kantelen kiest nog niets');
+    check(await phase() === 'idle' && !(await visible(tv.page, '#cookbook')), 'kort kantelen kiest nog niets');
     await tv.page.screenshot({ path: `${OUT}/tv-menu-hold.png` });
     await standTilt(1000, 16);
-    check(await phase() === 'countdown', `'voor' vasthouden start de afdaling met aftellen (${await phase()})`);
+    check(await visible(tv.page, '#cookbook'), "'voor' vasthouden op Start opent het kookboek");
+    await stand(800);
+    await standTilt(1500, 16);
+    check(await phase() === 'countdown', `'voor' op het gerecht start de afdaling met aftellen (${await phase()})`);
     await tv.page.waitForTimeout(400);
     await tv.page.screenshot({ path: `${OUT}/tv-countdown.png` });
     await stand(3200);
@@ -315,7 +331,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await stand(800);
     await ringTo('cookbook');
     await standTilt(1500, 16);
-    check(await visible(tv.page, '#cookbook'), 'ring → Kookboek, naar voren = openen');
+    check(await visible(tv.page, '#cookbook'), 'ring → Start, naar voren = kookboek openen');
     await stand(800);
     await tv.page.screenshot({ path: `${OUT}/tv-cookbook.png` });
     await standTilt(2500, -16);

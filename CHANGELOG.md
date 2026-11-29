@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.19.0 – Na de afdaling naar het kookboek, Start = kookboek (2026-11-29)
+
+- Na een afdaling gaat het spel niet meer direct door. Na 2,5 s eindscherm opent het kookboek op het gerecht dat je net speelde, met je score van deze afdaling (en 🏆 als het je beste ooit is). Na 3,5 s draait het kookboek door naar het volgende gerecht. Daar kies je zelf wanneer je start.
+- De losse Start in het hoofdmenu is weg. Start opent nu het kookboek, en dat staat meteen op je eerstvolgende recept: het eerste speelbare gerecht na het gerecht dat je het laatst speelde. Is dat laatste een nieuw gerecht dat nog niet gelukt is, dan blijft hij daarop staan, zodat je het opnieuw kunt proberen.
+- Ringmenu: `focus(key, id)` zet een menu op een keuze, ook als het menu nog niet zichtbaar is.
+
 ## 2.18.0 – Niveaus via hulp, alles haalbaar, sneller stijgen (2026-11-29)
 
 - Niveaus: de besturing voelt nu op elk niveau even vlot en direct (zoals Pro). Lage gevoeligheid en veel stabilisatie maakten Super easy juist trager en wiebeliger. Het verschil zit nu in de hulp: hoe makkelijker, hoe meer de stuurhulp de bocht netjes inzet en uitrijdt, en hoe groter de ring rond een ingrediënt (Super easy 1,5×, Easy 1,3×, Normal 1,15×, Pro 1×). Op Super easy glijd je vanzelf naar een ingrediënt dat vlakbij ligt.

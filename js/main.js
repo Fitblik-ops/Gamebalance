@@ -1,8 +1,8 @@
 // Mount Chef – opstart en schermflow. Verbindt invoer, spel, wereld, audio en koppeling.
-import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS } from './config.js';
+import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS, AFTER_RUN } from './config.js';
 import { createPresence } from './presence.js';
 import { createRingMenu } from './ringmenu.js';
-import { createKitchen, pickRecipe, loadCookbook, loadDishBest, saveDishScore, dishList, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
+import { createKitchen, loadCookbook, loadDishBest, saveDishScore, dishList, nextDish, saveLastDish, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
 import { load, save } from './storage.js';
 import { createGame, multiplierFor } from './game.js';
 import { createInput } from './input.js';
@@ -25,7 +25,8 @@ const emojiFor = item => (!item ? null : item === 'bonus' ? BONUS.emoji : item =
 // Gekozen gerecht uit het kookboek (opnieuw spelen); null = het eerstvolgende nieuwe gerecht.
 let chosenRecipe = null;
 function newKitchen() {
-  kitchen = createKitchen(chosenRecipe || pickRecipe());
+  kitchen = createKitchen(chosenRecipe || nextDish());
+
   game.setItemProvider(kitchen.nextItem);
   renderRecipe();
 }
@@ -661,8 +662,7 @@ function ringSpec() {
     $('tvReady').classList.add('title-only'); // klaar: het bord met de ring eromheen
     const lvl = currentLevel();
     const items = [
-      { id: 'start', icon: '▶', label: 'Start', note: 'Start de afdaling', action: () => { chosenRecipe = null; enterGame(true); } },
-      { id: 'cookbook', icon: '📖', label: 'Kookboek', note: 'Kies een gerecht', action: openCookbook },
+      { id: 'cookbook', icon: '▶', label: 'Start', note: 'Kies je gerecht', action: openCookbook },
       { id: 'level', icon: '📶', label: LEVEL_NAME[lvl], note: '▲ moeilijker · ▼ makkelijker', up: () => shiftLevel(1), down: () => shiftLevel(-1), action: () => shiftLevel(1, true) },
       musicItem(),
       { id: 'help', icon: 'ⓘ', label: 'Uitleg', note: 'Zo werkt het', action: () => show('help') },
@@ -681,7 +681,8 @@ function ringSpec() {
       action: d.playable ? () => playDish(d.recipe) : null,
     }));
     items.push({ id: 'back', icon: '↩', label: 'Terug', action: backToMenu });
-    const next = dishes.findIndex(d => d.isNext);
+    const nextId = nextDish().id;
+    const next = dishes.findIndex(d => d.recipe.id === nextId);
     return {
       key: 'cookbook', items, back: backToMenu, start: 'dish' + Math.max(0, next),
       onSelect: it => {
@@ -814,6 +815,9 @@ function renderLaunchStats() {
   $('launchStats').textContent = parts.join(' · ');
 }
 renderLaunchStats();
+// Resultaat van de laatste afdaling: dat laat het kookboek zien bij het gespeelde gerecht.
+let lastResult = null;
+let afterRunTimer = null;
 function renderFinishDish(score) {
   if (!kitchen) { $('finishDish').textContent = ''; return; }
   const r = kitchen.recipe;
@@ -821,6 +825,8 @@ function renderFinishDish(score) {
   const count = RECIPES.filter(x => book[x.id]).length;
   // Beste score per gerecht telt alleen als het gerecht gelukt is.
   const dish = kitchen.cooked ? saveDishScore(r.id, score) : null;
+  saveLastDish(r.id);
+  lastResult = { id: r.id, score, cooked: kitchen.cooked, isBest: !!dish?.isBest && score > 0 };
   const best = dish ? (dish.isBest && dish.previous ? ` · 🏆 beste ooit (was ${dish.previous})` : dish.isBest ? '' : ` · beste ${dish.best}`) : '';
   if (kitchen.cooked) {
     $('finishDish').innerHTML = `${r.emoji} <b>${r.name} ✓</b>${best} · 📖 ${count}/${RECIPES.length}`;
@@ -860,6 +866,25 @@ function showFinish(ev) {
   if (isRecord) audio.record(); else audio.finish();
   setPhase('finished');
   if (role === 'tv') link?.send({ type: 'finished', score: ev.score, skill: ev.level });
+  // Na een korte juich-pauze naar het kookboek: eerst je score bij dit gerecht, dan het volgende gerecht.
+  clearTimeout(afterRunTimer);
+  afterRunTimer = setTimeout(() => { if (phase === 'finished') cookbookAfterRun(); }, AFTER_RUN.toCookbook);
+}
+
+function cookbookAfterRun() {
+  const playedId = lastResult?.id;
+  resetGameView();
+  setPhase('idle');
+  chosenRecipe = null;
+  try { if (document.fullscreenElement && role !== null) document.exitFullscreen(); } catch { /* */ }
+  openCookbook(playedId);
+  const nextId = nextDish().id;
+  if (!playedId || nextId === playedId) return;
+  afterRunTimer = setTimeout(() => {
+    if (activeScreen() !== 'cookbook') return;
+    const i = dishes.findIndex(d => d.recipe.id === nextId);
+    if (i >= 0) ringMenu.focus('cookbook', 'dish' + i);
+  }, AFTER_RUN.toNextDish);
 }
 
 // Toetsenbord: spatie = pauze/verder, Enter = start of opnieuw, Escape = menu.
@@ -1125,11 +1150,16 @@ $('cookbookBack').onclick = backToMenu;
 // ---------- Kookboek ----------
 let dishes = [];
 let cbIndex = 0;
-function openCookbook() {
+function openCookbook(focusId = null) {
   dishes = dishList();
-  const next = dishes.findIndex(d => d.isNext);
-  cbIndex = Math.max(0, next >= 0 ? next : 0);
+  clearTimeout(afterRunTimer);
+  if (typeof focusId !== 'string') { focusId = null; lastResult = null; }
+  const nextId = nextDish().id;
+  const next = dishes.findIndex(d => d.recipe.id === nextId);
+  const focus = focusId ? dishes.findIndex(d => d.recipe.id === focusId) : -1;
+  cbIndex = focus >= 0 ? focus : Math.max(0, next >= 0 ? next : 0);
   ringSelected = null;
+  ringMenu.focus('cookbook', 'dish' + cbIndex);
   renderCookbook();
   show('cookbook');
 }
@@ -1145,9 +1175,13 @@ function renderCookbook() {
   const hero = $('cbHero');
   hero.className = 'cb-hero ' + (d.cooked ? 'cooked' : d.playable ? 'next' : 'locked');
   const needs = Object.entries(r.needs).map(([k, n]) => `<span>${INGREDIENTS[k].emoji} ${n > 1 ? n + '× ' : ''}${INGREDIENTS[k].name}</span>`).join('');
-  const stat = d.cooked
-    ? `<div class="cb-stat"><span class="cb-score">${d.best ? d.best.toLocaleString('nl-NL') : '–'}</span><small>beste score · ${d.cooked}× gekookt</small></div>`
-    : d.playable ? '<span class="cb-tag">NIEUW</span>' : '<div class="cb-stat"><small>🔒 Kook eerst de vorige gerechten</small></div>';
+  const res = lastResult && lastResult.id === r.id ? lastResult : null;
+  const just = res
+    ? `<div class="cb-result"><small>Deze afdaling</small><span class="cb-score">${res.score.toLocaleString('nl-NL')}</span>${res.isBest ? '<span class="cb-tag">🏆 BESTE OOIT</span>' : ''}${res.cooked ? '' : '<small>Nog niet alles verzameld</small>'}</div>`
+    : '';
+  const stat = just + (d.cooked
+    ? `<div class="cb-stat"><span class="cb-score${res ? ' small' : ''}">${d.best ? d.best.toLocaleString('nl-NL') : '–'}</span><small>beste score · ${d.cooked}× gekookt</small></div>`
+    : d.playable ? '<span class="cb-tag">NIEUW</span>' : '<div class="cb-stat"><small>🔒 Kook eerst de vorige gerechten</small></div>');
   hero.innerHTML = `<span class="cb-big">${d.playable ? r.emoji : '❔'}</span><div class="cb-body"><h3 class="cb-title">${d.playable ? r.name : '???'}</h3>${d.playable ? `<div class="cb-needs">${needs}</div>` : ''}${stat}</div>`;
   $('cbGrid').innerHTML = dishes.map((x, i) => {
     const cls = ['cb-thumb', x.cooked ? 'cooked' : '', x.playable ? '' : 'locked', x.isNext ? 'next' : '', i === cbIndex ? 'sel' : ''].join(' ');
@@ -1287,4 +1321,4 @@ if (params.get('mode') === 'controller' && /^\d{6}$/.test(params.get('code') || 
 }
 
 // Voor tests en debuggen in de console.
-window.__mountChef = { game, input, presence, ring: ringMenu, get audioPlaying() { return audio.playing; }, get role() { return role; }, get phase() { return phase; } };
+window.__mountChef = { game, input, presence, ring: ringMenu, afterRun: AFTER_RUN, get audioPlaying() { return audio.playing; }, get role() { return role; }, get phase() { return phase; } };

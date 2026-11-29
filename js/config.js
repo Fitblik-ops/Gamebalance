@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.18.0';
+export const VERSION = '2.19.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -166,3 +166,7 @@ export const NET = {
   heartbeatTimeoutMs: 10000,
   tiltSendHz: 30,
 };
+
+// Na een afdaling: eerst even het eindscherm, dan het kookboek met je score,
+// daarna draait het kookboek door naar het volgende gerecht (in ms).
+export const AFTER_RUN = { toCookbook: 2500, toNextDish: 3500 };

@@ -34,6 +34,10 @@ export const RECIPES = [
 
 const BOOK_KEY = 'mountChefCookbook';
 const BEST_KEY = 'mountChefDishBest';
+const LAST_KEY = 'mountChefLastDish';
+
+// Het laatst gespeelde gerecht, zodat het kookboek op het volgende kan openen.
+export const saveLastDish = id => save(LAST_KEY, id);
 
 export function loadCookbook() { return load(BOOK_KEY, {}) || {}; }
 export function loadDishBest() { return load(BEST_KEY, {}) || {}; }
@@ -57,6 +61,20 @@ export function dishList(book = loadCookbook(), best = loadDishBest()) {
     playable: !!book[r.id] || r.id === next.id,
     isNext: !book[r.id] && r.id === next.id,
   }));
+}
+
+// Waar het kookboek op opent: het eerstvolgende speelbare gerecht na het laatst gespeelde.
+// Is dat laatste een nieuw gerecht dat nog niet gelukt is, dan blijft hij daarop staan.
+export function nextDish(book = loadCookbook()) {
+  const list = dishList(book);
+  const last = list.findIndex(d => d.recipe.id === load(LAST_KEY, null));
+  if (last < 0) return (list.find(d => d.isNext) || list[0]).recipe;
+  if (list[last].isNext) return list[last].recipe;
+  for (let k = 1; k <= list.length; k++) {
+    const d = list[(last + k) % list.length];
+    if (d.playable) return d.recipe;
+  }
+  return list[last].recipe;
 }
 
 // Het eerstvolgende recept dat nog niet gekookt is; daarna het minst vaak gekookte.
