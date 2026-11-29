@@ -665,12 +665,15 @@ export function createWorld(canvas, opts = {}) {
 
     // Camera volgt het board; frame-onafhankelijk gedempt (oorspronkelijk per frame bij 30 fps).
     const k = (perFrame) => 1 - Math.pow(1 - perFrame, dt * 30);
-    const targetFov = state.running ? Math.min(70, 62 + (state.speed - 30) * 0.28) : 62;
+    // Snelheid voel je: breder beeld naarmate je harder gaat, en boven 70 km/u een licht trillende camera.
+    const targetFov = state.running ? Math.min(84, 62 + Math.max(0, state.speed - 30) * 0.3) : 62;
     camera.fov += (targetFov - camera.fov) * k(0.04);
     camera.updateProjectionMatrix();
     camera.position.x += (state.boardX * 0.30 - camera.position.x) * k(0.045);
     camera.position.y += (6.2 - camera.position.y) * k(0.035);
-    camera.lookAt(state.boardX * 0.25, 1, -16);
+    const shake = state.running ? Math.max(0, (state.speed - 70) / 30) * 0.045 : 0;
+    camera.position.y += (Math.random() - 0.5) * shake;
+    camera.lookAt(state.boardX * 0.25 + (Math.random() - 0.5) * shake, 1, -16);
     renderer.render(scene, camera);
   }
 

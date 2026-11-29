@@ -650,3 +650,17 @@ body.ring-menu .tv-title-only h1 { animation: none; }
 .mp-grid.n2 ~ .mp-stand { top: 98px; }
 
 .mp-stand b { font-size: 18px; line-height: 24px; padding: 0 2px; }
+
+/* Snelheid prominent: groot getal met een balk die volloopt tot 100 km/u, warmer naarmate je harder gaat. */
+.hud b.hud-speed { position: relative; font-size: clamp(18px, 3vw, 30px); padding: 8px 16px 12px; min-width: 7.5em; text-align: right; font-variant-numeric: tabular-nums; overflow: hidden; transition: color .3s, border-color .3s; }
+.hud b.hud-speed #speed { font-size: 1.35em; font-weight: 900; }
+.hud b.hud-speed::after { content: ""; position: absolute; left: 0; bottom: 0; height: 5px; width: calc(var(--v, .3) * 100%); background: currentColor; border-radius: 0 4px 4px 0; transition: width .15s linear; }
+.hud-speed[data-band="slow"] { color: #b8e7ff; }
+.hud-speed[data-band="mid"] { color: #a8f0df; }
+.hud-speed[data-band="fast"] { color: #ffcf78; border-color: #ffcf78aa !important; }
+.hud-speed[data-band="max"] { color: #ff7a59; border-color: #ff7a59 !important; animation: speedPulse .5s ease-in-out infinite alternate; }
+@keyframes speedPulse { from { box-shadow: 0 0 0 #ff7a5900; } to { box-shadow: 0 0 22px #ff7a59aa; } }
+.mp-speed { font-size: clamp(12px, 1.5vw, 17px); font-variant-numeric: tabular-nums; color: #b8e7ff; }
+.mp-speed[data-band="mid"] { color: #a8f0df; }
+.mp-speed[data-band="fast"] { color: #ffcf78; }
+.mp-speed[data-band="max"] { color: #ff7a59; }

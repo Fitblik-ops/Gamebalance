@@ -248,6 +248,10 @@ export function createMulti(d) {
     const place = new Map();
     ranked.forEach((p, i) => place.set(p, i > 0 && p.game.state.score === ranked[i - 1].game.state.score ? place.get(ranked[i - 1]) : i));
     for (const p of race.players) {
+      const v = Math.round(p.game.state.speed);
+      const sp = p.cell.querySelector('.mp-speed');
+      sp.textContent = v + ' km/u';
+      sp.dataset.band = v >= 85 ? 'max' : v >= 65 ? 'fast' : v >= 45 ? 'mid' : 'slow';
       const r = place.get(p);
       const el = p.cell.querySelector('.mp-rank');
       const txt = (r + 1) + 'e';

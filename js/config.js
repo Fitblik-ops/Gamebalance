@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.21.0';
+export const VERSION = '2.22.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -19,7 +19,7 @@ export const GATES = {
   gapStart: 26,
   gapEnd: 12,
   // Hoe ver poortjes uit het midden mogen staan, breder naarmate het niveau stijgt
-  ampStart: 1.6,
+  ampStart: 2.6,     // ook op niveau 1 al lekker verspreid
   ampEnd: 5.0,
   reachMargin: 0.6,   // ingrediënten liggen hooguit op 60% van wat een perfecte bocht haalt
 };
@@ -54,13 +54,18 @@ export const PISTE = {
   halfWidth: 6.2, // het board blijft binnen de piste
 };
 
+// Snelheid komt alleen uit je lijn, niet uit je niveau.
+// Rechtdoor versnel je flink (tot 100 km/u), een bocht remt flink af: hoe scherper, hoe harder.
 export const SPEED = {
-  base: 30,         // km/u recht naar beneden op niveau 1
-  baseEnd: 46,      // km/u recht naar beneden op niveau 10: hoe beter je rijdt, hoe sneller
-  carveBrake: 0.42, // een volle bocht remt tot 42% af; hoe langer de bocht, hoe meer het doorwerkt
-  fbRange: 0,       // voor/achter leunen heeft geen invloed meer op de snelheid
-  fbClamp: 0.8,     // maximale invloed van voor/achter
-  response: 0.9,    // hoe snel de snelheid naar het doel gaat (traag: lange bochten remmen meer dan korte)
+  start: 30,        // km/u bij de start
+  min: 18,          // langzamer gaat het niet
+  max: 100,         // topsnelheid als je lang genoeg recht naar beneden gaat
+  accel: 12,        // km/u erbij per seconde rechtdoor (bij lage snelheid; vlakt af richting de top)
+  straight: 0.3,    // bochtsterkte waaronder je nog versnelt (0 = recht, 1 = volle bocht)
+  brake: 75,        // km/u eraf per seconde in een volle bocht
+  brakeFrom: 0.12,  // vanaf deze bochtsterkte rem je
+  brakePow: 1.4,    // >1: een scherpe bocht remt veel meer dan een flauwe
+  control: 48,      // ingrediënten liggen zo dat ze haalbaar zijn als je niet harder gaat dan dit
   worldScale: 0.34, // km/u naar wereld-eenheden per seconde
 };
 
@@ -104,10 +109,10 @@ export const ASSIST = {
 // Niveau van de speler. Makkelijker = meer stuurhulp en een ruimer raakvenster, maar dezelfde
 // vlotte besturing. (Trage, ongevoelige besturing maakt het juist wiebeliger en moeilijker.)
 export const SKILL = {
-  supereasy: { help: 1.0, window: 1.5, glide: true }, // leun naar de kant van het ingrediënt, de rest gaat vanzelf
-  easy: { help: 0.85, window: 1.3 },
-  normal: { help: 0.6, window: 1.15 },
-  pro: { help: 0.35, window: 1.0 },
+  supereasy: { help: 1.0, window: 1.5, glide: true, brakeHelp: 1 }, // leun naar de kant van het ingrediënt, de rest gaat vanzelf
+  easy: { help: 0.85, window: 1.3, brakeHelp: 0.7 },
+  normal: { help: 0.6, window: 1.15, brakeHelp: 0.35 },
+  pro: { help: 0.35, window: 1.0, brakeHelp: 0 },
 };
 
 export const INPUT = {

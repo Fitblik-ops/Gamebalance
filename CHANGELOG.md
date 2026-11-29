@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.22.0 – Snelheid speelt de hoofdrol (2026-11-29)
+
+- Snelheid komt alleen nog uit je lijn, niet meer uit je niveau. Rechtdoor versnel je flink: van 30 naar 70 km/u in ongeveer 4 s, 90 km/u na 7,5 s en 100 km/u na ongeveer 13 s. Een bocht remt flink af, en hoe scherper, hoe harder: een flauwe bocht scheelt een paar km/u per seconde, een volle bocht remt van 100 naar 18 km/u in 3 s. Het minimum is 18 km/u.
+- Het niveau (1-10) bepaalt alleen nog hoe de ingrediënten liggen: hoe breed ze verspreid zijn, hoe dicht op elkaar en welke patronen. Niveau 1 is al lekker verspreid (2,6 in plaats van 1,6 uit het midden).
+- Haalbaarheid: alles ligt zo dat het te halen is als je niet harder gaat dan 48 km/u (`SPEED.control`). Ga je harder, dan moet je eerst afremmen met een bocht. tools/reach.mjs test dat nu met een speler die zijn snelheid beheerst: 100% op elk niveau. Een speler die nergens remt haalt 94 tot 100%.
+- Remhulp hoort bij Super easy, Easy en Normal (niet bij Pro): stuur je naar een ingrediënt dat je met deze snelheid niet meer haalt, dan rem je vanzelf iets extra. Simulatie op Easy: een thuisspeler haalt 93%, Super easy 96%. Op Pro moet je zelf afremmen: daar haalt een thuisspeler 80%.
+- In beeld: groot snelheidsgetal met een balk tot 100 km/u, wordt geel boven 65 en rood en pulserend boven 85. Breder beeld naarmate je harder gaat (tot 84°), en boven 70 km/u trilt de camera licht. Bij Tegelijk staat ieders snelheid in het eigen vak.
+
 ## 2.21.0 – Tegelijk wordt een race; later 'afgestapt' (2026-11-29)
 
 - Tegelijk: live tussenstand. Elke piste toont linksonder je plaats (1e goud, 2e zilver, 3e brons), en naast de klok staat de volgorde van alle spelers met het gerecht. De stand gaat op score, net als de uitslag.

@@ -43,7 +43,7 @@ export function createGame(rng = Math.random) {
     finished: false,
     score: 0,
     time: GAME.runSeconds,
-    speed: SPEED.base,
+    speed: SPEED.start,
     boardX: 0,
     roll: 0,
     pitch: 0,
@@ -105,8 +105,8 @@ export function createGame(rng = Math.random) {
     if (p.i === 1) g *= 1.2;
     x = clamp(x, -GATES.ampEnd, GATES.ampEnd);
     // Haalbaar houden: niet verder opzij dan je in de beschikbare tijd kunt komen (met marge),
-    // gerekend met de topsnelheid van dit niveau.
-    const t = g / (lerp(SPEED.base, SPEED.baseEnd, progress()) * SPEED.worldScale);
+    // gerekend met een beheerste snelheid. Ga je harder, dan moet je eerst afremmen met een bocht.
+    const t = g / (SPEED.control * SPEED.worldScale);
     const reach = REACH(t) * GATES.reachMargin;
     x = clamp(x, lastX - reach, lastX + reach);
     lastX = x;
@@ -115,7 +115,7 @@ export function createGame(rng = Math.random) {
 
   function reset(startLevel = DIFFICULTY.min) {
     Object.assign(state, {
-      running: false, finished: false, score: 0, time: GAME.runSeconds, speed: SPEED.base,
+      running: false, finished: false, score: 0, time: GAME.runSeconds, speed: SPEED.start,
       boardX: 0, roll: 0, pitch: 0, level: DIFFICULTY.min, hits: 0, perfects: 0, misses: 0,
       streak: 0, bestStreak: 0, distance: 0, practice: false, vx: 0, carve: 0, lean: 0, edge: 0,
     });
@@ -194,12 +194,26 @@ export function createGame(rng = Math.random) {
     const lr = clamp(input.lr || 0, -1, 1);
     const fb = clamp(input.fb || 0, -1, 1);
 
-    // Snelheid komt uit je lijn: recht naar beneden versnel je naar de topsnelheid van je niveau,
-    // een bocht remt af (harder sturen = meer remmen; een lange bocht remt langer door).
-    const levelSpeed = lerp(SPEED.base, SPEED.baseEnd, progress());
-    const brake = SPEED.carveBrake * Math.min(1, Math.abs(state.carve) * 1.2);
-    const targetSpeed = state.practice ? PRACTICE.speed : levelSpeed * (1 - brake);
-    state.speed += (targetSpeed - state.speed) * Math.min(1, dt * SPEED.response);
+    // Snelheid komt alleen uit je lijn: rechtdoor versnel je flink (tot 100 km/u), een bocht remt flink af.
+    // Hoe scherper de bocht, hoe harder je remt. Het niveau doet hier niets.
+    if (state.practice) state.speed += (PRACTICE.speed - state.speed) * Math.min(1, dt);
+    else {
+      const c = Math.abs(state.edge);
+      const v = state.speed;
+      const up = SPEED.accel * Math.max(0, 1 - c / SPEED.straight) * (1 - Math.pow(v / (SPEED.max + 1), 3));
+      let down = SPEED.brake * Math.pow(Math.max(0, c - SPEED.brakeFrom) / (1 - SPEED.brakeFrom), SPEED.brakePow) * (0.4 + 0.6 * v / SPEED.max);
+      // Remhulp (meer op makkelijke niveaus, niets op Pro): stuur je naar een ingrediënt dat je met deze
+      // snelheid niet meer haalt, dan rem je extra af. Zo leer je dat afremmen erbij hoort.
+      const sk = SKILL[state.easy ? 'supereasy' : state.skill] || SKILL.normal;
+      const nx = nextAhead();
+      if (sk.brakeHelp && nx && v > SPEED.control * 0.8) {
+        const dx = Math.abs(nx.x - state.boardX);
+        const t = Math.max(0, GATES.passZ - nx.z) / (v * SPEED.worldScale);
+        const steering = Math.abs(input.lr || 0) >= ASSIST.minInput && Math.sign(input.lr) === Math.sign(nx.x - state.boardX);
+        if (dx > 0.5 && (steering || sk.glide) && REACH(t) * 0.8 < dx) down += SPEED.brake * 0.5 * sk.brakeHelp;
+      }
+      state.speed = clamp(v + (up - down) * dt, SPEED.min, SPEED.max);
+    }
 
     // Niveau van de speler (super easy .. pro): bepaalt hoeveel de stuurhulp doet, niet hoe traag het stuurt.
     const skill = SKILL[state.easy ? 'supereasy' : state.skill] || SKILL.normal;

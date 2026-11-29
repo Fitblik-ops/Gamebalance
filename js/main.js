@@ -516,11 +516,22 @@ function handsfreeActive() {
   return false;
 }
 
+// Snelheid prominent in beeld: groter en warmer van kleur naarmate je harder gaat.
+let speedShown = -1;
+function renderSpeed(v) {
+  const r = Math.round(v);
+  if (r === speedShown) return;
+  speedShown = r;
+  $('speed').textContent = String(r);
+  const el = document.querySelector('.hud-speed');
+  el.dataset.band = r >= 85 ? 'max' : r >= 65 ? 'fast' : r >= 45 ? 'mid' : 'slow';
+  el.style.setProperty('--v', String(Math.min(1, r / 100)));
+}
 function refreshHud() {
   $('score').textContent = String(game.state.score);
   $('level').textContent = String(game.levelInt());
   $('time').textContent = String(Math.ceil(game.state.time));
-  $('speed').textContent = String(Math.round(game.state.speed));
+  speedShown = -1; renderSpeed(game.state.speed);
   renderCombo(Math.max(1, multiplierFor(game.state.streak)), false);
 }
 
@@ -1479,7 +1490,7 @@ function frame(now) {
       else if (ev.type === 'practiceDone') practiceDone(ev);
     }
     if (!game.state.practice) $('time').textContent = String(Math.ceil(game.state.time));
-    $('speed').textContent = String(Math.round(game.state.speed));
+    renderSpeed(game.state.speed);
     updatePracticeHint();
   }
 
