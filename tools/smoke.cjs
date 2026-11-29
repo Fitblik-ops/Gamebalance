@@ -281,12 +281,28 @@ const inViewport = (page, sel) => page.evaluate(s => {
     const tx = await tv.page.evaluate(() => window.__mountChef.game.state.boardX);
     check(tx - tx0 > 1, `kanteling op telefoon stuurt board op tv (${tx0.toFixed(2)} → ${tx.toFixed(2)})`);
     await tv.page.screenshot({ path: `${OUT}/game-tv.png` });
-    // Afstappen: geen beweging meer.
+    // Heel stil staan: Chrome stuurt dan geen events meer (pas bij 0,1° verschil). Dat is geen afstappen.
+    const still = async ms => { const n = Math.round(ms / 50); for (let i = 0; i < n; i++) { await orient(0, 0); await phone.page.waitForTimeout(50); } };
+    await orient(0.3, 0.3);
+    await phone.page.waitForTimeout(5000);
+    check(await phase() === 'running', `rustig staan zonder sensor-events pauzeert niet (${await phase()})`);
+    // Standaard pauzeer je met het board: naar achteren houden.
+    await stand(600);
+    await standTilt(2000, -16);
+    check(await phase() === 'paused', `board naar achteren houden = pauze (${await phase()})`);
+    await stand(800);
+    await standTilt(2400, 16);
+    await stand(3400);
+    check(await phase() === 'running', `en met 'voor' weer verder (${await phase()})`);
+    // Pauze bij afstappen staat standaard uit; aanzetten in de instellingen van de telefoon.
+    await still(5000);
+    check(await phase() === 'running', `afstappen pauzeert niet als het uit staat (${await phase()})`);
+    await stand(1500);
+    await phone.page.evaluate(() => window.__mountChef.input.setSetting('autoPause', true));
     const tBefore = await tv.page.evaluate(() => window.__mountChef.game.state.time);
-    await orient(0, 0);
-    await phone.page.waitForTimeout(3000);
+    await still(3000);
     check(await phase() === 'running', `3 s stilstaan pauzeert nog niet (${await phase()})`);
-    await phone.page.waitForTimeout(2600);
+    await still(2600);
     check(await phase() === 'autoPaused', `afstappen pauzeert automatisch (${await phase()})`);
     const tAfter = await tv.page.evaluate(() => window.__mountChef.game.state.time);
     check(tAfter > tBefore, `spel is teruggespoeld (tijd ${tBefore.toFixed(1)} → ${tAfter.toFixed(1)} s)`);
@@ -360,6 +376,20 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await tv.page.waitForTimeout(900);
     check(await visible(tv.page, '#home') && /^\d{6}$/.test((await tv.page.textContent('#pairCode')).trim()), 'tv gaat terug naar startscherm met nieuwe code na verbreken');
     check(tv.errors.length === 0 && phone.errors.length === 0, `geen fouten in console (${[...tv.errors, ...phone.errors].join(' | ')})`);
+    await ctx.close();
+  }
+
+  console.log('Te oude tv-browser');
+  if (only('old')) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => { delete window.WebGLRenderingContext; });
+    await page.route('**/vendor/peerjs.min.js', r => r.fulfill({ body: FAKE_PEER, contentType: 'text/javascript' }));
+    await page.goto(base);
+    await page.waitForTimeout(800);
+    const txt = await page.evaluate(() => document.body.innerText);
+    check(txt.includes('te oud') && txt.includes('andere browser') && txt.includes('HDMI'), 'zonder WebGL: duidelijke melding met alternatieven in plaats van een leeg scherm');
+    await page.screenshot({ path: `${OUT}/old-browser.png` });
     await ctx.close();
   }
 

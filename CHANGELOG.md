@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.24.0 – Valse 'afgestapt' opgelost, pauzeren met het board, melding voor oude tv-browsers (2026-11-29)
+
+- Oorzaak van de valse 'afgestapt'-pauzes: Chrome (onder andere op Android) stuurt pas een nieuwe sensorwaarde als de hoek meer dan 0,1° verandert. Sta je rustig op je board, bijvoorbeeld rechtdoor op hoge snelheid, dan komen er nauwelijks waarden binnen. De code zag 'te weinig waarden' als 'stil', en dus als afgestapt. Beide assen werden wel gebruikt, op ruwe, niet gestabiliseerde waarden. Het lag dus niet aan de drempels. Nu geldt: weinig waarden = onbekend. Pas als er 6 s vrijwel niets binnenkomt, ligt het board echt stil.
+- Pauze bij afstappen staat standaard uit. Aanzetten kan in de instellingen ('Pauze als je afstapt').
+- Pauzeren met het board: tijdens de afdaling het board naar achteren kantelen en 1,5 s vasthouden. Een ring in beeld loopt vol. Sturen gebruikt alleen links/rechts, dus dit zit het rijden niet in de weg. Staat ook in de uitleg.
+- Te oude tv-browser (zoals de standaardbrowser op sommige smart-tv's): in plaats van een leeg of blauw scherm verschijnt een duidelijke melding. Die raadt aan een andere browser te installeren, of een Chromecast/Android TV of een laptop met HDMI te gebruiken. De controle (`js/oldbrowser.js`) is ouderwets JavaScript zonder modules en kijkt naar modules en WebGL. Laadt de game na 15 s nog steeds niet, dan verschijnt de melding ook.
+
 ## 2.23.0 – Punten op snelheid, drie snelheidszones, later 'afgestapt' (2026-11-29)
 
 - Snelheidsbonus: een ingrediënt is meer waard naarmate je harder gaat. ×1 tot 40 km/u, ×1,4 bij 55, ×1,8 bij 70, ×2,5 bij 100 km/u. Dit komt bovenop de combo. In beeld zie je '⚡×1,8' bij het ingrediënt, en boven ×1,8 een rode gloed. Geldt ook voor Om de beurt en Tegelijk.

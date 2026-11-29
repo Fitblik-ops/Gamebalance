@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Mount Chef</title>
 <link rel="stylesheet" href="css/style.css">
+<script src="js/oldbrowser.js"></script>
 <script src="vendor/qrcode.min.js" defer></script>
 <script src="vendor/peerjs.min.js" defer></script>
 <script type="module" src="js/main.js"></script>
@@ -152,6 +153,7 @@
       <label><input id="invertLR" type="checkbox"> Links/rechts omkeren</label>
       <label><input id="invertFB" type="checkbox"> Voor/achter omkeren</label>
       <label><input id="swapAxes" type="checkbox"> Assen omwisselen</label>
+      <label><input id="autoPause" type="checkbox"> Pauze als je afstapt</label>
     </div>
     <div class="row span-2"><button id="backHome">TERUG</button></div>
   </div>
@@ -272,6 +274,7 @@
       <li><span>↔</span>Kantel om te sturen</li>
       <li><span>🥚</span>Rijd door de ring: ingrediënt gepakt</li>
       <li><span>⭐</span>Midden van de ring = perfect</li>
+      <li><span>Ⅱ</span>Board naar achteren houden = pauze</li>
       <li><span>🍳</span>Alle ingrediënten = gerecht in je kookboek</li>
       <li><span>⭕</span>Menu: houd het board schuin tot de ring vol is</li>
       <li><span>⏸</span>Van het board stappen = pauze</li>
@@ -306,6 +309,7 @@
   <div id="eventToast" aria-live="polite"><strong id="eventPoints">+100</strong><span id="eventLabel">GEPAKT!</span></div>
   <div id="rotateHint"><div class="panel"><h2>↻ Draai je telefoon</h2><p>Voor het beste beeld speel je liggend in landscape.</p><button id="dismissRotate">Begrepen</button></div></div>
   <div id="countdown" aria-live="assertive"></div>
+  <div id="holdPause" aria-hidden="true">Ⅱ</div>
   <div id="practiceHint" hidden><div class="ph-tag">OEFENRONDE · GEEN TIJD, GEEN PUNTEN</div><div class="ph-text" id="practiceText">Kantel naar links</div></div>
   <div id="pauseOverlay" class="overlay">
     <div class="panel">

@@ -1,5 +1,5 @@
 // Mount Chef – opstart en schermflow. Verbindt invoer, spel, wereld, audio en koppeling.
-import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS, AFTER_RUN, PLAYERS } from './config.js';
+import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS, AFTER_RUN, PLAYERS, BOARD_PAUSE } from './config.js';
 import { createPresence } from './presence.js';
 import { createRingMenu } from './ringmenu.js';
 import { createKitchen, loadCookbook, loadDishBest, saveDishScore, dishList, nextDish, saveLastDish, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
@@ -208,7 +208,7 @@ $('gameEngineRetry').onclick = () => location.reload();
 // ---------- Instellingen ----------
 const SLIDERS = { lrSens: v => v.toFixed(1) + '×', fbSens: v => v.toFixed(1) + '×', dead: v => v + '°', smooth: v => v + '%', maxTilt: v => v + '°', maxTiltFB: v => v + '°' };
 const LABELS = { lrSens: 'lrVal', fbSens: 'fbVal', dead: 'deadVal', smooth: 'smoothVal', maxTilt: 'maxVal', maxTiltFB: 'maxFBVal' };
-const CHECKS = ['invertLR', 'invertFB', 'swapAxes'];
+const CHECKS = ['invertLR', 'invertFB', 'swapAxes', 'autoPause'];
 
 const KEY_NAMES = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'Spatie', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', Enter: 'Enter' };
 const keyName = code => KEY_NAMES[code] || code.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ');
@@ -501,6 +501,8 @@ let snapshots = [];
 let snapAccum = 0;
 let tvHandsfreeReady = false;
 let remoteAct = null;
+let remoteAutoPause = false;
+const autoPauseOn = () => (role === 'tv' ? remoteAutoPause : !!input.settings.autoPause);
 let remoteActAt = 0;
 let rangeOnTv = false;
 
@@ -721,11 +723,25 @@ function stopToMenu() {
 }
 
 function onPresence(ev) {
-  if (ev === 'off') {
+  // Pauze bij afstappen alleen als de speler dat zelf aanzet (instellingen); standaard pauzeer je met het board.
+  if (ev === 'off' && autoPauseOn()) {
     if (phase === 'running') pauseRun(true);
     else if (phase === 'countdown') cancelCountdown();
   }
   // Opstappen doet bewust niets: in de pauze en op het eindscherm kies je met het board-menu.
+}
+
+// Pauzeren met het board: tijdens de afdaling naar achteren kantelen en vasthouden (sturen gebruikt alleen links/rechts).
+let backHold = 0;
+function boardPause(dt, mt) {
+  const el = $('holdPause');
+  const back = phase === 'running' && !game.state.practice && (handsfreeActive() || role === 'tv')
+    && -(mt.fb || 0) >= BOARD_PAUSE.threshold && Math.abs(mt.lr || 0) < -(mt.fb || 0) * 0.7;
+  backHold = back ? backHold + dt : 0;
+  const p = Math.min(1, backHold / BOARD_PAUSE.seconds);
+  el.classList.toggle('show', p > 0.15);
+  el.style.setProperty('--p', String(p));
+  if (p >= 1) { backHold = 0; el.classList.remove('show'); pauseRun(false); }
 }
 
 // ---------- Menu's bedienen met het board ----------
@@ -1175,6 +1191,7 @@ function onTvData(d) {
       remoteTilt = { lr: Number(d.lr) || 0, fb: Number(d.fb) || 0 };
       remoteMenuTilt = { lr: Number(d.ml ?? d.lr) || 0, fb: Number(d.mf ?? d.fb) || 0 };
       remoteAct = Number.isFinite(d.act) ? d.act : null;
+      remoteAutoPause = !!d.ap;
       remoteActAt = performance.now();
       break;
     case 'sensor': tvStep('tvSensorStep', !!d.connected); break;
@@ -1463,7 +1480,7 @@ function frame(now) {
     tiltAccum += dt;
     // In een menu op de telefoon (instellingen) bestuur je de tv niet: dan sturen we 'recht'.
     const inMenu = activeScreen() !== 'controllerScreen';
-    if (tiltAccum >= 1 / NET.tiltSendHz) { tiltAccum = 0; link.send({ type: 'tilt', lr: inMenu ? 0 : tilt.lr, fb: inMenu ? 0 : tilt.fb, ml: inMenu ? 0 : menuTilt.lr, mf: inMenu ? 0 : menuTilt.fb, act: input.activity() }); }
+    if (tiltAccum >= 1 / NET.tiltSendHz) { tiltAccum = 0; link.send({ type: 'tilt', lr: inMenu ? 0 : tilt.lr, fb: inMenu ? 0 : tilt.fb, ml: inMenu ? 0 : menuTilt.lr, mf: inMenu ? 0 : menuTilt.fb, act: input.activity(), ap: !!input.settings.autoPause }); }
   }
 
   // Handsfree: op- en afstappen herkennen aan de onrust van de sensor.
@@ -1473,6 +1490,7 @@ function frame(now) {
   const pev = presence.update(realDt, act);
   if (pev && handsfreeActive()) onPresence(pev);
   ringMenu.update(realDt, menuTilt, ringSpec());
+  boardPause(realDt, menuTilt);
   // Zonder tik geen geluid (en op iPad ook geen 'wakker blijven'): laat zien dat één tik helpt.
   const scr = activeScreen();
   $('tapHint').hidden = !(audio.soundOn && !audio.running && role !== 'controller' && scr === 'tvReady');

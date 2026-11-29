@@ -665,3 +665,8 @@ body.ring-menu .tv-title-only h1 { animation: none; }
 .mp-speed[data-band="mid"] { color: #a8f0df; }
 .mp-speed[data-band="fast"] { color: #ffcf78; }
 .mp-speed[data-band="max"] { color: #ff7a59; }
+
+/* Pauzeren met het board: naar achteren vasthouden vult de ring. */
+#holdPause { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 6; width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; font-size: 40px; font-weight: 900; color: #fff; opacity: 0; pointer-events: none; transition: opacity .15s;
+  background: radial-gradient(circle, #09243bee 58%, transparent 60%), conic-gradient(var(--gold) calc(var(--p, 0) * 360deg), #ffffff33 0); }
+#holdPause.show { opacity: 1; }

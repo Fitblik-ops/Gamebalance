@@ -79,13 +79,16 @@ export function createInput() {
   const samples = [];
   function activity() {
     const now = performance.now();
-    while (samples.length && now - samples[0].t > PRESENCE.windowSeconds * 1000) samples.shift();
+    while (samples.length && now - samples[0].t > 6000) samples.shift();
     if (!sensor.receiving) return null;
-    // Sommige browsers sturen geen events als er niets beweegt: weinig data = stil.
-    if (samples.length < 5) return 0;
+    const recent = samples.filter(sm => now - sm.t <= PRESENCE.windowSeconds * 1000);
+    // Chrome op Android stuurt pas een nieuw event als de hoek meer dan 0,1° verandert. Sta je rustig
+    // op je board, dan komen er dus bijna geen events. Dat werd eerder als 'stil' (afgestapt) gezien: fout.
+    // Nu: weinig events = we weten het niet. Alleen als er 6 s vrijwel niets binnenkomt, ligt het board echt stil.
+    if (recent.length < 10) return samples.length < 6 ? 0 : null;
     const sd = key => {
-      const m = samples.reduce((a, s) => a + s[key], 0) / samples.length;
-      return Math.sqrt(samples.reduce((a, s) => a + (s[key] - m) ** 2, 0) / samples.length);
+      const m = recent.reduce((a, s) => a + s[key], 0) / recent.length;
+      return Math.sqrt(recent.reduce((a, s) => a + (s[key] - m) ** 2, 0) / recent.length);
     };
     return Math.max(sd('g'), sd('b'));
   }
@@ -95,7 +98,7 @@ export function createInput() {
     sensor.raw.g = e.gamma;
     sensor.raw.b = e.beta;
     samples.push({ t: performance.now(), g: e.gamma, b: e.beta });
-    if (samples.length > 400) samples.shift();
+    if (samples.length > 800) samples.shift();
     const first = !sensor.receiving;
     sensor.receiving = true;
     for (const fn of listeners.sensorData) fn({ first });

@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.23.0';
+export const VERSION = '2.24.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -134,6 +134,7 @@ export const INPUT = {
 export const SENSOR_DEFAULTS = {
   lrSens: 1.0, fbSens: 0.8, dead: 2.5, smooth: 65, maxTilt: 12, maxTiltFB: 12,
   invertLR: false, invertFB: false, swapAxes: false,
+  autoPause: false, // pauze als je afstapt: standaard uit (gaf te vaak een valse pauze); pauzeren = board naar achteren houden
 };
 
 // Toetsenbord: standaard de pijltjes. Spelers kunnen per richting een eigen toets kiezen.
@@ -164,6 +165,9 @@ export const PRESENCE = {
 };
 
 // Menu's bedienen met het board: kantel in een richting en houd vast.
+// Tijdens de afdaling pauzeren met het board: naar achteren kantelen en vasthouden.
+export const BOARD_PAUSE = { threshold: 0.7, seconds: 1.5 };
+
 export const TILT_MENU = {
   holdSeconds: 2.0,     // zo lang vasthouden om te kiezen
   threshold: 0.55,      // minimale uitslag (0..1) in de gekozen richting
