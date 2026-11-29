@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.26.0';
+export const VERSION = '2.27.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -195,4 +195,39 @@ export const PLAYERS = {
   colors: [0xffcf78, 0x4fd1c5, 0xf472b6, 0x60a5fa],
   css: ['#ffcf78', '#4fd1c5', '#f472b6', '#60a5fa'],
   ghostSampleHz: 10, // zo vaak per seconde bewaren we waar je rijdt (voor de geest)
+};
+
+// Race (boardercross): zo snel mogelijk naar beneden over een afgezette baan, met obstakels en andere rijders.
+// Snelheid komt net als in het kookboek alleen uit je lijn (SPEED): rechte stukken = gas, bochten = remmen.
+// Elke baan ligt vast (vast zaadje), zodat je eigen record iets betekent.
+export const RACE = {
+  courses: [
+    // slope = steilste zijwaartse helling van de baan (zijwaarts per meter vooruit): hoe scherp de bochten zijn.
+    // obstacleGap = gemiddelde afstand tussen obstakels; pairs = kans op twee obstakels naast elkaar.
+    // cpu = topsnelheid (km/u) van de drie tegenstanders bij Pro; op makkelijkere niveaus rijden ze langzamer.
+    { id: 'groen', name: 'Groene baan', icon: '🟢', color: '#3ecf6e', seed: 1101, length: 1300, halfWidth: 2.7, slope: 0.13, obstacleGap: 95, pairs: 0, cpu: [66, 74, 82] },
+    { id: 'rood', name: 'Rode baan', icon: '🔴', color: '#ef4444', seed: 2202, length: 1450, halfWidth: 2.35, slope: 0.18, obstacleGap: 62, pairs: 0.15, cpu: [72, 80, 88] },
+    { id: 'zwart', name: 'Zwarte baan', icon: '⚫', color: '#1f2937', seed: 3303, length: 1600, halfWidth: 2.15, slope: 0.21, obstacleGap: 55, pairs: 0.2, cpu: [78, 86, 94] },
+  ],
+  startStraight: 70,   // recht stuk na de start
+  finishStraight: 90,  // recht stuk voor de finish
+  segMin: 30, segMax: 62, // lengte van een stuk baan tussen twee bochtpunten
+  pisteEdge: 6.4,      // de baan blijft binnen de piste
+  riderHalf: 0.3,      // halve breedte van een rijder
+  obstacleRadius: 0.45,
+  crashSeconds: 1.4,   // zo lang lig je na een botsing met een obstakel
+  crashKeep: 0.3,      // dit deel van je snelheid houd je over
+  wallBrake: 32,       // km/u per seconde remmen zolang je langs het hek schuurt
+  wallImpact: 2.2,     // extra snelheidsverlies per eenheid zijwaartse botssnelheid
+  contactWidth: 0.72,  // zo dicht naast elkaar = contact
+  contactLength: 1.5,  // en zo dicht achter elkaar
+  push: 4.2,           // zijwaartse duw die je krijgt
+  pushLoss: 7,         // km/u verlies voor wie geduwd wordt
+  pusherLoss: 2,       // en voor wie duwt
+  wobbleSeconds: 0.4,  // na een duw zo lang niet sturen
+  lanes: [-1.5, -0.5, 0.5, 1.5], // startposities naast elkaar
+  // Tegenstanders per niveau: deel van hun topsnelheid, en de kans dat ze een obstakel te laat zien.
+  cpuSkill: { supereasy: [0.75, 0.3], easy: [0.85, 0.2], normal: [0.93, 0.12], pro: [1.0, 0.06] },
+  cpuColors: [0xff8a3d, 0xa78bfa, 0x94a3b8],
+  maxSeconds: 240,     // daarna stopt de race hoe dan ook
 };

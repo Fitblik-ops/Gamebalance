@@ -679,3 +679,30 @@ body.ring-menu .tv-title-only h1 { animation: none; }
 .mp-speed[data-band="fast"] { color: #ffcf78; }
 .mp-speed[data-band="max"] { color: #ff7a59; }
 
+
+/* Race (boardercross): plaats in plaats van punten en niveau, en een balk van start tot finish. */
+.hud-place { display: none; color: #fff; font-variant-numeric: tabular-nums; }
+.hud-place #racePlace { font-size: 1.6em; font-weight: 900; display: inline-block; }
+.hud-place #racePlace[data-place="1"] { color: #ffd24a; }
+.hud-place #racePlace[data-place="2"] { color: #dfe7ee; }
+.hud-place #racePlace[data-place="3"] { color: #e7a56b; }
+.hud-place #racePlace.bump { animation: bump .35s ease-out; }
+.hud-place small { opacity: .7; margin-left: 2px; }
+body.race-mode .hud-place { display: block; }
+body.race-mode .hud-score, body.race-mode .hud-level { display: none; }
+#raceBar { display: none; position: absolute; z-index: 4; pointer-events: none; left: 50%; transform: translateX(-50%); width: min(46vw, 520px); height: 26px;
+  top: calc(max(14px, env(safe-area-inset-top)) + clamp(52px, 8vh, 64px)); }
+body.race-mode #raceBar { display: block; }
+#raceBar .rb-line { position: absolute; left: 0; right: 0; top: 11px; height: 4px; border-radius: 4px; background: #0b2942cc; box-shadow: 0 0 0 1px #d9f5ff55; }
+#raceBar i { position: absolute; top: 4px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--pc, #fff); color: var(--ink);
+  font: 900 10px/18px sans-serif; text-align: center; font-style: normal; box-shadow: 0 2px 6px #0006; transition: left .12s linear; }
+#raceBar i.me { width: 22px; height: 22px; top: 2px; margin-left: -11px; background: #fff; box-shadow: 0 0 0 3px var(--mint-strong), 0 2px 8px #0008; z-index: 2; }
+#raceBar .rb-flag { position: absolute; right: -10px; top: -2px; font-size: 20px; }
+#flash.crash { background: radial-gradient(ellipse at 50% 70%, transparent 35%, #ef444466 100%); animation: flash .6s ease-out; }
+@media (orientation: portrait) { #raceBar { width: 70vw; top: calc(max(14px, env(safe-area-inset-top)) + 96px); } }
+
+/* Race: baan kiezen. Een kaartje van de baan in plaats van het gerecht. */
+.rm-hero { border-color: var(--cc, #ffffff22); grid-template-columns: 1fr; }
+.rm-map { width: 100%; height: auto; max-height: 12vh; filter: drop-shadow(0 4px 10px #0008); }
+.rm-top { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; }
+@media (max-height: 500px) { .rm-hero .cb-needs { display: none; } .rm-map { max-height: 9vh; } .rm-hero { padding: 10px 14px; gap: 6px; } .rm-hero .cb-body { gap: 4px; } }

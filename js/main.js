@@ -1,5 +1,6 @@
 // Mount Chef – opstart en schermflow. Verbindt invoer, spel, wereld, audio en koppeling.
-import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS, AFTER_RUN, PLAYERS } from './config.js';
+import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS, AFTER_RUN, PLAYERS, RACE } from './config.js';
+import { createRace, buildCourse, courseById, formatTime } from './race.js';
 import { createPresence } from './presence.js';
 import { createRingMenu } from './ringmenu.js';
 import { createKitchen, loadCookbook, loadDishBest, saveDishScore, dishList, nextDish, saveLastDish, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
@@ -11,11 +12,18 @@ import { createAudio } from './audio.js';
 import { makeCode, host, join } from './net.js';
 
 const $ = id => document.getElementById(id);
-const SCREENS = ['home', 'settings', 'help', 'cookbook', 'gameScreen', 'castGuide', 'tvReady', 'controllerScreen', 'together', 'match', 'lobby', 'multiScreen', 'multiResult'];
+const SCREENS = ['home', 'settings', 'help', 'cookbook', 'raceMenu', 'gameScreen', 'castGuide', 'tvReady', 'controllerScreen', 'together', 'match', 'lobby', 'multiScreen', 'multiResult'];
 
 const input = createInput();
 const audio = createAudio();
-const game = createGame();
+// Twee spelsoorten: het kookboek (ingrediënten pakken in 60 s) en de race (snelste tijd naar beneden).
+// `game` wijst naar de spelsoort van de huidige afdaling; beide hebben dezelfde vorm (state, step, start, ...).
+const cookGame = createGame();
+let game = cookGame;
+let raceCourse = null; // gekozen baan (race) of null (kookboek)
+const isRace = () => !!raceCourse;
+// Verstreken tijd in de afdaling: de race telt op, het kookboek telt af.
+const elapsedOf = st => (st.mode === 'race' ? st.elapsed : GAME.runSeconds - st.time);
 const presence = createPresence();
 const ringMenu = createRingMenu(document.getElementById('ringMenu'));
 
@@ -44,16 +52,17 @@ function sampleAt(samples, t) {
   if (t >= samples[hi].t) return samples[hi];
   while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (samples[mid].t <= t) lo = mid; else hi = mid; }
   const a = samples[lo], b = samples[hi], f = (t - a.t) / ((b.t - a.t) || 1);
-  return { t, d: a.d + (b.d - a.d) * f, x: a.x + (b.x - a.x) * f, e: a.e + (b.e - a.e) * f, s: a.s };
+  return { t, d: a.d + (b.d - a.d) * f, x: a.x + (b.x - a.x) * f, e: a.e + (b.e - a.e) * f, s: a.s, dn: a.dn };
 }
 function ghostList() {
   if (!match || game.state.practice) return [];
-  const t = GAME.runSeconds - game.state.time;
+  const t = elapsedOf(game.state);
   const out = [];
   match.runs.forEach((run, i) => {
     const g = sampleAt(run.samples, t);
     if (!g) return;
-    out.push({ x: g.x, z: 3 - (g.d - game.state.distance), edge: g.e, color: PLAYERS.colors[i % PLAYERS.colors.length], label: String(i + 1), score: g.s, n: i + 1 });
+    // Race: de stand gaat op afstand (wie verder is, staat voor), niet op punten.
+    out.push({ x: g.x, z: 3 - (g.d - game.state.distance), edge: g.e, down: !!g.dn, color: PLAYERS.colors[i % PLAYERS.colors.length], label: String(i + 1), score: isRace() ? g.d : g.s, n: i + 1 });
   });
   return out;
 }
@@ -64,10 +73,10 @@ function renderGhostBoard(ghosts, now) {
   if (now - ghostBoardAt < 200) return;
   ghostBoardAt = now;
   const rows = ghosts.map(g => ({ n: g.n, score: g.score, me: false }));
-  rows.push({ n: match.turn + 1, score: game.state.score, me: true });
+  rows.push({ n: match.turn + 1, score: isRace() ? game.state.distance : game.state.score, me: true });
   rows.sort((a, b) => b.score - a.score);
   el.hidden = rows.length < 2;
-  el.innerHTML = rows.map(r => `<div class="gb${r.me ? ' me' : ' ghost'}" style="--pc:${playerColor(r.n)}"><i>${r.n}</i>${r.score.toLocaleString('nl-NL')}</div>`).join('');
+  el.innerHTML = rows.map((r, i) => `<div class="gb${r.me ? ' me' : ' ghost'}" style="--pc:${playerColor(r.n)}"><i>${r.n}</i>${isRace() ? (i + 1) + 'e' : r.score.toLocaleString('nl-NL')}</div>`).join('');
 }
 function recordGhost(dt) {
   if (!match || game.state.practice) return;
@@ -75,7 +84,7 @@ function recordGhost(dt) {
   if (ghostAccum < 1 / PLAYERS.ghostSampleHz) return;
   ghostAccum = 0;
   const st = game.state;
-  match.current.push({ t: GAME.runSeconds - st.time, d: st.distance, x: st.boardX, e: st.edge, s: st.score });
+  match.current.push({ t: elapsedOf(st), d: st.distance, x: st.boardX, e: st.edge, s: st.score, dn: st.down > 0 ? 1 : 0 });
 }
 
 // Het scherm met de stand: wie is aan de beurt, wie staat er voor.
@@ -84,9 +93,10 @@ function showMatch() {
   resetGameView();
   setPhase('idle');
   const r = match.recipe;
-  $('matchDish').textContent = r ? r.emoji : '';
-  $('matchTitle').textContent = '🔁 Om de beurt';
+  $('matchDish').textContent = match.course ? match.course.icon : r ? r.emoji : '';
+  $('matchTitle').textContent = match.course ? '🏁 ' + match.course.name : '🔁 Om de beurt';
   const done = match.turn >= match.players;
+  if (match.course) { renderRaceMatchRows(done); show('match'); return; }
   const best = Math.max(...match.runs.map(x => x.score), 0);
   $('matchRows').innerHTML = Array.from({ length: match.players }, (_, i) => {
     const run = match.runs[i];
@@ -97,9 +107,23 @@ function showMatch() {
   }).join('');
   show('match');
 }
+// Race om de beurt: snelste tijd wint.
+function renderRaceMatchRows(done) {
+  const times = match.runs.filter(Boolean).map(x => x.time);
+  const best = times.length ? Math.min(...times) : 0;
+  $('matchRows').innerHTML = Array.from({ length: match.players }, (_, i) => {
+    const run = match.runs[i];
+    const win = done && run && run.time === best;
+    const cls = run ? (win ? ' win' : '') : (i === match.turn ? ' turn' : ' wait');
+    const val = run ? formatTime(run.time) : (i === match.turn ? '▶' : '·');
+    const note = run ? `<small>${run.crashes ? '💥 ' + run.crashes : '✓'}${run.time > best ? ' · +' + formatTime(run.time - best) : ''}</small>` : '';
+    return `<div class="match-row${cls}" style="--pc:${playerColor(i + 1)}"><span class="pd">${i + 1}</span><span class="pn">${win ? '🏆 ' : ''}Speler ${i + 1}${note}</span><span class="ps">${val}</span></div>`;
+  }).join('');
+}
 function startTurn() {
   if (!match) return;
-  if (!match.recipe) { openCookbook(); return; }
+  if (match.course) raceCourse = match.course;
+  else if (!match.recipe) { openCookbook(); return; }
   if (match.turn >= match.players) { match.turn = 0; match.runs = []; match.seed = (Math.random() * 2 ** 31) >>> 0; }
   chosenRecipe = match.recipe;
   if (role !== 'tv') role = null;
@@ -178,6 +202,8 @@ const multi = createMulti({
   getLink: () => link,
   loadWorld: () => worldReady,
   recipe: () => nextDish(),
+  raceCourse: () => raceCourse,
+  setRaceCourse: c => { raceCourse = c; rmId = c.id; },
   p1Level: () => currentLevel(),
   p1Tilt: () => remoteTilt,
   mode: () => (role === 'tv' ? 'tv' : localPeer ? 'guest' : 'host'),
@@ -539,6 +565,7 @@ function renderSpeed(v) {
   el.style.setProperty('--v', String(Math.min(1, r / 100)));
 }
 function refreshHud() {
+  if (isRace()) { renderRaceHud(true); speedShown = -1; renderSpeed(game.state.speed); return; }
   $('score').textContent = String(game.state.score);
   $('level').textContent = String(game.levelInt());
   $('time').textContent = String(Math.ceil(game.state.time));
@@ -548,12 +575,20 @@ function refreshHud() {
 
 function prepareRun() {
   audio.ready();
-  newKitchen();
+  // Race: een verse race op de gekozen baan. Om de beurt zonder tegenstanders van de computer: je rijdt tegen elkaars geest.
+  if (isRace()) {
+    game = createRace(raceCourse, { cpu: match ? 0 : RACE.lanes.length - 1, lane: match ? 1 : 1 });
+    kitchen = null;
+  } else {
+    game = cookGame;
+    newKitchen();
+  }
+  document.body.classList.toggle('race-mode', isRace());
   game.reset();
   game.state.easy = superEasy();
   { const lvl = currentLevel(); game.state.skill = lvl === 'custom' ? 'normal' : lvl; }
   $('practiceHint').hidden = true;
-  $('recipeCard').hidden = needsPractice() && !match;
+  $('recipeCard').hidden = isRace() || (needsPractice() && !match);
   $('ghostBoard').hidden = true;
   ghostBoardAt = 0;
   $('dishBanner').classList.remove('show');
@@ -587,6 +622,18 @@ const needsPractice = () => !load(ONBOARD_KEY, false);
 function startRun(withCountdown = false) {
   cancelCountdown();
   prepareRun();
+  if (isRace()) {
+    const beginRace = () => {
+      if (match) { match.current = []; ghostAccum = 0; }
+      game.start();
+      refreshHud();
+      showBigLabel(match ? matchTurnLabel().toUpperCase() : raceCourse.icon + ' ' + raceCourse.name.toUpperCase(), match ? playerColor(match.turn + 1) : '');
+      go();
+    };
+    if (withCountdown) countdown(beginRace, () => setPhase('idle'));
+    else beginRace();
+    return;
+  }
   // Eerste keer op dit apparaat: eerst een oefenronde.
   const begin = needsPractice() && !match ? goPractice : () => {
     // Start een paar niveaus onder je hoogste niveau van de vorige afdaling.
@@ -614,6 +661,119 @@ function startRun(withCountdown = false) {
   };
   if (withCountdown) countdown(begin, () => setPhase('idle'));
   else begin();
+}
+
+function showBigLabel(text, color = '') {
+  const lc = $('levelChange');
+  lc.textContent = text;
+  lc.className = 'show up';
+  lc.style.color = color;
+  clearTimeout(levelTimer);
+  levelTimer = setTimeout(() => { lc.className = ''; lc.style.color = ''; }, 1800);
+}
+
+// ---------- Race: HUD, gebeurtenissen, finish ----------
+// Bovenin een balk van start tot finish met een stip per rijder: zo zie je wie voor ligt.
+let raceHudAt = 0;
+function raceRiders(st) {
+  const list = [{ d: st.distance, color: null, me: true, label: '' }];
+  for (const r of st.riders || []) list.push({ d: r.distance, color: '#' + r.color.toString(16).padStart(6, '0'), label: r.label });
+  if (match) ghostList().forEach(g => list.push({ d: g.score, color: playerColor(g.n), label: String(g.n) }));
+  return list;
+}
+function renderRaceHud(force = false) {
+  const st = game.state;
+  $('time').textContent = formatTime(st.elapsed);
+  const now = performance.now();
+  if (!force && now - raceHudAt < 120) return;
+  raceHudAt = now;
+  const riders = raceRiders(st);
+  const place = 1 + riders.filter(r => !r.me && r.d > st.distance).length;
+  const pl = $('racePlace');
+  const txt = place + 'e';
+  if (pl.textContent !== txt) { pl.textContent = txt; pl.dataset.place = String(place); pl.classList.remove('bump'); void pl.offsetWidth; pl.classList.add('bump'); }
+  $('raceOf').textContent = '/' + riders.length;
+  const L = st.course.length;
+  const bar = $('raceBar');
+  const dots = riders.map(r => `<i class="${r.me ? 'me' : ''}" style="left:${Math.min(100, r.d / L * 100).toFixed(2)}%${r.color ? ';--pc:' + r.color : ''}">${r.label}</i>`).join('');
+  bar.innerHTML = '<b class="rb-line"></b>' + dots + '<span class="rb-flag">🏁</span>';
+}
+let raceToastTimer = null;
+function raceToast(text, kind) {
+  const el = $('eventToast');
+  $('eventPoints').textContent = text;
+  $('eventLabel').textContent = '';
+  el.classList.remove('fast', 'perfect');
+  el.classList.toggle('miss', kind === 'bad');
+  el.classList.toggle('perfect', kind === 'good');
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(raceToastTimer);
+  raceToastTimer = setTimeout(() => el.classList.remove('show'), 900);
+}
+function onRaceEvent(ev) {
+  if (ev.type === 'crash') { raceToast('💥', 'bad'); audio.gate(false); flash('crash'); }
+  else if (ev.type === 'push') { raceToast('💪', 'good'); audio.tone(220, 0.12, 'square', 0.05); }
+  else if (ev.type === 'pushed') { raceToast('↔', 'bad'); audio.tone(160, 0.14, 'square', 0.05); }
+  else if (ev.type === 'wall') audio.tone(120, 0.08, 'sawtooth', 0.03);
+}
+
+const RACE_BEST_KEY = 'mountChefRaceBest';
+const raceBest = () => load(RACE_BEST_KEY, {}) || {};
+let lastRaceResult = null;
+const FINISH_LABELS = { cook: ['PUNTEN', 'GEPAKT', 'PERFECT', 'LANGSTE REEKS', 'NIVEAU'], race: ['TIJD', 'PLAATS', 'GEVALLEN', 'DUWEN', 'TOP KM/U'] };
+function setFinishLabels(kind) {
+  const l = FINISH_LABELS[kind];
+  $('finalScoreLabel').textContent = l[0];
+  document.querySelectorAll('.finish-stat span').forEach((el, i) => { el.textContent = l[i + 1]; });
+}
+
+function showRaceFinish(ev) {
+  const c = raceCourse;
+  const best = raceBest();
+  const prev = best[c.id];
+  if (match) {
+    match.runs[match.turn] = { time: ev.time, crashes: ev.crashes, samples: match.current };
+    match.current = [];
+    match.turn++;
+  }
+  const isRecord = !ev.dnf && (!prev || ev.time < prev.time);
+  if (isRecord) { best[c.id] = { time: ev.time, place: ev.place, date: new Date().toISOString().slice(0, 10) }; save(RACE_BEST_KEY, best); }
+  else if (prev && !ev.dnf && ev.place < (prev.place || 9)) { prev.place = ev.place; save(RACE_BEST_KEY, best); }
+  lastRaceResult = { id: c.id, time: ev.time, place: ev.place, total: ev.total, isRecord, prev: prev?.time };
+  setFinishLabels('race');
+  $('finalScore').textContent = formatTime(ev.time);
+  $('finalRecord').textContent = isRecord
+    ? (prev ? 'Vorig record: ' + formatTime(prev.time) : 'Je eerste record op deze baan!')
+    : 'Record: ' + formatTime(prev.time) + ' · ' + formatTime(ev.time - prev.time) + ' s langzamer';
+  const solo = ev.total > 1;
+  $('finalGates').textContent = solo ? ev.place + 'e' : '–';
+  $('finalPerfect').textContent = String(ev.crashes);
+  $('finalStreak').textContent = String(ev.pushes);
+  $('finalLevel').textContent = String(ev.topSpeed);
+  $('finishDish').innerHTML = `${c.icon} <b>${c.name}</b>${solo ? ` · ${ev.place === 1 ? '🥇' : ev.place === 2 ? '🥈' : ev.place === 3 ? '🥉' : ''} ${ev.place}e van ${ev.total}` : ''}`;
+  $('finishTitle').textContent = isRecord ? 'Nieuw record!' : (solo && ev.place === 1 ? 'Gewonnen!' : 'Finish!');
+  $('finishKicker').textContent = isRecord ? 'MOUNT CHEF RACE · PERSOONLIJK RECORD' : 'MOUNT CHEF RACE · RESULTAAT';
+  document.querySelector('.finish-card').classList.toggle('record', isRecord);
+  const streak = registerPlayDay();
+  $('finishStreak').hidden = streak < 1;
+  $('finishStreak').textContent = streak > 1 ? `🔥 ${streak} dagen op rij` : '🔥 Dag 1';
+  renderLaunchStats();
+  $('finishHint').textContent = '';
+  $('finishOverlay').classList.add('show');
+  audio.stopMusic();
+  setTimeout(() => { if (phase === 'finished') menuMusic(); }, 2200);
+  if (isRecord || (solo && ev.place === 1)) audio.record(); else audio.finish();
+  setPhase('finished');
+  if (role === 'tv') link?.send({ type: 'finished', score: 0 });
+  clearTimeout(afterRunTimer);
+  afterRunTimer = setTimeout(() => {
+    if (phase !== 'finished') return;
+    if (match) { showMatch(); return; }
+    resetGameView();
+    setPhase('idle');
+    try { if (document.fullscreenElement && role !== null) document.exitFullscreen(); } catch { /* */ }
+    openRaceMenu(c.id);
+  }, AFTER_RUN.toCookbook);
 }
 
 function goPractice() {
@@ -691,7 +851,7 @@ function pauseRun(auto = false) {
 
 // Terug naar het moment vóór het afstappen, zodat gemiste ingrediënten niet meetellen.
 function rewind() {
-  const elapsed = GAME.runSeconds - game.state.time;
+  const elapsed = elapsedOf(game.state);
   // Detectie duurt ongeveer een half meetvenster plus de stilte-tijd; daarvóór nog rewindSeconds terug.
   const target = elapsed - (PRESENCE.windowSeconds / 2 + PRESENCE.stillSeconds + PRESENCE.rewindSeconds);
   let pick = null;
@@ -726,6 +886,7 @@ function stopToMenu() {
   setPhase('idle');
   chosenRecipe = null;
   match = null;
+  raceCourse = null;
   if (localGame) { toBoardMenu(); return; }
   show('home');
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch { /* */ }
@@ -742,7 +903,7 @@ function onPresence(ev) {
 
 // ---------- Menu's bedienen met het board ----------
 function toBoardMenu() {
-  match = null; matchSetup = false;
+  match = null; matchSetup = false; raceCourse = null;
   multi.stop();
   resetGameView();
   setPhase('idle');
@@ -815,9 +976,13 @@ function shiftLevel(step, wrapAround = false) {
 }
 
 const musicItem = () => ({ id: 'music', icon: '♫', label: audio.musicOn ? 'Muziek aan' : 'Muziek uit', note: audio.musicOn ? 'Muziek staat aan' : 'Muziek staat uit', action: () => audio.setMusic(!audio.musicOn) });
-const backToMenu = () => { match = null; matchSetup = false; multi.stop(); show(role === 'tv' || localGame ? 'tvReady' : 'home'); };
+const backToMenu = () => { match = null; matchSetup = false; raceCourse = null; multi.stop(); show(role === 'tv' || localGame ? 'tvReady' : 'home'); };
 let matchSetup = false;
-function openTogether() { match = null; matchSetup = false; multi.stop(); show('together'); }
+function openTogether() {
+  match = null; matchSetup = false; multi.stop();
+  $('togetherTitle').textContent = raceCourse ? raceCourse.icon + ' ' + raceCourse.name : 'Samen';
+  show('together');
+}
 function openMatchSetup() { newMatch(2); matchSetup = true; $('matchDish').textContent = ''; $('matchTitle').textContent = '🔁 Om de beurt'; $('matchRows').innerHTML = ''; show('match'); }
 const setTogetherNote = () => {};
 function renderSetupRows(n) {
@@ -837,8 +1002,9 @@ function ringSpec() {
     $('tvReady').classList.add('title-only'); // klaar: het bord met de ring eromheen
     const lvl = currentLevel();
     const items = [
-      { id: 'cookbook', icon: '▶', label: 'Start', note: 'Kies je gerecht', action: openCookbook },
-      { id: 'together', icon: '👥', label: 'Samen', note: 'Tegen elkaar', action: openTogether },
+      { id: 'cookbook', icon: '▶', label: 'Start', note: 'Kies je gerecht', action: () => { raceCourse = null; openCookbook(); } },
+      { id: 'race', icon: '🏁', label: 'Race', note: 'Snelste tijd naar beneden', action: () => openRaceMenu() },
+      { id: 'together', icon: '👥', label: 'Samen', note: 'Tegen elkaar', action: () => { raceCourse = null; openTogether(); } },
       { id: 'level', icon: '📶', label: LEVEL_NAME[lvl], note: '▲ moeilijker · ▼ makkelijker', up: () => shiftLevel(1), down: () => shiftLevel(-1), action: () => shiftLevel(1, true) },
       musicItem(),
       { id: 'help', icon: 'ⓘ', label: 'Uitleg', note: 'Zo werkt het', action: () => show('help') },
@@ -860,7 +1026,10 @@ function ringSpec() {
   }
   if (scr === 'match' && match) {
     if (!match.recipe && !match.runs.length && match.turn === 0 && matchSetup) {
-      return { key: 'matchSetup', items: [2, 3, 4].map(n => ({ id: 'p' + n, icon: String(n), label: n + ' spelers', action: () => { newMatch(n); matchSetup = false; openCookbook(); } }))
+      return { key: 'matchSetup', items: [2, 3, 4].map(n => ({ id: 'p' + n, icon: String(n), label: n + ' spelers', action: () => {
+        newMatch(n); matchSetup = false;
+        if (raceCourse) { match.course = raceCourse; showMatch(); } else openCookbook();
+      } }))
         .concat([{ id: 'back', icon: '↩', label: 'Terug', action: openTogether }]), back: openTogether, start: 'p2',
         onSelect: it => renderSetupRows(it?.id?.startsWith('p') ? Number(it.id.slice(1)) : 0) };
     }
@@ -873,11 +1042,23 @@ function ringSpec() {
     }
     return { key: 'matchDone', items: [
       { id: 'again', icon: '↻', label: 'Nog een keer', action: startTurn },
-      { id: 'dish', icon: '📖', label: 'Ander gerecht', action: () => { match.recipe = null; match.turn = 0; match.runs = []; openCookbook(); } },
+      match.course
+        ? { id: 'dish', icon: '🏁', label: 'Andere baan', action: () => openRaceMenu(match.course.id) }
+        : { id: 'dish', icon: '📖', label: 'Ander gerecht', action: () => { match.recipe = null; match.turn = 0; match.runs = []; openCookbook(); } },
       { id: 'menu', icon: '☰', label: 'Menu', action: endMatch },
     ], back: endMatch };
   }
   { const ms = multi.ringSpec(scr); if (ms) return ms; }
+  if (scr === 'raceMenu') {
+    // Een keuze per baan; kiezen = racen. Samen: om de beurt of tegelijk op de geselecteerde baan.
+    const items = RACE.courses.map(c => ({ id: 'course-' + c.id, icon: c.icon, label: c.name, action: () => playCourse(c) }));
+    if (!match) items.push({ id: 'together', icon: '👥', label: 'Samen', note: 'Tegen elkaar', action: () => { raceCourse = courseById(rmId); openTogether(); } });
+    items.push({ id: 'back', icon: '↩', label: 'Terug', action: match ? endMatch : backToMenu });
+    return {
+      key: 'raceMenu', items, back: match ? endMatch : backToMenu, start: 'course-' + rmId,
+      onSelect: it => { if (it?.id?.startsWith('course-') && it.id.slice(7) !== rmId) { rmId = it.id.slice(7); renderRaceMenu(); } },
+    };
+  }
   if (scr === 'cookbook') {
     const items = dishes.map((d, i) => ({
       id: 'dish' + i, icon: d.playable ? d.recipe.emoji : '🔒', label: d.playable ? d.recipe.name : '???', locked: !d.playable,
@@ -902,7 +1083,7 @@ function ringSpec() {
         { id: 'resume', icon: '▶', label: 'Verder', action: () => resumeRun(true) },
         { id: 'restart', icon: '↻', label: 'Opnieuw', action: () => startRun(true) },
         musicItem(),
-        { id: 'stop', icon: '■', label: 'Stoppen', action: match ? showMatch : toBoardMenu },
+        { id: 'stop', icon: '■', label: 'Stoppen', action: match ? showMatch : isRace() ? () => openRaceMenu(raceCourse.id) : toBoardMenu },
       ] };
     }
     if (phase === 'finished' && match) {
@@ -1045,6 +1226,7 @@ function renderFinishDish(score) {
 }
 
 function showFinish(ev) {
+  setFinishLabels('cook');
   renderFinishDish(ev.score);
   if (match) {
     match.runs[match.turn] = { score: ev.score, hits: ev.hits, misses: ev.misses, cooked: !!kitchen?.cooked, samples: match.current };
@@ -1386,6 +1568,59 @@ $('disconnectTv').onclick = () => { link?.send({ type: 'disconnect' }); setTimeo
 $('helpBack').onclick = backToMenu;
 $('cookbookBack').onclick = backToMenu;
 
+// ---------- Race: baan kiezen ----------
+let rmId = RACE.courses[0].id;
+function openRaceMenu(focusId = null) {
+  clearTimeout(afterRunTimer);
+  if (typeof focusId === 'string') rmId = focusId;
+  else lastRaceResult = null;
+  if (!match) raceCourse = null;
+  ringMenu.focus('raceMenu', 'course-' + rmId);
+  renderRaceMenu();
+  show('raceMenu');
+}
+// Kaartje van de baan: van start (links) naar finish (rechts), met de bochten en de rotsen.
+function courseMap(c) {
+  const course = buildCourse(c);
+  const W = 300, H = 64, sx = (W - 24) / course.length, sy = (H - 16) / 2 / RACE.pisteEdge;
+  const X = d => (8 + d * sx).toFixed(1), Y = x => (H / 2 + x * sy).toFixed(1);
+  const line = [];
+  for (let d = 0; d <= course.length; d += 8) line.push(X(d) + ',' + Y(course.cx(d)));
+  const rocks = course.obstacles.map(o => `<circle cx="${X(o.d)}" cy="${Y(o.x)}" r="2.4"/>`).join('');
+  const fx = X(course.length), fy = Y(course.cx(course.length));
+  return `<svg class="rm-map" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${line.join(' ')}" fill="none" stroke="#e8f4fb" stroke-width="${(course.halfWidth * 2 * sy).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/><polyline points="${line.join(' ')}" fill="none" stroke="${c.color}" stroke-width="2" stroke-linejoin="round" opacity=".8"/><g fill="#4b5563">${rocks}</g><text x="${fx}" y="${fy}" font-size="16" text-anchor="middle" dominant-baseline="middle">🏁</text></svg>`;
+}
+function renderRaceMenu() {
+  const c = courseById(rmId);
+  const best = raceBest();
+  const done = RACE.courses.filter(x => best[x.id]).length;
+  $('rmTitle').textContent = match ? `🏁 Om de beurt · ${match.players} spelers` : '🏁 Race';
+  $('rmCount').textContent = `${done}/${RACE.courses.length}`;
+  const b = best[c.id];
+  const res = lastRaceResult && lastRaceResult.id === c.id ? lastRaceResult : null;
+  // Net gereden: alleen die uitslag (met het record erbij). Anders je record, of NIEUW.
+  const stat = res
+    ? `<div class="cb-result"><small>Deze race</small><span class="cb-score">${formatTime(res.time)}</span>${res.isRecord ? '<span class="cb-tag">🏆 RECORD</span>' : (b ? `<small>record ${formatTime(b.time)}</small>` : "")}${res.total > 1 ? `<small>· ${res.place}e van ${res.total}</small>` : ''}</div>`
+    : b
+      ? `<div class="cb-stat"><span class="cb-score">${formatTime(b.time)}</span><small>record${b.place ? ' · beste plaats ' + b.place + 'e' : ''}</small></div>`
+      : '<span class="cb-tag">NIEUW</span>';
+  const course = buildCourse(c);
+  const hero = $('rmHero');
+  hero.className = 'cb-hero rm-hero' + (b ? ' cooked' : ' next');
+  hero.style.setProperty('--cc', c.color);
+  hero.innerHTML = `<div class="cb-body"><div class="rm-top"><h3 class="cb-title">${c.icon} ${c.name}</h3><div class="cb-needs"><span>📏 ${Math.round(course.length)} m</span><span>🪨 ${course.obstacles.length}</span><span>↔ ${c.slope < 0.15 ? 'flauw' : c.slope < 0.2 ? 'bochtig' : 'scherp'}</span></div></div>${courseMap(c)}${stat}</div>`;
+}
+function playCourse(c) {
+  rmId = c.id;
+  raceCourse = c;
+  if (match) { match.course = c; match.recipe = null; match.turn = 0; match.runs = []; }
+  chosenRecipe = null;
+  if (role !== 'tv') role = null;
+  enterGame(handsfreeActive());
+}
+$('rmBack').onclick = () => (match ? endMatch() : backToMenu());
+$('rmPlay').onclick = () => playCourse(courseById(rmId));
+
 // ---------- Kookboek ----------
 let dishes = [];
 let cbIndex = 0;
@@ -1539,16 +1774,18 @@ function frame(now) {
     snapAccum += dt;
     if (snapAccum >= 0.25) {
       snapAccum = 0;
-      snapshots.push({ elapsed: GAME.runSeconds - game.state.time, snap: game.snapshot() });
+      snapshots.push({ elapsed: elapsedOf(game.state), snap: game.snapshot() });
       if (snapshots.length > 40) snapshots.shift();
     }
     recordGhost(dt);
     for (const ev of game.step(dt, tilt)) {
       if (ev.type === 'gate') { if (game.state.practice) audio.gate(ev.hit); else showGateEvent(ev); }
-      else if (ev.type === 'finish') showFinish(ev);
+      else if (ev.type === 'finish') (ev.race ? showRaceFinish : showFinish)(ev);
       else if (ev.type === 'practiceDone') practiceDone(ev);
+      else onRaceEvent(ev);
     }
-    if (!game.state.practice) $('time').textContent = String(Math.ceil(game.state.time));
+    if (isRace()) renderRaceHud();
+    else if (!game.state.practice) $('time').textContent = String(Math.ceil(game.state.time));
     renderSpeed(game.state.speed);
     updatePracticeHint();
   }
@@ -1556,6 +1793,8 @@ function frame(now) {
   if (world && activeScreen() === 'gameScreen') {
     const ghosts = ghostList();
     renderGhostBoard(ghosts, now);
+    // Race: de tegenstanders van de computer rijden als echte (gekleurde) rijders mee.
+    for (const r of game.state.riders || []) ghosts.push({ x: r.boardX, z: 3 - (r.distance - game.state.distance), edge: r.edge, down: r.down > 0, color: r.color, label: r.label, solid: true });
     world.render(game.state, dt, now, emojiFor, ghosts);
   }
   multi.frame(dt, now);
@@ -1573,4 +1812,4 @@ if (params.get('mode') === 'controller' && /^\d{6}$/.test(params.get('code') || 
 }
 
 // Voor tests en debuggen in de console.
-window.__mountChef = { game, input, presence, multi, get match() { return match; }, ring: ringMenu, afterRun: AFTER_RUN, get audioPlaying() { return audio.playing; }, get role() { return role; }, get phase() { return phase; } };
+window.__mountChef = { get game() { return game; }, get raceCourse() { return raceCourse; }, race: { open: openRaceMenu, play: id => playCourse(courseById(id)) }, input, presence, multi, get match() { return match; }, ring: ringMenu, afterRun: AFTER_RUN, get audioPlaying() { return audio.playing; }, get role() { return role; }, get phase() { return phase; } };

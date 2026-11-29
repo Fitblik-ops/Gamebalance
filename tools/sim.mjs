@@ -90,3 +90,41 @@ console.table(rows);
 const idle = rows.find(r => r.speler === 'stilstaan').score;
 const best = rows.find(r => r.speler === 'perfect').score;
 console.log(`Stilstaan haalt ${(idle / best * 100).toFixed(0)}% van de perfecte score (doel: onder 25%). Punten per poortje: ${GAME.points}.`);
+
+// ---------- Race (boardercross) ----------
+// Elke baan met drie soorten rijders, tegen de drie tegenstanders van de computer.
+// Doel: stilstaan (rechtdoor) is veel langzamer en altijd laatste; een goede speler kan winnen.
+import { createRace, lineTarget, formatTime } from '../js/race.js';
+import { RACE, SPEED } from '../js/config.js';
+const racers = {
+  stilstaan: () => 0,
+  // Volgt de ideale lijn (zelfde blik vooruit als de tegenstanders).
+  goed: (s, g) => Math.max(-1, Math.min(1, (lineTarget(g.course, s, 6 + s.speed * SPEED.worldScale * 0.75) - s.boardX - s.vx * 0.45) / 1.2)),
+  // Kijkt minder ver vooruit, wiebelt en reageert 0,35 s later.
+  thuisspeler: (s, g) => {
+    const tx = lineTarget(g.course, s, 4 + s.speed * SPEED.worldScale * 0.5);
+    const w = Math.sin(s.distance * 0.37) * 0.12 + Math.sin(s.distance * 0.11 + 1) * 0.08;
+    return Math.max(-1, Math.min(1, (tx - s.boardX - s.vx * 0.5) / 2.5 + w));
+  },
+};
+const raceRows = [];
+for (const def of RACE.courses) {
+  for (const skill of ['easy', 'pro']) {
+    const row = { baan: def.id, niveau: skill };
+    for (const [name, play] of Object.entries(racers)) {
+      const g = createRace(def, { cpu: 3 });
+      g.state.skill = skill;
+      g.start();
+      const buf = [];
+      let fin = null;
+      while (!fin) {
+        buf.push(play(g.state, g));
+        const lr = buf.length > (name === 'thuisspeler' ? 0.35 / DT : 0) ? buf.shift() : 0;
+        fin = g.step(DT, { lr }).find(e => e.type === 'finish');
+      }
+      row[name] = `${formatTime(fin.time)} (${fin.place}e, ${fin.crashes}× val)`;
+    }
+    raceRows.push(row);
+  }
+}
+console.table(raceRows);

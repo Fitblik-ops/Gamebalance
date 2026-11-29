@@ -120,7 +120,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await page.screenshot({ path: `${OUT}/local-menu.png` });
     // Vegen draait de ring.
     await page.mouse.move(640, 600); await page.mouse.down(); await page.mouse.move(560, 600, { steps: 5 }); await page.mouse.up();
-    check(await page.evaluate(() => window.__mountChef.ring.selectedId) === 'together', 'vegen naar links draait de volgende keuze naar boven');
+    check(await page.evaluate(() => window.__mountChef.ring.selectedId) === 'race', 'vegen naar links draait de volgende keuze (Race) naar boven');
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${OUT}/local-menu-swipe.png` });
     await page.click('#ringMenu [data-id="cookbook"]');
@@ -541,12 +541,12 @@ const inViewport = (page, sel) => page.evaluate(s => {
     const sel = () => page.evaluate(() => window.__mountChef.ring.selectedId);
     const s0 = await sel();
     await swipe(vp.width / 2 + 40, vp.height * 0.85, vp.width / 2 - 40);
-    check(await sel() === 'together', `vegen naar links met de vinger draait de ring (${s0} → ${await sel()})`);
+    check(await sel() === 'race', `vegen naar links met de vinger draait de ring (${s0} → ${await sel()})`);
     await swipe(vp.width / 2 - 40, vp.height * 0.5, vp.width / 2 + 40);
     check(await sel() === s0, `vegen naar rechts draait terug (${await sel()})`);
     const x = await page.evaluate(() => { const r = document.querySelector('#ringMenu [data-id="exit"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
     await swipe(x[0] + 40, x[1], x[0] - 40);
-    check(await sel() === 'together' && await visible(page, '#tvReady'), 'vegen dat op een keuze begint draait ook, zonder die keuze te openen');
+    check(await sel() === 'race' && await visible(page, '#tvReady'), 'vegen dat op een keuze begint draait ook, zonder die keuze te openen');
     await page.tap('#ringMenu [data-id="cookbook"]');
     await page.waitForTimeout(1300);
     check(await visible(page, '#cookbook'), 'tikken opent een keuze');
@@ -614,6 +614,215 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await b.page.waitForTimeout(800);
     check(await visible(b.page, '#home'), 'tweede telefoon kan stoppen');
     check(await a.page.evaluate(() => window.__mountChef.multi.playerCount) === 1, 'host ziet dat de ander weg is');
+    clearInterval(jig);
+    const errs = [...a.errors, ...b.errors];
+    check(errs.length === 0, `geen fouten in console (${errs.join(' | ')})`);
+    await ctx.close();
+  }
+
+  if (only('race')) {
+    console.log('Race (boardercross): solo tegen de computer');
+    for (const [name, vp, touch] of [['desktop', { width: 1280, height: 720 }, false], ['landscape', { width: 844, height: 390 }, true], ['portrait', { width: 390, height: 844 }, true]]) {
+      const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch });
+      const { page, errors } = await open(ctx, base);
+      await page.evaluate(() => { window.__mountChef.afterRun.toCookbook = 600; });
+      await page.click('#openLocalGame');
+      await page.waitForTimeout(600);
+      const tap = async id => { await page.click(`#ringMenu [data-id="${id}"]`); await page.waitForTimeout(1000); };
+      check(!!(await page.$('#ringMenu [data-id="race"]')), `${name}: Race staat in het hoofdmenu`);
+      await tap('race');
+      check(await visible(page, '#raceMenu') && await visible(page, '#rmHero .rm-map'), `${name}: Race opent de baankeuze met een kaartje van de baan`);
+      check(await page.evaluate(() => window.__mountChef.ring.selectedId) === 'course-groen', `${name}: de groene baan staat bovenaan`);
+      check(await inViewport(page, '#rmHero'), `${name}: baankaart past in beeld`);
+      await page.screenshot({ path: `${OUT}/race-menu-${name}.png` });
+      await page.click('#ringMenu .ring-item.sel');
+      check(await page.waitForFunction(() => window.__mountChef.game.state.running && window.__mountChef.game.state.mode === 'race', null, { timeout: 7000 }).then(() => true, () => false), `${name}: kiezen start de race`);
+      const st = () => page.evaluate(() => { const s = window.__mountChef.game.state; return { x: s.boardX, d: s.distance, down: s.down, place: s.place, riders: s.riders.length, crashes: s.crashes, pushed: s.pushed, pushes: s.pushes, fin: s.finished }; });
+      const s0 = await st();
+      check(s0.riders === 3, `${name}: drie tegenstanders van de computer`);
+      check(await visible(page, '#racePlace') && await visible(page, '#raceBar') && await page.$$eval('#raceBar i', r => r.length) === 4, `${name}: plaats en voortgangsbalk met vier rijders in beeld`);
+      check(!(await visible(page, '.hud-score')) && !(await visible(page, '#recipeCard')), `${name}: geen punten of recept in de race`);
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: `${OUT}/race-game-${name}.png` });
+      if (name === 'desktop') {
+        // Eerst de tegenstanders uit de buurt, anders duw je ze meteen (ze starten naast je).
+        await page.evaluate(() => { for (const r of window.__mountChef.game.state.riders) r.distance += 40; });
+        await page.keyboard.down('ArrowRight'); await page.waitForTimeout(1500); await page.keyboard.up('ArrowRight');
+        const s1 = await st();
+        check(s1.x > s0.x + 0.5, `pijl rechts stuurt (${s0.x.toFixed(2)} → ${s1.x.toFixed(2)})`);
+        // Rots recht voor je: onderuit.
+        await page.evaluate(() => { const g = window.__mountChef.game; const o = g.course.obstacles[0]; Object.assign(g.state, { distance: o.d - 1, boardX: o.x, vx: 0, lean: 0, edge: 0 }); });
+        await page.waitForTimeout(250);
+        const s2 = await st();
+        check(s2.down > 0 && s2.crashes === 1, `over een rots rijden = onderuit (${s2.crashes} keer)`);
+        await page.screenshot({ path: `${OUT}/race-crash.png` });
+        await page.waitForFunction(() => window.__mountChef.game.state.down === 0, null, { timeout: 8000 }).catch(() => {});
+        check((await st()).down === 0, 'na even liggen weer op het board');
+        // Tegenstander naast je die jouw kant op stuurt: jij wordt opzij geduwd.
+        await page.evaluate(() => { const g = window.__mountChef.game, s = g.state, r = s.riders[0]; const c = g.course.cx(s.distance + 40); Object.assign(s, { distance: s.distance + 40, boardX: c, vx: 0, down: 0 }); Object.assign(r, { distance: s.distance, boardX: c - 0.5, vx: 5, down: 0, bumpCd: 0 }); });
+        await page.waitForTimeout(200);
+        const s3 = await st();
+        check(s3.pushed >= 1, `een tegenstander duwt je opzij (${s3.pushed})`);
+        await page.evaluate(() => { const g = window.__mountChef.game, s = g.state, r = s.riders[1]; Object.assign(r, { distance: s.distance, boardX: s.boardX + 0.5, vx: 0, down: 0, bumpCd: 0 }); Object.assign(s, { vx: 6, bumpCd: 0, wobble: 0 }); });
+        await page.waitForTimeout(200);
+        check((await st()).pushes >= 1, 'en jij kunt een ander opzij duwen');
+        await page.keyboard.press('Space');
+        check(await visible(page, '#pauseOverlay'), 'spatie pauzeert de race');
+        await page.keyboard.press('Space');
+      }
+      await page.evaluate(() => { const g = window.__mountChef.game; g.state.distance = g.course.length - 0.2; g.state.down = 0; });
+      await page.waitForTimeout(500);
+      check(await visible(page, '#finishOverlay') && /,\d$/.test(await page.textContent('#finalScore')) && (await page.textContent('#finalScoreLabel')) === 'TIJD', `${name}: finish toont je tijd`);
+      check(await page.evaluate(() => !!JSON.parse(localStorage.getItem('mountChefRaceBest') || '{}').groen), `${name}: record per baan bewaard`);
+      await page.screenshot({ path: `${OUT}/race-finish-${name}.png` });
+      await page.waitForTimeout(1300);
+      check(await visible(page, '#raceMenu') && await visible(page, '#rmHero .cb-result'), `${name}: daarna terug naar de baankeuze met je tijd`);
+      check(await inViewport(page, '#rmHero'), `${name}: baankeuze met resultaat past in beeld`);
+      await page.screenshot({ path: `${OUT}/race-after-${name}.png` });
+      if (name === 'desktop') {
+        // Kookboek blijft werken na een race.
+        await tap('back');
+        await tap('cookbook');
+        await page.click('#ringMenu .ring-item.sel');
+        check(await page.waitForFunction(() => window.__mountChef.game.state.running && window.__mountChef.game.state.mode !== 'race' && window.__mountChef.game.state.gates.length > 0, null, { timeout: 7000 }).then(() => true, () => false), 'daarna start het kookboek weer gewoon');
+        check(await visible(page, '.hud-score') && !(await visible(page, '#raceBar')), 'kookboek-HUD is terug');
+      }
+      check(errors.length === 0, `${name}: geen fouten in console (${errors.join(' | ')})`);
+      await ctx.close();
+    }
+
+    console.log('Race om de beurt');
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+      const { page, errors } = await open(ctx, base);
+      await page.evaluate(() => { window.__mountChef.afterRun.toCookbook = 400; });
+      await page.click('#openLocalGame');
+      await page.waitForTimeout(500);
+      const tap = async id => { await page.click(`#ringMenu [data-id="${id}"]`); await page.waitForTimeout(1000); };
+      await tap('race');
+      await page.mouse.move(640, 600); await page.mouse.down(); await page.mouse.move(560, 600, { steps: 5 }); await page.mouse.up();
+      await page.waitForTimeout(700);
+      check(await page.evaluate(() => window.__mountChef.ring.selectedId) === 'course-rood', 'vegen kiest de rode baan');
+      await tap('together');
+      check(await visible(page, '#together') && (await page.textContent('#togetherTitle')).includes('Rode baan'), 'Samen vanuit de race: op de gekozen baan');
+      await tap('turns');
+      await tap('p2');
+      check(await visible(page, '#match') && (await page.textContent('#matchTitle')).includes('Rode baan'), 'stand met de baan erboven');
+      await tap('next');
+      check(await page.waitForFunction(() => window.__mountChef.game.state.running && window.__mountChef.game.state.mode === 'race', null, { timeout: 7000 }).then(() => true, () => false), 'speler 1 racet');
+      check(await page.evaluate(() => window.__mountChef.game.state.riders.length) === 0, 'om de beurt: geen computerrijders');
+      await page.waitForTimeout(1200);
+      await page.evaluate(() => { const g = window.__mountChef.game; g.state.distance = g.course.length - 0.2; });
+      await page.waitForTimeout(1300);
+      check(await visible(page, '#match') && await page.$$eval('#matchRows .match-row.turn', r => r.length) === 1, 'daarna is speler 2 aan de beurt');
+      await tap('next');
+      await page.waitForFunction(() => window.__mountChef.game.state.running, null, { timeout: 7000 }).catch(() => {});
+      await page.waitForTimeout(800);
+      check(await page.$$eval('#ghostBoard .gb', r => r.length) === 2 && await page.$$eval('#raceBar i', r => r.length) === 2, 'speler 2 racet tegen de geest van speler 1');
+      await page.screenshot({ path: `${OUT}/race-turns-ghost.png` });
+      await page.evaluate(() => { const g = window.__mountChef.game; g.state.distance = g.course.length - 0.2; });
+      await page.waitForTimeout(1300);
+      check(await visible(page, '#ringMenu [data-id="again"]') && await page.$$eval('#matchRows .ps', r => r.filter(e => /,\d$/.test(e.textContent)).length) === 2, 'eindstand met twee tijden');
+      check(!!(await page.$('#ringMenu [data-id="dish"]')) && (await page.textContent('#ringMenu [data-id="dish"]')).includes('baan'), 'Andere baan in plaats van Ander gerecht');
+      await page.screenshot({ path: `${OUT}/race-turns-final.png` });
+      await tap('menu');
+      check(await visible(page, '#tvReady'), 'Menu sluit de race af');
+      check(errors.length === 0, `geen fouten in console (${errors.join(' | ')})`);
+      await ctx.close();
+    }
+
+    console.log('Race tegelijk (tv + 2 telefoons): één baan, elkaar duwen');
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+      await ctx.grantPermissions(['accelerometer', 'gyroscope', 'magnetometer']);
+      const tv = await open(ctx, base);
+      await tv.page.waitForTimeout(800);
+      const code = (await tv.page.textContent('#pairCode')).trim();
+      const phones = [];
+      const addPhone = async () => {
+        const ph = await open(ctx, `${base}?mode=controller&code=${code}`);
+        await ph.page.setViewportSize({ width: 390, height: 844 });
+        await ph.page.click('#controllerConnect');
+        await ph.page.waitForTimeout(300);
+        await ph.page.evaluate(() => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 0, gamma: 0 })));
+        await ph.page.waitForTimeout(500);
+        phones.push(ph);
+      };
+      let i = 0;
+      const jig = setInterval(() => { i++; phones.forEach(ph => ph.page.evaluate(v => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: Math.sin(v * 1.7) * 1.2, gamma: Math.sin(v * 2.3) * 1.2 })), i).catch(() => {})); }, 60);
+      await addPhone();
+      await tv.page.waitForTimeout(1200);
+      const tap = async id => { await tv.page.click(`#ringMenu [data-id="${id}"]`); await tv.page.waitForTimeout(1000); };
+      await tap('race');
+      await tap('together');
+      await tap('multi');
+      await addPhone();
+      await tv.page.waitForTimeout(800);
+      check(await visible(tv.page, '#lobby') && (await tv.page.textContent('#lobbyTitle')).includes('Groene baan'), 'lobby voor de race, met de baan erboven');
+      await tap('course');
+      check((await tv.page.textContent('#lobbyTitle')).includes('Rode baan'), 'baan wisselen in de lobby');
+      await tap('go');
+      await tv.page.waitForFunction(() => window.__mountChef.multi.race?.phase === 'running', null, { timeout: 8000 }).catch(() => {});
+      const r = await tv.page.evaluate(() => { const rc = window.__mountChef.multi.race; return { phase: rc.phase, course: rc.course?.id, xs: rc.players.map(p => p.game.state.boardX) }; });
+      check(r.phase === 'running' && r.course === 'rood', `race tegelijk op de rode baan (${r.course})`);
+      check(Math.abs(r.xs[0] - r.xs[1]) > 0.5, 'spelers starten naast elkaar');
+      await tv.page.evaluate(() => { const [a, b] = window.__mountChef.multi.race.players.map(p => p.game.state); Object.assign(b, { distance: a.distance, boardX: a.boardX + 0.5, vx: 0, bumpCd: 0 }); Object.assign(a, { vx: 6, bumpCd: 0 }); });
+      await tv.page.waitForTimeout(250);
+      const pushed = await tv.page.evaluate(() => window.__mountChef.multi.race.players.map(p => [p.game.state.pushes, p.game.state.pushed]));
+      check(pushed[0][0] >= 1 && pushed[1][1] >= 1, `speler 1 duwt speler 2 opzij (${JSON.stringify(pushed)})`);
+      await tv.page.waitForTimeout(600);
+      await tv.page.screenshot({ path: `${OUT}/race-multi.png` });
+      await tv.page.evaluate(() => { for (const p of window.__mountChef.multi.race.players) p.game.state.distance = p.game.state.course.length - 0.2 - p.slot; });
+      await tv.page.waitForTimeout(2600);
+      check(await visible(tv.page, '#multiResult') && await tv.page.$$eval('#mrRows .ps', r => r.filter(e => /,\d$/.test(e.textContent)).length) === 2, 'uitslag op tijd');
+      await tv.page.screenshot({ path: `${OUT}/race-multi-result.png` });
+      clearInterval(jig);
+      const errs = [...tv.errors, ...phones.flatMap(p => p.errors)];
+      check(errs.length === 0, `geen fouten in console (${errs.join(' | ')})`);
+      await ctx.close();
+    }
+  }
+
+  if (only('lrace')) {
+    console.log('Race tegelijk zonder tv (telefoons onderling)');
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 });
+    await ctx.grantPermissions(['accelerometer', 'gyroscope', 'magnetometer']);
+    const a = await open(ctx, base);
+    await a.page.click('#openLocalGame');
+    await a.page.waitForTimeout(600);
+    const tapA = async id => { await a.page.click(`#ringMenu [data-id="${id}"]`); await a.page.waitForTimeout(1000); };
+    await tapA('race');
+    await tapA('together');
+    await tapA('multi');
+    const code = (await a.page.textContent('#lobbyCode')).trim();
+    const b = await open(ctx, `${base}?mode=controller&code=${code}`);
+    await b.page.setViewportSize({ width: 844, height: 390 });
+    await b.page.click('#controllerConnect');
+    await b.page.waitForTimeout(300);
+    let k = 0;
+    const jig = setInterval(() => { k++; b.page.evaluate(v => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: Math.sin(v * 1.7) * 1.2, gamma: Math.sin(v * 2.3) * 1.2 })), k).catch(() => {}); }, 60);
+    await b.page.waitForTimeout(1200);
+    check(await visible(b.page, '#lobby'), 'tweede telefoon in de race-lobby');
+    await tapA('go');
+    const running = p => p.waitForFunction(() => window.__mountChef.multi.race?.phase === 'running', null, { timeout: 8000 }).then(() => true, () => false);
+    check(await running(a.page) && await running(b.page), 'beide telefoons racen');
+    check(await b.page.evaluate(() => window.__mountChef.multi.race.course?.id) === 'groen', 'de gast rijdt dezelfde baan');
+    // Speler 2 (op telefoon B) rijdt pal naast speler 1 en stuurt naar hem toe: op A wordt speler 1 opzij geduwd.
+    // Speler 2 (telefoon B) rijdt pal naast speler 1 en stuurt naar hem toe. Beide tegelijk neerzetten.
+    await Promise.all([
+      a.page.evaluate(() => { const me = window.__mountChef.multi.race.players.find(p => !p.proxy).game.state; Object.assign(me, { distance: 30, boardX: -0.45, vx: 0, bumpCd: 0, speed: 30 }); }),
+      b.page.evaluate(() => { const me = window.__mountChef.multi.race.players.find(p => !p.proxy).game.state; Object.assign(me, { distance: 30, boardX: 0.2, vx: -6, bumpCd: 0, speed: 30, wobble: 0 }); }),
+    ]);
+    await a.page.waitForFunction(() => window.__mountChef.multi.race.players.find(p => !p.proxy).game.state.pushed > 0, null, { timeout: 3000 }).catch(() => {});
+    const pa = await a.page.evaluate(() => window.__mountChef.multi.race.players.find(p => !p.proxy).game.state.pushed);
+    const pb = await b.page.evaluate(() => window.__mountChef.multi.race.players.find(p => !p.proxy).game.state.pushes);
+    check(pa > 0 && pb > 0, `duwen tussen telefoons: elk rekent het eigen effect uit (A geduwd ${pa}, B duwt ${pb})`);
+    await a.page.screenshot({ path: `${OUT}/lrace-a.png` });
+    for (const ph of [a, b]) await ph.page.evaluate(() => { const me = window.__mountChef.multi.race.players.find(p => !p.proxy).game.state; me.distance = me.course.length - 0.1; });
+    await a.page.waitForTimeout(2500);
+    check(await visible(a.page, '#multiResult') && await visible(b.page, '#multiResult'), 'uitslag op beide telefoons');
+    const rows = async p => p.$$eval('#mrRows .ps', r => r.map(e => e.textContent).join(','));
+    check(await rows(a.page) === await rows(b.page) && /,\d/.test(await rows(a.page)), `zelfde tijden op beide telefoons (${await rows(a.page)})`);
     clearInterval(jig);
     const errs = [...a.errors, ...b.errors];
     check(errs.length === 0, `geen fouten in console (${errs.join(' | ')})`);

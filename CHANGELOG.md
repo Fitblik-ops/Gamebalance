@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.27.0 – Racemode: boardercross (2026-11-29)
+
+- Nieuwe spelsoort naast het kookboek: **Race** (🏁 in het hoofdmenu). Zo snel mogelijk naar beneden over een afgezette baan. Geen punten, alleen je tijd.
+- Drie vaste banen, elk met een eigen record: 🟢 Groene baan (1300 m, flauwe bochten, 13 rotsen), 🔴 Rode baan (1450 m, bochtig, 25 rotsen) en ⚫ Zwarte baan (1600 m, scherp, smal, 29 rotsen, soms twee naast elkaar). Vaste banen, zodat een record iets betekent en je kunt oefenen op een lijn.
+- De baan slingert over de hele piste, met blauwe lijnen, oranje/blauwe paaltjes en vlaggen. Buiten de lijnen kom je niet: je schuurt langs het hek en dat kost veel snelheid. Snelheid komt uit je lijn, net als in het kookboek: rechte stukken tot 100 km/u, scherpe bochten remmen.
+- Rots geraakt: 1,4 s onderuit (de kok ligt in de sneeuw) en je houdt 30% van je snelheid over.
+- Duwen: stuur je tegen een andere rijder aan, dan schuift die opzij en verliest hij snelheid (en kan hij even niet sturen). Wie het hardst naar de ander toe beweegt, duwt.
+- Solo race je tegen drie tegenstanders van de computer (A, B, C). Hun tempo hangt af van je niveau (super easy tot pro): langzamer en vaker een fout op makkelijke niveaus.
+- In beeld: je plaats (1e/4) en een balk van start tot finish met een stip per rijder. Na de finish: tijd, plaats, keren gevallen, duwen en topsnelheid; daarna terug naar de baankeuze met je tijd en record.
+- Samen: kies in de baankeuze 👥 Samen. Om de beurt = tijdrit tegen de geesten van de spelers voor je (snelste tijd wint). Tegelijk = iedereen tegelijk op dezelfde baan, ieder in een eigen vak, maar als één race: de anderen rijden als echte rijders mee en je kunt elkaar duwen. In de lobby wissel je van baan. Werkt met tv en ook tussen telefoons zonder tv.
+- Balans (tools/sim.mjs, nu ook de race): rechtdoor blijven staan is op elke baan ruim 1,5 keer zo langzaam als een goede lijn en altijd laatste.
+- Hoofdmenu: Race staat direct naast Start. Uitleg heeft drie regels voor de race.
+
 ## 2.26.0 – Geen pauze meer door achterover kantelen, vloeiender beeld, niveaus tot 40 (2026-11-29)
 
 - Pauzeren door het board achterover te kantelen is weg (keuze van Stephan): het gebeurde per ongeluk tijdens het rijden. Pauzeren kan met de knop op de telefoon, of handsfree met 'Pauze als je afstapt' in de instellingen.

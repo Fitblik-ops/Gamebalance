@@ -13,14 +13,15 @@ Geen bouwstap: losse ES-modules die GitHub Pages direct serveert.
 | `index.html` | Alle schermen (markup) |
 | `css/style.css` | Eén stylesheet, kleuren als tokens bovenaan |
 | `js/config.js` | **Alle balanswaarden** (poortjes, moeilijkheid, snelheid, besturing) |
-| `js/game.js` | Pure spellogica, zonder DOM of 3D. Testbaar in Node |
+| `js/game.js` | Pure spellogica kookboek, zonder DOM of 3D. Testbaar in Node |
+| `js/race.js` | Pure spellogica race (boardercross): baan, obstakels, duwen, tegenstanders |
 | `js/input.js` | Bewegingssensor, kalibratie, instellingen en toetsenbord-fallback |
 | `js/world.js` | 3D-wereld met Three.js |
 | `js/audio.js` | Geluidseffecten en muziek (Web Audio API) |
 | `js/net.js` | Koppeling tv en telefoon (PeerJS) |
 | `js/main.js` | Schermflow en hoofdlus |
 | `vendor/` | Three.js 0.160.0, PeerJS 1.5.4, QRCode.js 1.0.0 (lokaal, met licenties) |
-| `tools/sim.mjs` | Balanssimulatie: `node tools/sim.mjs` |
+| `tools/sim.mjs` | Balanssimulatie kookboek en race: `node tools/sim.mjs` |
 | `tools/smoke.cjs` | Rooktest in een headless browser: `node tools/smoke.cjs` (vereist Playwright) |
 
 ## Lokaal draaien

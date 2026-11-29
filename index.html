@@ -210,7 +210,7 @@
 <section id="together" class="screen">
   <div class="panel together-panel">
     <div class="together-icons" aria-hidden="true"><span>🏂</span><span>🏂</span></div>
-    <h2>Samen</h2>
+    <h2 id="togetherTitle">Samen</h2>
   </div>
 </section>
 
@@ -225,7 +225,7 @@
 <!-- Tegelijk: spelers koppelen -->
 <section id="lobby" class="screen">
   <div class="panel lobby-panel">
-    <h2>👥 Tegelijk</h2>
+    <h2 id="lobbyTitle">👥 Tegelijk</h2>
     <div class="lobby-body">
       <div class="lobby-join"><div class="lobby-qr" id="lobbyQr"></div><div class="lobby-code" id="lobbyCode"></div></div>
       <div class="lobby-slots" id="lobbySlots"></div>
@@ -266,6 +266,15 @@
   </div>
 </section>
 
+<!-- Race: baan kiezen -->
+<section id="raceMenu" class="screen">
+  <div class="panel cookbook-panel">
+    <div class="cb-head"><h2 id="rmTitle">🏁 Race</h2><span class="cb-count" id="rmCount"></span></div>
+    <div class="cb-hero rm-hero" id="rmHero"></div>
+    <div class="row cb-actions"><button id="rmBack">TERUG</button><button class="primary" id="rmPlay">▶ RACE</button></div>
+  </div>
+</section>
+
 <section id="help" class="screen">
   <div class="panel help-panel">
     <h2>Zo speel je</h2>
@@ -275,6 +284,9 @@
       <li><span>🥚</span>Rijd door de ring: ingrediënt gepakt</li>
       <li><span>⭐</span>Midden van de ring = perfect</li>
       <li><span>🍳</span>Alle ingrediënten = gerecht in je kookboek</li>
+      <li><span>🏁</span>Race: snelste tijd, blijf tussen de blauwe lijnen</li>
+      <li><span>🪨</span>Rots geraakt = even onderuit</li>
+      <li><span>💪</span>Stuur tegen een ander aan = opzij duwen</li>
       <li><span>⭕</span>Menu: houd het board schuin tot de ring vol is</li>
       <li><span>⏸</span>Van het board stappen = pauze</li>
       <li><span>⌨</span>Zonder board: pijltjes, spatie = pauze</li>
@@ -292,12 +304,14 @@
     <b class="hud-score">🏂 <span id="score">0</span> pts <span id="combo" class="hud-combo" hidden>×2</span></b>
     <b class="hud-level">NIVEAU <span id="level">1</span></b>
     <b class="hud-time">⏱ <span id="time">60</span>s</b>
+    <b class="hud-place"><span id="racePlace">1e</span><small id="raceOf">/4</small></b>
     <b class="hud-speed">⚡ <span id="speed">30</span> km/u</b>
     <button id="soundToggle" class="touch-only" aria-label="Geluid aan of uit">🔊</button>
     <button id="musicToggle" class="touch-only" aria-label="Muziek aan of uit">♫</button>
     <button id="pause" class="touch-only">Ⅱ PAUZE</button>
     <button id="quickMenu" class="touch-only">⌂ MENU</button>
   </div>
+  <div id="raceBar" aria-hidden="true"></div>
   <div id="recipeCard" hidden>
     <div class="rc-head"><span id="rcEmoji"></span><span id="rcName"></span></div>
     <div class="rc-items" id="rcItems"></div>
@@ -322,7 +336,7 @@
       <div class="finish-kicker" id="finishKicker">MOUNT CHEF · RESULTAAT</div>
       <h2 id="finishTitle">Afdaling voltooid</h2>
       <div class="finish-dish" id="finishDish"></div>
-      <div class="finish-score"><span>PUNTEN</span><strong id="finalScore">0</strong><em id="finalRecord">Record: 0</em></div>
+      <div class="finish-score"><span id="finalScoreLabel">PUNTEN</span><strong id="finalScore">0</strong><em id="finalRecord">Record: 0</em></div>
       <div class="finish-stats">
         <div class="finish-stat"><span>GEPAKT</span><strong id="finalGates">0/0</strong></div>
         <div class="finish-stat"><span>PERFECT</span><strong id="finalPerfect">0</strong></div>

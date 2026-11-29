@@ -10,6 +10,27 @@ export function speedBonusFor(speed) {
   return Math.round(f * 10) / 10;
 }
 
+// Snelheid uit je lijn (gedeeld door kookboek en race): rechtdoor versnellen, flauwe bocht houden,
+// scherpe bocht steeds harder remmen. `extraDown` = extra remmen in km/u per seconde.
+export function lineSpeed(v, edge, dt, extraDown = 0) {
+  const c = Math.abs(edge);
+  const gain = c <= SPEED.straight ? 1 : c <= SPEED.hold ? 1 - (c - SPEED.straight) / (SPEED.hold - SPEED.straight) : 0;
+  const up = SPEED.accel * gain * (1 - Math.pow(v / (SPEED.max + 1), 3));
+  const down = (c <= SPEED.holdEnd ? 0 : SPEED.brake * Math.pow((c - SPEED.holdEnd) / (1 - SPEED.holdEnd), SPEED.brakePow) * (0.5 + 0.5 * v / SPEED.max)) + extraDown;
+  return clamp(v + (up - down) * dt, SPEED.min, SPEED.max);
+}
+
+// Carven in drie stappen (houding → board → richting), voor elke rijder: { lean, edge, vx, boardX }.
+// Een bocht uitrijden (board weer vlak) gaat sneller dan hem inzetten: je rijdt niet ver door.
+export function carveStep(r, dt, intent) {
+  const out = (to, from) => (Math.abs(to) < Math.abs(from) && Math.sign(to) !== -Math.sign(from) ? CARVE.release : 1);
+  r.lean += (intent - r.lean) * Math.min(1, dt * CARVE.bodyRate * out(intent, r.lean));
+  r.edge += (r.lean - r.edge) * Math.min(1, dt * CARVE.edgeRate * out(r.lean, r.edge));
+  const wantVx = r.edge * CARVE.maxSide;
+  r.vx += (wantVx - r.vx) * Math.min(1, dt * CARVE.sideRate * out(wantVx, r.vx));
+  r.boardX += r.vx * dt;
+}
+
 export function multiplierFor(streak) {
   let m = 1;
   COMBO.thresholds.forEach((need, i) => { if (streak >= need) m = i + 1; });
@@ -211,12 +232,8 @@ export function createGame(rng = Math.random) {
     // Hoe scherper de bocht, hoe harder je remt. Het niveau doet hier niets.
     if (state.practice) state.speed += (PRACTICE.speed - state.speed) * Math.min(1, dt);
     else {
-      const c = Math.abs(state.edge);
       const v = state.speed;
-      // Recht = versnellen, een beetje bocht = snelheid houden, steeds scherper = steeds harder remmen.
-      const gain = c <= SPEED.straight ? 1 : c <= SPEED.hold ? 1 - (c - SPEED.straight) / (SPEED.hold - SPEED.straight) : 0;
-      const up = SPEED.accel * gain * (1 - Math.pow(v / (SPEED.max + 1), 3));
-      let down = c <= SPEED.holdEnd ? 0 : SPEED.brake * Math.pow((c - SPEED.holdEnd) / (1 - SPEED.holdEnd), SPEED.brakePow) * (0.5 + 0.5 * v / SPEED.max);
+      let down = 0;
       // Remhulp (meer op makkelijke niveaus, niets op Pro): stuur je naar een ingrediënt dat je met deze
       // snelheid niet meer haalt, dan rem je extra af. Zo leer je dat afremmen erbij hoort.
       const sk = SKILL[state.easy ? 'supereasy' : state.skill] || SKILL.normal;
@@ -227,7 +244,7 @@ export function createGame(rng = Math.random) {
         const steering = Math.abs(input.lr || 0) >= ASSIST.minInput && Math.sign(input.lr) === Math.sign(nx.x - state.boardX);
         if (dx > 0.5 && (steering || sk.glide) && REACH(t) * 0.8 < dx) down += 26 * sk.brakeHelp;
       }
-      state.speed = clamp(v + (up - down) * dt, SPEED.min, SPEED.max);
+      state.speed = lineSpeed(v, state.edge, dt, down);
     }
 
     // Niveau van de speler (super easy .. pro): bepaalt hoeveel de stuurhulp doet, niet hoe traag het stuurt.
@@ -251,14 +268,7 @@ export function createGame(rng = Math.random) {
           intent = ideal * 0.8;
         }
       }
-      // Eerst verandert je houding, dan draait het board, en pas dan verandert je richting.
-      // Een bocht uitrijden (board weer vlak) gaat sneller dan hem inzetten: je rijdt niet ver door.
-      const out = (to, from) => (Math.abs(to) < Math.abs(from) && Math.sign(to) !== -Math.sign(from) ? CARVE.release : 1);
-      state.lean += (intent - state.lean) * Math.min(1, dt * CARVE.bodyRate * out(intent, state.lean));
-      state.edge += (state.lean - state.edge) * Math.min(1, dt * CARVE.edgeRate * out(state.lean, state.edge));
-      const wantVx = state.edge * CARVE.maxSide;
-      state.vx += (wantVx - state.vx) * Math.min(1, dt * CARVE.sideRate * out(wantVx, state.vx));
-      state.boardX += state.vx * dt;
+      carveStep(state, dt, intent);
       if (Math.abs(state.boardX) > PISTE.halfWidth) { state.boardX = Math.sign(state.boardX) * PISTE.halfWidth; state.vx = 0; }
     }
     // Hoe schuin het board staat: -1 (volle bocht links) .. 1 (rechts), 0 = recht naar beneden.
