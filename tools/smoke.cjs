@@ -284,9 +284,9 @@ const inViewport = (page, sel) => page.evaluate(s => {
     // Afstappen: geen beweging meer.
     const tBefore = await tv.page.evaluate(() => window.__mountChef.game.state.time);
     await orient(0, 0);
-    await phone.page.waitForTimeout(1500);
-    check(await phase() === 'running', `even stilstaan pauzeert nog niet (${await phase()})`);
-    await phone.page.waitForTimeout(2000);
+    await phone.page.waitForTimeout(3000);
+    check(await phase() === 'running', `3 s stilstaan pauzeert nog niet (${await phase()})`);
+    await phone.page.waitForTimeout(2600);
     check(await phase() === 'autoPaused', `afstappen pauzeert automatisch (${await phase()})`);
     const tAfter = await tv.page.evaluate(() => window.__mountChef.game.state.time);
     check(tAfter > tBefore, `spel is teruggespoeld (tijd ${tBefore.toFixed(1)} → ${tAfter.toFixed(1)} s)`);
@@ -316,7 +316,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     check((await phone.page.textContent('#controllerStart')).includes('NIEUWE'), 'telefoon weet dat de afdaling klaar is');
     // Nieuwe afdaling: af- en opstappen doet niets, 'voor' vasthouden start.
     await orient(0, 0);
-    await phone.page.waitForTimeout(3600);
+    await phone.page.waitForTimeout(5600);
     await stand(900);
     check(await phase() === 'finished', `af- en weer opstappen start niets vanzelf (${await phase()})`);
     await standTilt(2400, 16);

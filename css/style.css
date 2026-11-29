@@ -318,6 +318,7 @@ body.settings-controller .sensor-only { display: none !important; }
 }
 #eventToast.show { opacity: 1; transform: translateX(0) scale(1); }
 #eventToast.perfect { border-color: #ffcf78; }
+#eventToast.fast { border-color: #ff7a59; box-shadow: 0 0 26px #ff7a5988; }
 #eventToast.perfect #eventPoints { color: var(--gold); }
 #eventToast.miss { border-color: #ffb0a8aa; }
 #eventPoints { display: block; font-size: clamp(23px, 3.8vw, 34px); font-weight: 900; color: #b8f6e8; }

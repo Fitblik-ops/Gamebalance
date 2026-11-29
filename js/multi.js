@@ -210,7 +210,7 @@ export function createMulti(d) {
             else if (res?.item) extra = ' ' + INGREDIENTS[res.item].emoji;
             if (res?.justCooked) extra = ' ' + p.kitchen.recipe.emoji + '✓';
           }
-          toast(p, ev.hit ? '+' + ev.points + extra : '✗', !ev.hit);
+          toast(p, ev.hit ? '+' + ev.points + (ev.speedBonus > 1 ? ' ⚡' : '') + extra : '✗', !ev.hit);
           audio.gate(ev.hit);
           renderCell(p);
         }

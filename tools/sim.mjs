@@ -20,7 +20,7 @@ const players = {
   },
   // Een redelijke thuisspeler: kijkt pas vooruit als het poortje dichtbij is, stuurt met ruis, neutrale snelheid.
   thuisspeler: (s, rng) => {
-    const next = s.gates.filter(g => !g.passed && g.z > -16).sort((a, b) => b.z - a.z)[0];
+    const next = s.gates.filter(g => !g.passed && g.z > -s.speed * 0.34 * 1.6).sort((a, b) => b.z - a.z)[0];
     if (!next) return { lr: 0, fb: 0 };
     // Balansfout: langzaam slingeren rond het doel, zoals op een echt board.
     const wobble = Math.sin(s.distance * 0.37) * 0.12 + Math.sin(s.distance * 0.11 + 1) * 0.08;
@@ -34,7 +34,7 @@ const players = {
   },
   // Super easy: leunt naar de kant van het ingrediënt en staat recht als hij erboven zit.
   supereasy: (s) => {
-    const next = s.gates.filter(g => !g.passed && g.z > -16).sort((a, b) => b.z - a.z)[0];
+    const next = s.gates.filter(g => !g.passed && g.z > -s.speed * 0.34 * 1.6).sort((a, b) => b.z - a.z)[0];
     if (!next) return { lr: 0, fb: 0 };
     const dx = next.x - s.boardX;
     return { lr: Math.abs(dx) > 1.2 ? Math.sign(dx) * 0.6 : 0, fb: 0 }; // stopt met leunen als hij dichtbij is
@@ -46,7 +46,7 @@ const players = {
   },
   traag: (s) => {
     // Reageert pas als het poortje dichtbij is.
-    const next = s.gates.filter(g => !g.passed && g.z > -12).sort((a, b) => b.z - a.z)[0];
+    const next = s.gates.filter(g => !g.passed && g.z > -s.speed * 0.34 * 1.2).sort((a, b) => b.z - a.z)[0];
     if (!next) return { lr: 0, fb: 0 };
     return { lr: steerTo(s, next.x), fb: 0 };
   },

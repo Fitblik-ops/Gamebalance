@@ -927,7 +927,8 @@ function showGateEvent(ev) {
   const prevMult = $('combo').hidden ? 1 : Number($('combo').textContent.replace('×', ''));
   renderCombo(ev.multiplier, ev.multiplier > prevMult);
   $('eventPoints').textContent = ev.hit ? '+' + ev.points : '0';
-  $('eventLabel').textContent = !ev.hit ? 'GEMIST · REEKS VOORBIJ' : (ev.perfect ? 'PERFECT!' : 'GEPAKT') + (ev.multiplier > 1 ? ' · ×' + ev.multiplier : '') + extra;
+  $('eventLabel').textContent = !ev.hit ? 'GEMIST · REEKS VOORBIJ' : (ev.perfect ? 'PERFECT!' : 'GEPAKT') + (ev.multiplier > 1 ? ' · ×' + ev.multiplier : '') + (ev.speedBonus > 1 ? ' · ⚡×' + String(ev.speedBonus).replace('.', ',') : '') + extra;
+  el.classList.toggle('fast', ev.hit && ev.speedBonus >= 1.8);
   el.classList.toggle('miss', !ev.hit);
   el.classList.toggle('perfect', !!ev.perfect);
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
@@ -1467,7 +1468,7 @@ function frame(now) {
 
   // Handsfree: op- en afstappen herkennen aan de onrust van de sensor.
   // Stuurt de telefoon even niets (scherm op slot, app op de achtergrond)? Dan geldt het board als leeg.
-  const remote = remoteAct == null ? null : (now - remoteActAt > 600 ? 0 : remoteAct);
+  const remote = remoteAct == null ? null : (now - remoteActAt > 1500 ? 0 : remoteAct); // korte haperingen in de wifi tellen niet als afstappen
   const act = role === 'tv' ? remote : (role === null && input.sensor.receiving ? input.activity() : null);
   const pev = presence.update(realDt, act);
   if (pev && handsfreeActive()) onPresence(pev);

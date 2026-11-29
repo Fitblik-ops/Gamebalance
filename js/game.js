@@ -1,8 +1,14 @@
 // Pure spellogica: geen DOM, geen Three.js. Zo is de balans los te testen (zie tools/sim.mjs).
-import { GAME, GATES, PATTERNS, DIFFICULTY, COMBO, PISTE, SPEED, STEER, PRACTICE, ASSIST, CARVE, SKILL } from './config.js';
+import { GAME, GATES, PATTERNS, DIFFICULTY, COMBO, PISTE, SPEED, STEER, PRACTICE, ASSIST, CARVE, SKILL, SPEED_BONUS } from './config.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, t) => a + (b - a) * t;
+
+// Snelheidsbonus voor een gepakt ingrediënt, afgerond op 0,1 (×1 .. ×2,5).
+export function speedBonusFor(speed) {
+  const f = 1 + (SPEED_BONUS.max - 1) * clamp((speed - SPEED_BONUS.from) / (SPEED_BONUS.to - SPEED_BONUS.from), 0, 1);
+  return Math.round(f * 10) / 10;
+}
 
 export function multiplierFor(streak) {
   let m = 1;
@@ -149,11 +155,12 @@ export function createGame(rng = Math.random) {
     const perfect = dx < GATES.perfectHalfWidth;
     const before = levelInt();
     let points = 0;
+    const speedBonus = state.practice ? 1 : speedBonusFor(state.speed);
     if (hit) {
       state.streak++;
       state.bestStreak = Math.max(state.bestStreak, state.streak);
       const mult = multiplierFor(state.streak);
-      points = (GAME.points + (perfect ? GAME.perfectBonus : 0)) * mult;
+      points = Math.round((GAME.points + (perfect ? GAME.perfectBonus : 0)) * mult * speedBonus);
       state.score += points;
       state.hits++;
       if (perfect) state.perfects++;
@@ -168,7 +175,7 @@ export function createGame(rng = Math.random) {
     gate.resultAt = state.distance;
     const after = levelInt();
     return {
-      type: 'gate', hit, perfect, points, streak: state.streak, multiplier: multiplierFor(state.streak),
+      type: 'gate', hit, perfect, points, speedBonus: hit ? speedBonus : 1, streak: state.streak, multiplier: multiplierFor(state.streak),
       levelChange: Math.sign(after - before), level: after, gateId: gate.id, item: gate.item,
     };
   }
@@ -200,8 +207,10 @@ export function createGame(rng = Math.random) {
     else {
       const c = Math.abs(state.edge);
       const v = state.speed;
-      const up = SPEED.accel * Math.max(0, 1 - c / SPEED.straight) * (1 - Math.pow(v / (SPEED.max + 1), 3));
-      let down = SPEED.brake * Math.pow(Math.max(0, c - SPEED.brakeFrom) / (1 - SPEED.brakeFrom), SPEED.brakePow) * (0.4 + 0.6 * v / SPEED.max);
+      // Recht = versnellen, een beetje bocht = snelheid houden, steeds scherper = steeds harder remmen.
+      const gain = c <= SPEED.straight ? 1 : c <= SPEED.hold ? 1 - (c - SPEED.straight) / (SPEED.hold - SPEED.straight) : 0;
+      const up = SPEED.accel * gain * (1 - Math.pow(v / (SPEED.max + 1), 3));
+      let down = c <= SPEED.holdEnd ? 0 : SPEED.brake * Math.pow((c - SPEED.holdEnd) / (1 - SPEED.holdEnd), SPEED.brakePow) * (0.5 + 0.5 * v / SPEED.max);
       // Remhulp (meer op makkelijke niveaus, niets op Pro): stuur je naar een ingrediënt dat je met deze
       // snelheid niet meer haalt, dan rem je extra af. Zo leer je dat afremmen erbij hoort.
       const sk = SKILL[state.easy ? 'supereasy' : state.skill] || SKILL.normal;
@@ -210,7 +219,7 @@ export function createGame(rng = Math.random) {
         const dx = Math.abs(nx.x - state.boardX);
         const t = Math.max(0, GATES.passZ - nx.z) / (v * SPEED.worldScale);
         const steering = Math.abs(input.lr || 0) >= ASSIST.minInput && Math.sign(input.lr) === Math.sign(nx.x - state.boardX);
-        if (dx > 0.5 && (steering || sk.glide) && REACH(t) * 0.8 < dx) down += SPEED.brake * 0.5 * sk.brakeHelp;
+        if (dx > 0.5 && (steering || sk.glide) && REACH(t) * 0.8 < dx) down += 26 * sk.brakeHelp;
       }
       state.speed = clamp(v + (up - down) * dt, SPEED.min, SPEED.max);
     }

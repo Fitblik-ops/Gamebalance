@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.22.0';
+export const VERSION = '2.23.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -16,8 +16,8 @@ export const GATES = {
   passZ: 2.7,          // hier wordt een poortje beoordeeld
   recycleZ: 8,         // hier wordt een poortje naar achteren verplaatst
   // Afstand tussen poortjes (wereld-eenheden), korter naarmate het niveau stijgt
-  gapStart: 26,
-  gapEnd: 12,
+  gapStart: 32,
+  gapEnd: 16,
   // Hoe ver poortjes uit het midden mogen staan, breder naarmate het niveau stijgt
   ampStart: 2.6,     // ook op niveau 1 al lekker verspreid
   ampEnd: 5.0,
@@ -54,18 +54,24 @@ export const PISTE = {
   halfWidth: 6.2, // het board blijft binnen de piste
 };
 
+// Snelheidsbonus: een ingrediënt dat je met hoge snelheid pakt, levert meer op.
+// ×1 tot 40 km/u, dan oplopend tot ×2,5 bij 100 km/u. Komt bovenop de combo.
+export const SPEED_BONUS = { from: 40, to: 100, max: 2.5 };
+
 // Snelheid komt alleen uit je lijn, niet uit je niveau.
 // Rechtdoor versnel je flink (tot 100 km/u), een bocht remt flink af: hoe scherper, hoe harder.
 export const SPEED = {
   start: 30,        // km/u bij de start
   min: 18,          // langzamer gaat het niet
   max: 100,         // topsnelheid als je lang genoeg recht naar beneden gaat
-  accel: 12,        // km/u erbij per seconde rechtdoor (bij lage snelheid; vlakt af richting de top)
-  straight: 0.3,    // bochtsterkte waaronder je nog versnelt (0 = recht, 1 = volle bocht)
-  brake: 75,        // km/u eraf per seconde in een volle bocht
-  brakeFrom: 0.12,  // vanaf deze bochtsterkte rem je
-  brakePow: 1.4,    // >1: een scherpe bocht remt veel meer dan een flauwe
-  control: 48,      // ingrediënten liggen zo dat ze haalbaar zijn als je niet harder gaat dan dit
+  // Drie zones op bochtsterkte (0 = recht naar beneden, 1 = volle bocht), zoals bij echt snowboarden:
+  accel: 11,        // recht: zoveel km/u erbij per seconde (vlakt af richting de top)
+  straight: 0.15,   // tot hier volop versnellen
+  hold: 0.3,        // van straight tot hold: versnellen loopt af naar 0
+  holdEnd: 0.5,     // van hold tot holdEnd: een flauwe bocht, snelheid blijft gelijk
+  brake: 38,        // daarboven remmen, oplopend tot zoveel km/u per seconde bij een volle bocht
+  brakePow: 1.7,    // >1: een scherpe bocht remt veel meer dan een halve
+  control: 62,      // ingrediënten liggen zo dat ze haalbaar zijn als je niet harder gaat dan dit
   worldScale: 0.34, // km/u naar wereld-eenheden per seconde
 };
 
@@ -111,8 +117,8 @@ export const ASSIST = {
 export const SKILL = {
   supereasy: { help: 1.0, window: 1.5, glide: true, brakeHelp: 1 }, // leun naar de kant van het ingrediënt, de rest gaat vanzelf
   easy: { help: 0.85, window: 1.3, brakeHelp: 0.7 },
-  normal: { help: 0.6, window: 1.15, brakeHelp: 0.35 },
-  pro: { help: 0.35, window: 1.0, brakeHelp: 0 },
+  normal: { help: 0.6, window: 1.15, brakeHelp: 0.5 },
+  pro: { help: 0.35, window: 1.0, brakeHelp: 0.2 },
 };
 
 export const INPUT = {
@@ -149,9 +155,9 @@ export const SETTINGS_VERSION = 6; // 6: niveaus via hulp i.p.v. trage besturing
 // Een board met iemand erop trilt altijd een beetje; een leeg board ligt doodstil.
 export const PRESENCE = {
   windowSeconds: 1.0,      // over dit venster meten we de onrust van de sensor
-  stillThreshold: 0.09,    // standaarddeviatie (graden) waaronder het board als leeg geldt (was 0.12: te snel 'afgestapt')
+  stillThreshold: 0.05,    // standaarddeviatie (graden) waaronder het board als leeg geldt (0.12 en 0.09 waren te gevoelig)
   activeThreshold: 0.35,   // en waarboven er iemand op staat (hysterese)
-  stillSeconds: 2.0,       // zo lang stil = afgestapt (was 1,0 s)
+  stillSeconds: 3.5,       // zo lang echt stil = afgestapt (1 s en 2 s waren te snel)
   activeSeconds: 0.4,      // zo lang beweging = opgestapt
   rewindSeconds: 3,        // bij pauze zoveel seconden terug in het spel
   countdownSeconds: 3,

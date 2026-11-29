@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.23.0 – Punten op snelheid, drie snelheidszones, later 'afgestapt' (2026-11-29)
+
+- Snelheidsbonus: een ingrediënt is meer waard naarmate je harder gaat. ×1 tot 40 km/u, ×1,4 bij 55, ×1,8 bij 70, ×2,5 bij 100 km/u. Dit komt bovenop de combo. In beeld zie je '⚡×1,8' bij het ingrediënt, en boven ×1,8 een rode gloed. Geldt ook voor Om de beurt en Tegelijk.
+- Snelheid in drie zones, zoals bij echt snowboarden:
+  - Recht naar beneden: versnellen, van 30 naar 70 km/u in 4,3 s en 100 km/u na ongeveer 14 s.
+  - Een flauwe bocht (tot de helft): snelheid blijft gelijk.
+  - Steeds scherper: steeds harder remmen. Bij 70% bocht ongeveer 7 km/u per seconde, bij een volle bocht ongeveer 25 km/u per seconde.
+- De ingrediënten liggen verder uit elkaar (afstand 32 tot 16 in plaats van 26 tot 12) en zijn haalbaar tot 62 km/u (was 48). tools/reach.mjs: 100% op elk niveau.
+- Remhulp: Super easy 100%, Easy 70%, Normal 50%, Pro 20%.
+- Simulatie (spelers kijken ongeveer 1,6 s vooruit, remmen nooit bewust): thuisspeler haalt 92% op Easy, 87% op Normal en 73% op Pro. Stilstaan haalt 4% van de perfecte score.
+- Afstappen: het board moet nu 3,5 s echt stil liggen (was 2 s), met een strengere grens (0,05°). Korte haperingen in de wifi (tot 1,5 s geen data) tellen niet meer als stil.
+
 ## 2.22.0 – Snelheid speelt de hoofdrol (2026-11-29)
 
 - Snelheid komt alleen nog uit je lijn, niet meer uit je niveau. Rechtdoor versnel je flink: van 30 naar 70 km/u in ongeveer 4 s, 90 km/u na 7,5 s en 100 km/u na ongeveer 13 s. Een bocht remt flink af, en hoe scherper, hoe harder: een flauwe bocht scheelt een paar km/u per seconde, een volle bocht remt van 100 naar 18 km/u in 3 s. Het minimum is 18 km/u.
