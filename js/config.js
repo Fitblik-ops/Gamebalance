@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.12.0';
+export const VERSION = '2.13.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -53,11 +53,12 @@ export const PISTE = {
 };
 
 export const SPEED = {
-  base: 28,         // km/u in neutrale stand op niveau 1
-  baseEnd: 42,      // km/u in neutrale stand op niveau 10: hoe beter je rijdt, hoe sneller
-  fbRange: 5,       // km/u erbij of eraf bij volledig voor- of achterover (bewust klein)
+  base: 30,         // km/u recht naar beneden op niveau 1
+  baseEnd: 46,      // km/u recht naar beneden op niveau 10: hoe beter je rijdt, hoe sneller
+  carveBrake: 0.42, // een volle bocht remt tot 42% af; hoe langer de bocht, hoe meer het doorwerkt
+  fbRange: 0,       // voor/achter leunen heeft geen invloed meer op de snelheid
   fbClamp: 0.8,     // maximale invloed van voor/achter
-  response: 1.15,   // hoe snel de snelheid naar het doel gaat
+  response: 0.9,    // hoe snel de snelheid naar het doel gaat (traag: lange bochten remmen meer dan korte)
   worldScale: 0.34, // km/u naar wereld-eenheden per seconde
 };
 
@@ -74,6 +75,9 @@ export const STEER = {
 // Stuurhulp tegen wiebelen: als je stuurt en het volgende ingrediënt binnen bereik is, trekt het board
 // er een deel van de afstand naartoe. Sterk op niveau 1, zwakker naarmate je beter wordt.
 // Stilstaan krijgt geen hulp (minInput), zodat de score vaardigheid blijft meten.
+// Elke afdaling begint een paar niveaus onder het hoogste niveau van je vorige afdaling.
+export const START_LEVEL = { below: 3 };
+
 export const ASSIST = {
   start: 0.6,      // deel van de afstand dat de hulp overbrugt op niveau 1
   end: 0.15,       // en op niveau 10

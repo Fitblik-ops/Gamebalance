@@ -1,5 +1,5 @@
 // Mount Chef – opstart en schermflow. Verbindt invoer, spel, wereld, audio en koppeling.
-import { NET, PRESENCE, GAME, INPUT } from './config.js';
+import { NET, PRESENCE, GAME, INPUT, START_LEVEL } from './config.js';
 import { createPresence } from './presence.js';
 import { createTiltMenu } from './tiltmenu.js';
 import { createKitchen, pickRecipe, loadCookbook, loadDishBest, saveDishScore, dishList, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
@@ -417,7 +417,20 @@ function startRun(withCountdown = false) {
   cancelCountdown();
   prepareRun();
   // Eerste keer op dit apparaat: eerst een oefenronde.
-  const begin = needsPractice() ? goPractice : () => { game.start(); go(); };
+  const begin = needsPractice() ? goPractice : () => {
+    // Start een paar niveaus onder je hoogste niveau van de vorige afdaling.
+    const lvl = Math.max(1, (load(PEAK_KEY, 1) || 1) - START_LEVEL.below);
+    game.start(lvl);
+    refreshHud();
+    if (lvl > 1) {
+      const lc = $('levelChange');
+      lc.textContent = 'START OP NIVEAU ' + lvl;
+      lc.className = 'show up';
+      clearTimeout(levelTimer);
+      levelTimer = setTimeout(() => { lc.className = ''; }, 1800);
+    }
+    go();
+  };
   if (withCountdown) countdown(begin, () => setPhase('idle'));
   else begin();
 }
@@ -659,6 +672,7 @@ function showGateEvent(ev) {
 }
 
 const RECORD_KEY = 'mountChefRecord';
+const PEAK_KEY = 'mountChefLastPeak';
 const DAYS_KEY = 'mountChefDays';
 const dayString = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -710,6 +724,7 @@ function renderFinishDish(score) {
 
 function showFinish(ev) {
   renderFinishDish(ev.score);
+  if (ev.peak) save(PEAK_KEY, ev.peak);
   const prev = load(RECORD_KEY, null);
   const isRecord = ev.score > 0 && (!prev || ev.score > prev.score);
   if (isRecord) save(RECORD_KEY, { score: ev.score, date: new Date().toISOString().slice(0, 10) });

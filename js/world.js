@@ -379,7 +379,7 @@ export function createWorld(canvas) {
   //   board op de hielenkant, neus draait naar links.
   // - Wissel: eerst het lichaam (gewicht en schouders gaan naar de nieuwe kant), pas daarna kantelt
   //   het board naar de nieuwe kant en draait de neus mee. Zo zet een echte rider een bocht in.
-  const CARVE = { dead: 0.12, bodyRate: 6, edgeRate: 3.2, yawRate: 2.6, maxEdge: 0.38, maxYaw: 0.75, bodyLead: 0.55 };
+  const CARVE = { dead: 0.1, bodyRate: 6, edgeRate: 3.2, yawRate: 3, maxEdge: 0.42, maxYaw: 1.0, bodyLead: 0.55 };
   let bodyLean = 0, edgeSm = 0, yawSm = 0;
   function updateCarve(state, dt) {
     if (dt <= 0) return;

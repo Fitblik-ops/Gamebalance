@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.13.0 – Carven: board draait mee, bochten remmen, startniveau (2026-11-29)
+
+- Het board draait in de bocht: naar links (backside) wijst de neus schuin naar links, naar rechts (frontside) schuin naar rechts. Hoe harder je de bocht in zet, hoe schuiner het board staat en hoe verder het op de kant gaat.
+- Snelheid komt nu uit je lijn: recht naar beneden versnel je tot de topsnelheid van je niveau (30 km/u op niveau 1 tot 46 km/u op niveau 10). Harde en lange bochten remmen af, tot 42% bij een volle bocht. Voor/achter kantelen telt niet meer mee voor de snelheid.
+- Elke afdaling start 3 niveaus lager dan het hoogste niveau van je vorige afdaling (minimaal niveau 1). Bij de start zie je even "START OP NIVEAU N".
+
 ## 2.12.0 – Bochten zoals een echte snowboarder (2026-11-29)
 
 - De bocht volgt nu je stuurrichting in plaats van het zijwaartse schuiven van het board. Zolang je stuurt zit de kok in een bocht; stuur je niet (of nauwelijks), dan rijdt hij rechtdoor met een vlak board en de neus naar het dal.

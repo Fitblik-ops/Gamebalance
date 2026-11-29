@@ -73,12 +73,14 @@ export function createGame(rng = Math.random) {
     return { x: clamp(x, -GATES.ampEnd, GATES.ampEnd), gap: g };
   }
 
-  function reset() {
+  function reset(startLevel = DIFFICULTY.min) {
     Object.assign(state, {
       running: false, finished: false, score: 0, time: GAME.runSeconds, speed: SPEED.base,
       boardX: 0, roll: 0, pitch: 0, level: DIFFICULTY.min, hits: 0, perfects: 0, misses: 0,
       streak: 0, bestStreak: 0, distance: 0, practice: false, vx: 0,
     });
+    state.level = clamp(startLevel, DIFFICULTY.min, DIFFICULTY.max);
+    state.peak = state.level;
     pattern = null;
     state.gates = [];
     let z = GATES.firstZ;
@@ -89,7 +91,7 @@ export function createGame(rng = Math.random) {
     }
   }
 
-  function start() { reset(); state.running = true; }
+  function start(startLevel) { reset(startLevel); state.running = true; }
 
   // Oefenronde: vaste brede poortjes, geen tijd, eindigt na het laatste poortje.
   function startPractice() {
@@ -115,6 +117,7 @@ export function createGame(rng = Math.random) {
       state.hits++;
       if (perfect) state.perfects++;
       state.level = Math.min(DIFFICULTY.max, state.level + DIFFICULTY.upOnHit);
+      state.peak = Math.max(state.peak || 0, levelInt());
     } else {
       state.streak = 0;
       state.misses++;
@@ -150,9 +153,11 @@ export function createGame(rng = Math.random) {
     const lr = clamp(input.lr || 0, -1, 1);
     const fb = clamp(input.fb || 0, -1, 1);
 
-    // Snelheid groeit met je niveau (en zakt weer mee terug); voor/achter verschuift dat maar een beetje.
+    // Snelheid komt uit je lijn: recht naar beneden versnel je naar de topsnelheid van je niveau,
+    // een bocht remt af (harder sturen = meer remmen; een lange bocht remt langer door).
     const levelSpeed = lerp(SPEED.base, SPEED.baseEnd, progress());
-    const targetSpeed = state.practice ? PRACTICE.speed : state.easy ? levelSpeed : levelSpeed + clamp(fb, -SPEED.fbClamp, SPEED.fbClamp) * SPEED.fbRange;
+    const brake = SPEED.carveBrake * Math.min(1, Math.abs(state.carve) * 1.2);
+    const targetSpeed = state.practice ? PRACTICE.speed : levelSpeed * (1 - brake);
     state.speed += (targetSpeed - state.speed) * Math.min(1, dt * SPEED.response);
 
     let targetX = clamp(lr * STEER.range, -PISTE.halfWidth, PISTE.halfWidth);
@@ -174,7 +179,7 @@ export function createGame(rng = Math.random) {
       if (next && Math.abs(next.x - targetX) < ASSIST.radius) targetX += (next.x - targetX) * help;
     }
     // Stuurintentie voor de animatie: -1 (hard naar links) .. 1 (hard naar rechts), 0 = rechtdoor.
-    state.carve = state.easy ? clamp(state.vx / EASY.speed, -1, 1) : clamp((targetX - state.boardX) / 1.5, -1, 1);
+    state.carve = state.easy ? clamp(state.vx / EASY.speed, -1, 1) : clamp((targetX - state.boardX) / 1.0, -1, 1);
     if (state.easy) state.boardX = targetX;
     else state.boardX += (targetX - state.boardX) * Math.min(1, dt * (STEER.followBase + state.speed * STEER.followPerSpeed));
     state.roll += (-lr * STEER.rollAmount - state.roll) * Math.min(1, dt * STEER.rollResponse);
@@ -216,7 +221,7 @@ export function createGame(rng = Math.random) {
       state.finished = true;
       events.push({
         type: 'finish', score: state.score, level: levelInt(), hits: state.hits, misses: state.misses,
-        perfects: state.perfects, bestStreak: state.bestStreak,
+        perfects: state.perfects, bestStreak: state.bestStreak, peak: state.peak,
       });
     }
     return events;
