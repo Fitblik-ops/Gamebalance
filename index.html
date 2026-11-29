@@ -113,6 +113,7 @@
 <section id="settings" class="screen">
   <div class="panel settings-panel">
     <h2 id="settingsTitle">⚙ Instellingen</h2>
+    <input id="settingsName" class="name-input span-2 local-setting" maxlength="12" autocomplete="nickname" placeholder="Jouw naam" aria-label="Jouw naam">
     <div class="seg span-2 local-setting" id="controlRow">
       <button type="button" data-control="sensor">📱 SENSOR</button>
       <button type="button" data-control="keyboard">⌨ TOETSENBORD</button>
@@ -180,6 +181,7 @@
 <!-- Telefoon als controller -->
 <section id="controllerScreen" class="screen">
   <div class="panel">
+    <input id="playerName" class="name-input" maxlength="12" autocomplete="nickname" placeholder="Jouw naam" aria-label="Jouw naam">
     <div id="controllerConnectStep">
       <h1>Mount Chef</h1>
       <button class="primary wide" id="controllerConnect">START SENSOR</button>
@@ -236,10 +238,10 @@
 <!-- Tegelijk: raster met een piste per speler -->
 <section id="multiScreen" class="screen">
   <div class="mp-grid" id="mpGrid">
-    <div class="mp-cell" data-cell="0"><canvas></canvas><div class="mp-rank"></div><div class="mp-hud"><b class="mp-tag"></b><span class="mp-score">0</span><span class="mp-items"></span><span class="mp-speed"></span></div><div class="mp-toast"></div><div class="mp-off">📵</div></div>
-    <div class="mp-cell" data-cell="1"><canvas></canvas><div class="mp-rank"></div><div class="mp-hud"><b class="mp-tag"></b><span class="mp-score">0</span><span class="mp-items"></span><span class="mp-speed"></span></div><div class="mp-toast"></div><div class="mp-off">📵</div></div>
-    <div class="mp-cell" data-cell="2"><canvas></canvas><div class="mp-rank"></div><div class="mp-hud"><b class="mp-tag"></b><span class="mp-score">0</span><span class="mp-items"></span><span class="mp-speed"></span></div><div class="mp-toast"></div><div class="mp-off">📵</div></div>
-    <div class="mp-cell" data-cell="3"><canvas></canvas><div class="mp-rank"></div><div class="mp-hud"><b class="mp-tag"></b><span class="mp-score">0</span><span class="mp-items"></span><span class="mp-speed"></span></div><div class="mp-toast"></div><div class="mp-off">📵</div></div>
+    <div class="mp-cell" data-cell="0"><canvas></canvas><div class="mp-rank"></div><div class="mp-hud"><b class="mp-tag"></b><span class="mp-name"></span><span class="mp-score">0</span><span class="mp-items"></span><span class="mp-speed"></span></div><div class="mp-toast"></div><div class="mp-off">📵</div></div>
+    <div class="mp-cell" data-cell="1"><canvas></canvas><div class="mp-rank"></div><div class="mp-hud"><b class="mp-tag"></b><span class="mp-name"></span><span class="mp-score">0</span><span class="mp-items"></span><span class="mp-speed"></span></div><div class="mp-toast"></div><div class="mp-off">📵</div></div>
+    <div class="mp-cell" data-cell="2"><canvas></canvas><div class="mp-rank"></div><div class="mp-hud"><b class="mp-tag"></b><span class="mp-name"></span><span class="mp-score">0</span><span class="mp-items"></span><span class="mp-speed"></span></div><div class="mp-toast"></div><div class="mp-off">📵</div></div>
+    <div class="mp-cell" data-cell="3"><canvas></canvas><div class="mp-rank"></div><div class="mp-hud"><b class="mp-tag"></b><span class="mp-name"></span><span class="mp-score">0</span><span class="mp-items"></span><span class="mp-speed"></span></div><div class="mp-toast"></div><div class="mp-off">📵</div></div>
   </div>
   <div class="mp-time" id="mpTime">60</div>
   <div class="mp-stand" id="mpStand"></div>
@@ -285,7 +287,8 @@
       <li><span>⭐</span>Midden van de ring = perfect</li>
       <li><span>🍳</span>Alle ingrediënten = gerecht in je kookboek</li>
       <li><span>🏁</span>Race: snelste tijd, blijf tussen de blauwe lijnen</li>
-      <li><span>🪨</span>Rots geraakt = even onderuit</li>
+      <li><span>🪨</span>Rots of boompje geraakt = even onderuit</li>
+      <li><span>⛷</span>Schans: land met je board recht = extra snelheid</li>
       <li><span>💪</span>Stuur tegen een ander aan = opzij duwen</li>
       <li><span>⭕</span>Menu: houd het board schuin tot de ring vol is</li>
       <li><span>⏸</span>Van het board stappen = pauze</li>

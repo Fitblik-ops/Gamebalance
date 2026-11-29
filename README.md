@@ -14,7 +14,7 @@ Geen bouwstap: losse ES-modules die GitHub Pages direct serveert.
 | `css/style.css` | Eén stylesheet, kleuren als tokens bovenaan |
 | `js/config.js` | **Alle balanswaarden** (poortjes, moeilijkheid, snelheid, besturing) |
 | `js/game.js` | Pure spellogica kookboek, zonder DOM of 3D. Testbaar in Node |
-| `js/race.js` | Pure spellogica race (boardercross): baan, obstakels, duwen, tegenstanders |
+| `js/race.js` | Pure spellogica race (boardercross): baan, bochten, schansen, obstakels, duwen, tegenstanders |
 | `js/input.js` | Bewegingssensor, kalibratie, instellingen en toetsenbord-fallback |
 | `js/world.js` | 3D-wereld met Three.js |
 | `js/audio.js` | Geluidseffecten en muziek (Web Audio API) |

@@ -706,3 +706,9 @@ body.race-mode #raceBar { display: block; }
 .rm-map { width: 100%; height: auto; max-height: 12vh; filter: drop-shadow(0 4px 10px #0008); }
 .rm-top { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; }
 @media (max-height: 500px) { .rm-hero .cb-needs { display: none; } .rm-map { max-height: 9vh; } .rm-hero { padding: 10px 14px; gap: 6px; } .rm-hero .cb-body { gap: 4px; } }
+
+/* Naam van de speler: invullen op de telefoon, subtiel in het raster. */
+.name-input { width: 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 14px; border: 1px solid #d9f5ff55; background: #071629cc; color: #fff; font: 800 18px/1.2 inherit; text-align: center; }
+.name-input::placeholder { color: #ffffff66; }
+#controllerScreen .name-input { margin-bottom: 10px; }
+.mp-name { font-weight: 800; opacity: .85; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

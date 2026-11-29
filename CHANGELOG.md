@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.28.0 – Race: meer parcours, schansen, namen (2026-11-29)
+
+- Feedback Stephan: het was 'keihard naar beneden en rotsen ontwijken'. Nu is het een parcours.
+- De baan is veel breder (groen 7,6 m, rood 6,8 m, zwart 6 m) en heeft echte bochten: lange, ronde bochten die over de hele piste slingeren, met rechte stukken ertussen. Wie de bocht niet volgt, schuurt langs het hek en verliest veel snelheid.
+- Schansen: 4 tot 5 per baan, over de hele breedte, op rechte stukken. In de lucht stuur je niet. Land je met je board recht, dan krijg je een snelheidsboost; land je scheef, dan verlies je snelheid en wiebel je even.
+- Minder rotsen (8 tot 12 obstakels per baan), en nu ook boompjes op de piste. Vlak voor en na een schans staat nooit een obstakel.
+- Camera dichterbij en lager, en hij kijkt de bocht in. De baan vult meer van het beeld, vooral op de telefoon. De bomen naast de piste staan verder weg.
+- Geen vlaggen meer: alleen lage, rustige paaltjes buiten de lijnen, zodat ze niet op obstakels lijken. De startboog is weg (die nam het zicht weg).
+- Inhalen zonder aanraken: de contactzone is kleiner, en de computerrijders halen zelf ook netjes naast je in.
+- Namen: geef je rijder een naam (op de telefoon bij het verbinden, of in de instellingen). Je naam staat subtiel boven je rijder bij Samen, in de lobby, in het raster en in de uitslag. De computerrijders heten Pierre, Yuki en Bram.
+- Balans (tools/sim.mjs): rechtdoor blijven staan is op elke baan laatste en ruim 1,35 keer zo langzaam als een goede lijn.
+
 ## 2.27.0 – Racemode: boardercross (2026-11-29)
 
 - Nieuwe spelsoort naast het kookboek: **Race** (🏁 in het hoofdmenu). Zo snel mogelijk naar beneden over een afgezette baan. Geen punten, alleen je tijd.

@@ -1,7 +1,8 @@
 // 3D-wereld met Three.js: piste, decor, speler, poortjes, sneeuw en camera.
 // Leest alleen de spelstaat; past die nooit aan.
 import * as THREE from '../vendor/three.module.min.js';
-import { GATES, SPEED } from './config.js';
+import { GATES, SPEED, RACE } from './config.js';
+const RACE_JUMP_H = RACE.jumpHeight;
 
 // Kleurcorrectie (iets meer verzadiging en contrast) in de shaders zelf, in plaats van een CSS-filter
 // op het canvas. Zo'n filter kost op tv's elke frame een extra bewerking van het hele scherm; dit
@@ -97,7 +98,7 @@ export function createWorld(canvas, opts = {}) {
   const powderTex = snowTexture(false); powderTex.repeat.set(8, 40);
   M.snow.map = pisteTex; M.snow.color.set(0xffffff);
   // Piste: geprepareerde sneeuw in het midden, iets blauwere poedersneeuw ernaast.
-  const snow = new THREE.Mesh(new THREE.PlaneGeometry(14.6, 190, 1, 1), M.snow);
+  const snow = new THREE.Mesh(new THREE.PlaneGeometry(15.4, 190, 1, 1), M.snow); // iets onder het terrein door: geen naad als de pisteranden weg zijn (race)
   snow.rotation.x = -Math.PI / 2;
   snow.position.set(0, -0.05, -58);
   snow.receiveShadow = true;
@@ -163,8 +164,9 @@ export function createWorld(canvas, opts = {}) {
       const z = pos.getZ(i) - 95;
       const n = fbm(lx * 0.045 + (side > 0 ? 40 : 0), z * 0.035);
       const ridge = 1 - Math.abs(fbm(lx * 0.03 + 7, z * 0.022 + (side > 0 ? 13 : 0)) * 2 - 1);
-      let h = smooth(4, 45, lx) * (6 + n * 26 + ridge * ridge * 22);
-      h += smooth(0.5, 3, lx) * (vnoise(lx * 0.5, z * 0.5) - 0.5) * 0.6; // golvende poedersneeuw
+      // De eerste ~4 m naast de piste is vlak: daar kan de racebaan doorheen slingeren.
+      let h = smooth(6, 45, lx) * (6 + n * 26 + ridge * ridge * 22);
+      h += smooth(4, 7, lx) * (vnoise(lx * 0.5, z * 0.5) - 0.5) * 0.6; // golvende poedersneeuw
       pos.setY(i, h);
     }
     geo.computeVertexNormals();
@@ -224,12 +226,14 @@ export function createWorld(canvas, opts = {}) {
     scene.add(far);
   }
 
-  // Pisteranden
+  // Pisteranden (niet in de race: daar is de afgezette baan de piste)
+  const pisteEdges = [];
   for (const side of [-1, 1]) {
     const edge = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 180), M.edge);
     edge.position.set(side * 7.3, 0.08, -58); scene.add(edge);
     const blue = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.18, 180), M.blueEdge);
     blue.position.set(side * 7.08, 0.04, -58); scene.add(blue);
+    pisteEdges.push(edge, blue);
   }
 
   // Groeven in de piste: periodiek, zodat ze naadloos mee kunnen schuiven.
@@ -274,6 +278,7 @@ export function createWorld(canvas, opts = {}) {
         const cap = new THREE.Mesh(tierSnowGeo[k], M.treeSnow); cap.position.set(0, 1.42 + k * 0.5, 0.015); tree.add(cap);
       }
       tree.position.set(side * (8.1 + (i % 4) * 0.75 + ((i * 7) % 3) * 0.4), 0, z);
+      tree.userData.baseX = tree.position.x;
       tree.rotation.y = (i % 5) * 0.16;
       tree.scale.setScalar(0.85 + ((i * 13 + (side > 0 ? 5 : 0)) % 7) * 0.09);
       tree.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -353,7 +358,23 @@ export function createWorld(canvas, opts = {}) {
   // Geesten: doorzichtige kopieën van de kok, voor 'Om de beurt' (de afdalingen van de spelers vóór jou).
   const ghostMeshes = [];
   // solid: een echte tegenstander in de race (niet doorzichtig, met een gekleurd jasje).
-  function makeGhost(color, label, solid) {
+  // Naambordje boven een rijder: klein en half doorzichtig, met een stip in de kleur van de speler.
+  function nameTag(color, name) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+    const x = c.getContext('2d');
+    x.font = 'bold 34px sans-serif';
+    const w = Math.min(248, x.measureText(name).width + 56);
+    const left = (256 - w) / 2;
+    x.fillStyle = 'rgba(8,24,40,0.62)';
+    x.beginPath(); x.roundRect ? x.roundRect(left, 8, w, 48, 24) : x.rect(left, 8, w, 48); x.fill();
+    x.fillStyle = '#' + new THREE.Color(color).getHexString(); x.beginPath(); x.arc(left + 24, 32, 9, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(name, left + 42, 34, w - 50);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, opacity: 0.9 }));
+    tag.scale.set(1.6, 0.4, 1); tag.position.y = 2.75;
+    return tag;
+  }
+  function makeGhost(color, label, solid, name) {
     const g = board.clone(true);
     if (solid) {
       const coat = new THREE.MeshStandardMaterial({ color, roughness: 0.55 });
@@ -362,28 +383,32 @@ export function createWorld(canvas, opts = {}) {
       const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.42, depthWrite: false });
       g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = false; } });
     }
-    const c = document.createElement('canvas'); c.width = c.height = 64;
-    const x = c.getContext('2d');
-    x.fillStyle = '#' + new THREE.Color(color).getHexString(); x.beginPath(); x.arc(32, 32, 28, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#fff'; x.font = 'bold 38px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label, 32, 34);
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
-    tag.scale.set(0.7, 0.7, 1); tag.position.y = 3.1;
-    g.add(tag);
-    g.userData.key = color + label + (solid ? 's' : '');
+    if (name) g.add(nameTag(color, name));
+    else {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const x = c.getContext('2d');
+      x.fillStyle = '#' + new THREE.Color(color).getHexString(); x.beginPath(); x.arc(32, 32, 28, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#fff'; x.font = 'bold 38px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label, 32, 34);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+      tag.scale.set(0.7, 0.7, 1); tag.position.y = 3.1;
+      g.add(tag);
+    }
+    g.userData.key = ghostKey(color, label, solid, name);
     g.userData.fall = 0;
     scene.add(g);
     return g;
   }
+  const ghostKey = (color, label, solid, name) => color + label + (solid ? 's' : '') + (name || '');
   function updateGhosts(list, dt = 0) {
     list.forEach((gh, i) => {
       let mesh = ghostMeshes[i];
-      if (!mesh || mesh.userData.key !== gh.color + gh.label + (gh.solid ? 's' : '')) {
+      if (!mesh || mesh.userData.key !== ghostKey(gh.color, gh.label, gh.solid, gh.name)) {
         if (mesh) scene.remove(mesh);
-        mesh = ghostMeshes[i] = makeGhost(gh.color, gh.label, gh.solid);
+        mesh = ghostMeshes[i] = makeGhost(gh.color, gh.label, gh.solid, gh.name);
       }
       mesh.visible = gh.z < 10 && gh.z > -120;
-      mesh.position.set(gh.x, boardLift, gh.z);
+      mesh.position.set(gh.x, boardLift + (gh.y || 0), gh.z);
       mesh.rotation.order = 'YXZ';
       // Onderuit: de rijder ligt even op zijn zij.
       const u = mesh.userData;
@@ -621,6 +646,8 @@ export function createWorld(canvas, opts = {}) {
     pGeo.attributes.psize.needsUpdate = true;
   }
 
+  // Hoogte boven de sneeuw tijdens een sprong (een boog).
+  const airHeight = r => (r.air > 0 ? RACE_JUMP_H * 4 * (r.airT / r.air) * (1 - r.airT / r.air) : 0);
   // ---------- Race: afgezette baan met blauwe lijnen, paaltjes, vlaggen, obstakels, start en finish ----------
   // De baan staat vast op de berg; alles schuift mee met je afgelegde afstand (zoals het decor).
   let race = null;
@@ -668,34 +695,60 @@ export function createWorld(canvas, opts = {}) {
     const lane = raceStrip(0xb9def5, 0.22, 0.006);
     const lines = [raceStrip(0x1667d6, 0.9, 0.012), raceStrip(0x1667d6, 0.9, 0.012)];
     group.add(lane.mesh, lines[0].mesh, lines[1].mesh);
-    const poleGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.0, 6); poleGeo.translate(0, 0.5, 0);
-    const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }), POLES * 2);
-    poles.castShadow = !lite;
+    // Lage, dunne paaltjes ruim buiten de lijn: ze tonen de rand, maar lijken niet op een obstakel.
+    const poleGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.42, 5); poleGeo.translate(0, 0.21, 0);
+    const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshStandardMaterial({ color: 0x7fa6c4, roughness: 0.7 }), POLES * 2);
     poles.frustumCulled = false;
     group.add(poles);
-    const flagGeo = new THREE.PlaneGeometry(0.7, 0.42); flagGeo.translate(0.35, 0.78, 0);
-    const flags = new THREE.InstancedMesh(flagGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, side: THREE.DoubleSide }), POLES * 2);
-    flags.frustumCulled = false;
-    group.add(flags);
+    // Obstakels: een rots of een boompje midden op de baan (geen pistevlag: die lijkt er te veel op).
     const rockGeo = new THREE.DodecahedronGeometry(0.5, 0);
     const capGeo = new THREE.SphereGeometry(0.42, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
     const rockM = new THREE.MeshStandardMaterial({ color: 0x5b6470, roughness: 0.95, flatShading: true });
-    const stripeM = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.6 });
-    const rocks = [];
-    for (let i = 0; i < OBST_POOL; i++) {
+    const makeRock = i => {
       const r = new THREE.Group();
-      const rock = new THREE.Mesh(rockGeo, rockM); rock.scale.set(1, 0.75, 0.9); rock.position.y = 0.3; rock.rotation.y = i * 1.3; r.add(rock);
-      const cap = new THREE.Mesh(capGeo, M.treeSnow); cap.position.y = 0.5; cap.scale.set(1, 0.45, 1); r.add(cap);
-      // Oranje markering ervoor: van ver te zien.
-      const mark = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.08), stripeM); mark.position.set(0, 0.1, 0.48); r.add(mark);
-      r.traverse(o => { if (o.isMesh) o.castShadow = !lite; });
-      r.visible = false;
-      group.add(r); rocks.push(r);
+      const rock = new THREE.Mesh(rockGeo, rockM); rock.scale.set(1.1, 0.8, 1); rock.position.y = 0.3; rock.rotation.y = i * 1.3; r.add(rock);
+      const cap = new THREE.Mesh(capGeo, M.treeSnow); cap.position.y = 0.52; cap.scale.set(1.05, 0.45, 1.05); r.add(cap);
+      return r;
+    };
+    const makeTree = () => {
+      const t = new THREE.Group();
+      const trunk = new THREE.Mesh(trunkGeo, M.trunk); trunk.position.y = 0.55; t.add(trunk);
+      for (let k = 0; k < 3; k++) {
+        const cone = new THREE.Mesh(tierGeo[k], M.leaves[k % 3]); cone.position.y = 1.0 + k * 0.5; t.add(cone);
+        const cap = new THREE.Mesh(tierSnowGeo[k], M.treeSnow); cap.position.set(0, 1.42 + k * 0.5, 0.015); t.add(cap);
+      }
+      t.scale.setScalar(0.75);
+      return t;
+    };
+    const pool = { rock: [], tree: [] };
+    for (let i = 0; i < OBST_POOL; i++) {
+      for (const [type, make] of [['rock', makeRock], ['tree', makeTree]]) {
+        const m = make(i);
+        m.traverse(o => { if (o.isMesh) o.castShadow = !lite; });
+        m.visible = false;
+        group.add(m); pool[type].push(m);
+      }
+    }
+    // Schans: een sneeuwwig over de hele breedte, met een blauwe rand bovenop (de afzet).
+    const W = course.halfWidth * 2 + 0.4, L = 3.2, H = 0.7;
+    const jg = new THREE.BufferGeometry();
+    const v = [-W / 2, 0, 0, W / 2, 0, 0, -W / 2, H, -0.01, W / 2, H, -0.01, -W / 2, 0, L, W / 2, 0, L,
+      -W / 2, 0, -0.35, W / 2, 0, -0.35];
+    jg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    jg.setIndex([4, 5, 2, 5, 3, 2, 2, 3, 6, 3, 7, 6, 0, 2, 4, 1, 5, 3]);
+    jg.computeVertexNormals();
+    const jumpM = new THREE.MeshStandardMaterial({ color: 0xf2f8fc, roughness: 0.9, side: THREE.DoubleSide });
+    const lipM = new THREE.MeshBasicMaterial({ color: 0x1667d6 });
+    const jumpsM = [];
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Group();
+      const m = new THREE.Mesh(jg, jumpM); m.receiveShadow = true; m.castShadow = !lite; g.add(m);
+      const lip = new THREE.Mesh(new THREE.BoxGeometry(W, 0.06, 0.12), lipM); lip.position.set(0, H + 0.02, 0.04); g.add(lip);
+      g.visible = false; group.add(g); jumpsM.push(g);
     }
     const w = course.halfWidth * 2 + 0.6;
     const finish = makeArch(w, '🏁  FINISH  🏁', '#e11d48', '#fff');
-    race = { course, group, lane, lines, poles, flags, rocks, arches: [finish], finish, tmp: new THREE.Object3D(),
-      cOrange: new THREE.Color(0xff7a1a), cBlue: new THREE.Color(0x1667d6), cFlag: new THREE.Color(course.def.color || '#ef4444') };
+    race = { course, group, lane, lines, poles, pool, jumpsM, arches: [finish], finish, tmp: new THREE.Object3D() };
     return race;
   }
   function updateRace(state) {
@@ -720,39 +773,37 @@ export function createWorld(canvas, opts = {}) {
       set(race.lines[1], c + hw - 0.09, c + hw + 0.09);
     }
     for (const st of [race.lane, ...race.lines]) st.geo.attributes.position.needsUpdate = true;
-    // Paaltjes (oranje/blauw) en om de vier een vlag in de kleur van de baan.
+    // Paaltjes: laag en rustig, een halve meter buiten de lijn.
     const first = Math.floor((d - 12) / POLE_GAP);
     const t = race.tmp;
-    let nf = 0;
     for (let k = 0; k < POLES; k++) {
-      const idx = first + k, D = idx * POLE_GAP;
+      const D = (first + k) * POLE_GAP;
       const c = course.cx(D), z = zAt(D);
       for (const s of [-1, 1]) {
-        const n = k * 2 + (s > 0 ? 1 : 0);
-        t.position.set(c + s * (hw + 0.25), 0, z); t.rotation.set(0, 0, 0); t.scale.set(1, 1, 1); t.updateMatrix();
-        race.poles.setMatrixAt(n, t.matrix);
-        race.poles.setColorAt(n, (idx & 1) ? race.cOrange : race.cBlue);
-        if (idx % 4 === 0) {
-          t.rotation.set(0, s > 0 ? Math.PI : 0, 0); t.updateMatrix();
-          race.flags.setMatrixAt(nf, t.matrix);
-          race.flags.setColorAt(nf, race.cFlag);
-          nf++;
-        }
+        t.position.set(c + s * (hw + 0.5), 0, z); t.updateMatrix();
+        race.poles.setMatrixAt(k * 2 + (s > 0 ? 1 : 0), t.matrix);
       }
     }
-    race.flags.count = nf;
-    race.poles.instanceMatrix.needsUpdate = true; race.poles.instanceColor.needsUpdate = true;
-    race.flags.instanceMatrix.needsUpdate = true; if (race.flags.instanceColor) race.flags.instanceColor.needsUpdate = true;
-    // Obstakels in beeld.
-    let r = 0;
+    race.poles.instanceMatrix.needsUpdate = true;
+    // Obstakels en schansen in beeld.
+    const used = { rock: 0, tree: 0 };
     for (const o of course.obstacles) {
-      if (r >= race.rocks.length) break;
       const z = zAt(o.d);
       if (z > 12 || z < -135) continue;
-      const m = race.rocks[r++];
+      const list = race.pool[o.type || 'rock'];
+      if (used[o.type || 'rock'] >= list.length) continue;
+      const m = list[used[o.type || 'rock']++];
       m.visible = true; m.position.set(o.x, 0, z);
     }
-    for (; r < race.rocks.length; r++) race.rocks[r].visible = false;
+    for (const type of ['rock', 'tree']) for (let i = used[type]; i < race.pool[type].length; i++) race.pool[type][i].visible = false;
+    let nj = 0;
+    for (const j of course.jumps) {
+      const z = zAt(j.d);
+      if (z > 16 || z < -140 || nj >= race.jumpsM.length) continue;
+      const m = race.jumpsM[nj++];
+      m.visible = true; m.position.set(course.cx(j.d), 0, z);
+    }
+    for (; nj < race.jumpsM.length; nj++) race.jumpsM[nj].visible = false;
     // Finishboog (een startboog zou bij de start precies in beeld hangen).
     const fz = zAt(course.length);
     race.finish.visible = fz < 14 && fz > -150;
@@ -809,11 +860,14 @@ export function createWorld(canvas, opts = {}) {
 
     // Decor schuift mee met de afgelegde afstand.
     const d = state.distance;
-    for (const t of trees) t.position.z = wrap(t.userData.baseZ + d, 12 - TREE_SPAN, 12);
-    for (const m of stakes) m.position.z = wrap(m.userData.baseZ + d, 12 - STAKES * STAKE_GAP, 12);
+    // Race: de baan slingert over het hele dal, dus de bomen staan verder weg en de pistemarkering is weg.
+    const inRace = !!state.course;
+    for (const t of trees) { t.position.z = wrap(t.userData.baseZ + d, 12 - TREE_SPAN, 12); t.position.x = t.userData.baseX + (inRace ? Math.sign(t.userData.baseX) * 5 : 0); }
+    for (const m of stakes) { m.position.z = wrap(m.userData.baseZ + d, 12 - STAKES * STAKE_GAP, 12); m.visible = !inRace; }
+    for (const e of pisteEdges) e.visible = !inRace;
     grooves.position.z = d % GROOVE_PERIOD;
 
-    board.position.set(state.boardX, boardLift, 3);
+    board.position.set(state.boardX, boardLift + airHeight(state), 3);
     shadowBlob.position.set(state.boardX, 0.01, 3);
     shadowBlob.rotation.z = yawSm;
     updateCarve(state, dt);
@@ -836,18 +890,24 @@ export function createWorld(canvas, opts = {}) {
     // Snelheid voel je: breder beeld naarmate je harder gaat, en boven 70 km/u een licht trillende camera.
     // Het trillen is een vloeiende golf (6 à 9 per seconde), geen willekeurige sprong per frame: dat laatste
     // zag eruit als haperend beeld, zeker op een tv.
-    const targetFov = state.running ? Math.min(84, 62 + Math.max(0, state.speed - 30) * 0.3) : 62;
+    // Race: dichter op de baan (lager, dichterbij, smaller beeld), zodat de baan het beeld vult, ook op een telefoon.
+    const rc = !!state.course;
+    const baseFov = rc ? 54 : 62;
+    const targetFov = state.running ? Math.min(rc ? 70 : 84, baseFov + Math.max(0, state.speed - 30) * (rc ? 0.22 : 0.3)) : baseFov;
     camera.fov += (targetFov - camera.fov) * k(0.04);
     camera.updateProjectionMatrix();
     // In de race slingert de baan over de hele piste: dan volgt de camera je verder.
-    const follow = state.course ? 0.55 : 0.30;
+    const follow = state.course ? 0.85 : 0.30;
     camera.position.x += (state.boardX * follow - camera.position.x) * k(0.045);
-    camera.position.y += (6.2 - camera.position.y) * k(0.035);
+    camera.position.y += ((rc ? 4.3 : 6.2) - camera.position.y) * k(0.035);
+    camera.position.z += ((rc ? 8.6 : 11) - camera.position.z) * k(0.05);
     const shake = state.running ? Math.max(0, (state.speed - 70) / 30) * 0.03 : 0;
     const sy = Math.sin(now * 0.041) * 0.6 + Math.sin(now * 0.057 + 1.3) * 0.4;
     const sx = Math.sin(now * 0.037 + 0.7) * 0.6 + Math.sin(now * 0.053) * 0.4;
     camera.position.y += sy * shake * 0.5;
-    camera.lookAt(state.boardX * (state.course ? 0.5 : 0.25) + sx * shake * 0.5, 1, -16);
+    // Race: kijk mee de bocht in (half naar jezelf, half naar waar de baan over 20 m is).
+    const lookX = rc ? state.boardX * 0.5 + state.course.cx(state.distance + 20) * 0.5 : state.boardX * 0.25;
+    camera.lookAt(lookX + sx * shake * 0.5, rc ? 0.6 : 1, rc ? -14 : -16);
     renderer.render(scene, camera);
   }
 

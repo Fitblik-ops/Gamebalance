@@ -1,12 +1,12 @@
 // Mount Chef – opstart en schermflow. Verbindt invoer, spel, wereld, audio en koppeling.
 import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS, AFTER_RUN, PLAYERS, RACE } from './config.js';
-import { createRace, buildCourse, courseById, formatTime } from './race.js';
+import { createRace, buildCourse, courseById, formatTime, airHeight } from './race.js';
 import { createPresence } from './presence.js';
 import { createRingMenu } from './ringmenu.js';
 import { createKitchen, loadCookbook, loadDishBest, saveDishScore, dishList, nextDish, saveLastDish, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
-import { load, save } from './storage.js';
+import { load, loadRaw, save } from './storage.js';
 import { createGame, multiplierFor, seededRng } from './game.js';
-import { createMulti } from './multi.js';
+import { createMulti, cleanName } from './multi.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { makeCode, host, join } from './net.js';
@@ -203,6 +203,7 @@ const multi = createMulti({
   loadWorld: () => worldReady,
   recipe: () => nextDish(),
   raceCourse: () => raceCourse,
+  p1Name: () => (role === 'tv' ? tvP1Name : myName()),
   setRaceCourse: c => { raceCourse = c; rmId = c.id; },
   p1Level: () => currentLevel(),
   p1Tilt: () => remoteTilt,
@@ -215,6 +216,26 @@ const multi = createMulti({
   // Scant er een tweede telefoon terwijl je in het menu staat, dan gaat de tv naar 'Tegelijk'.
   onJoin: () => { if (phase === 'idle' && ['tvReady', 'together', 'cookbook'].includes(activeScreen()) && (tvHandsfreeReady || localGame)) multi.openLobby(); },
 });
+
+// ---------- Naam van de speler ----------
+// Per telefoon bewaard; zichtbaar boven je rijder bij Samen, in de lobby en in de uitslag.
+const NAME_KEY = 'mountChefName';
+// In het geheugen bijhouden: twee tabbladen delen dezelfde opslag maar elk heeft een eigen rijder.
+let ownName = cleanName(loadRaw(NAME_KEY, ''));
+const myName = () => ownName;
+let tvP1Name = '';
+function setMyName(v) {
+  const n = cleanName(v);
+  ownName = n;
+  save(NAME_KEY, n);
+  for (const id of ['playerName', 'settingsName']) if ($(id).value !== n && document.activeElement !== $(id)) $(id).value = n;
+  if (role === 'controller' || localPeer) link?.send({ type: 'name', name: n });
+}
+for (const id of ['playerName', 'settingsName']) {
+  $(id).value = myName();
+  $(id).addEventListener('input', e => setMyName(e.target.value));
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+}
 
 // ---------- 3D-wereld laden (los, zodat menu's ook werken zonder WebGL) ----------
 let worldModule = null;
@@ -354,6 +375,7 @@ function controllerReady() {
   link?.send({ type: 'rangeDone', ok: true, standard: true });
   link?.send({ type: 'level', level: currentLevel() });
   link?.send({ type: 'easy', on: superEasy() });
+  link?.send({ type: 'name', name: myName() });
   enterLocalPeer();
 }
 
@@ -715,6 +737,8 @@ function onRaceEvent(ev) {
   else if (ev.type === 'push') { raceToast('💪', 'good'); audio.tone(220, 0.12, 'square', 0.05); }
   else if (ev.type === 'pushed') { raceToast('↔', 'bad'); audio.tone(160, 0.14, 'square', 0.05); }
   else if (ev.type === 'wall') audio.tone(120, 0.08, 'sawtooth', 0.03);
+  else if (ev.type === 'jump') audio.tone(520, 0.15, 'triangle', 0.04);
+  else if (ev.type === 'land') { raceToast(ev.clean ? '🛬 STRAK' : '🛬', ev.clean ? 'good' : 'bad'); audio.tone(ev.clean ? 760 : 180, 0.12, 'triangle', 0.05); }
 }
 
 const RACE_BEST_KEY = 'mountChefRaceBest';
@@ -1432,6 +1456,7 @@ function onTvData(d) {
     case 'pause': if (phase === 'countdown') cancelCountdown(); else pauseRun(false); break;
     case 'resume': resumeRun(true); break;
     case 'music': audio.setMusic(!!d.enabled); break;
+    case 'name': tvP1Name = cleanName(d.name); break;
     case 'easy': save(EASY_KEY, !!d.on); break;
     case 'level': if (LEVEL_NAME[d.level]) tvLevel = d.level; break;
     case 'sound': audio.setSound(!!d.enabled); break;
@@ -1586,7 +1611,8 @@ function courseMap(c) {
   const X = d => (8 + d * sx).toFixed(1), Y = x => (H / 2 + x * sy).toFixed(1);
   const line = [];
   for (let d = 0; d <= course.length; d += 8) line.push(X(d) + ',' + Y(course.cx(d)));
-  const rocks = course.obstacles.map(o => `<circle cx="${X(o.d)}" cy="${Y(o.x)}" r="2.4"/>`).join('');
+  const rocks = course.obstacles.map(o => `<circle cx="${X(o.d)}" cy="${Y(o.x)}" r="2.4" fill="${o.type === 'tree' ? '#1f6b52' : '#4b5563'}"/>`).join('')
+    + course.jumps.map(j => `<line x1="${X(j.d)}" x2="${X(j.d)}" y1="${Y(course.cx(j.d) - course.halfWidth)}" y2="${Y(course.cx(j.d) + course.halfWidth)}" stroke="#1667d6" stroke-width="2.5"/>`).join('');
   const fx = X(course.length), fy = Y(course.cx(course.length));
   return `<svg class="rm-map" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${line.join(' ')}" fill="none" stroke="#e8f4fb" stroke-width="${(course.halfWidth * 2 * sy).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/><polyline points="${line.join(' ')}" fill="none" stroke="${c.color}" stroke-width="2" stroke-linejoin="round" opacity=".8"/><g fill="#4b5563">${rocks}</g><text x="${fx}" y="${fy}" font-size="16" text-anchor="middle" dominant-baseline="middle">🏁</text></svg>`;
 }
@@ -1608,7 +1634,7 @@ function renderRaceMenu() {
   const hero = $('rmHero');
   hero.className = 'cb-hero rm-hero' + (b ? ' cooked' : ' next');
   hero.style.setProperty('--cc', c.color);
-  hero.innerHTML = `<div class="cb-body"><div class="rm-top"><h3 class="cb-title">${c.icon} ${c.name}</h3><div class="cb-needs"><span>📏 ${Math.round(course.length)} m</span><span>🪨 ${course.obstacles.length}</span><span>↔ ${c.slope < 0.15 ? 'flauw' : c.slope < 0.2 ? 'bochtig' : 'scherp'}</span></div></div>${courseMap(c)}${stat}</div>`;
+  hero.innerHTML = `<div class="cb-body"><div class="rm-top"><h3 class="cb-title">${c.icon} ${c.name}</h3><div class="cb-needs"><span>📏 ${Math.round(course.length)} m</span><span>🪨 ${course.obstacles.length}</span><span>⛷ ${course.jumps.length}</span><span>↔ ${c.slope < 0.15 ? 'flauw' : c.slope < 0.2 ? 'bochtig' : 'scherp'}</span></div></div>${courseMap(c)}${stat}</div>`;
 }
 function playCourse(c) {
   rmId = c.id;
@@ -1794,7 +1820,7 @@ function frame(now) {
     const ghosts = ghostList();
     renderGhostBoard(ghosts, now);
     // Race: de tegenstanders van de computer rijden als echte (gekleurde) rijders mee.
-    for (const r of game.state.riders || []) ghosts.push({ x: r.boardX, z: 3 - (r.distance - game.state.distance), edge: r.edge, down: r.down > 0, color: r.color, label: r.label, solid: true });
+    for (const r of game.state.riders || []) ghosts.push({ x: r.boardX, z: 3 - (r.distance - game.state.distance), y: airHeight(r), edge: r.edge, down: r.down > 0, color: r.color, label: r.label, name: r.name, solid: true });
     world.render(game.state, dt, now, emojiFor, ghosts);
   }
   multi.frame(dt, now);

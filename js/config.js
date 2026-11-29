@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.27.0';
+export const VERSION = '2.28.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -202,32 +202,43 @@ export const PLAYERS = {
 // Elke baan ligt vast (vast zaadje), zodat je eigen record iets betekent.
 export const RACE = {
   courses: [
-    // slope = steilste zijwaartse helling van de baan (zijwaarts per meter vooruit): hoe scherp de bochten zijn.
-    // obstacleGap = gemiddelde afstand tussen obstakels; pairs = kans op twee obstakels naast elkaar.
+    // halfWidth = halve breedte van de baan. slope = hoe scherp de bochten zijn (zijwaarts per meter vooruit).
+    // obstacleGap = gemiddelde afstand tussen obstakels (rots of boompje); jumpGap = afstand tussen schansen.
     // cpu = topsnelheid (km/u) van de drie tegenstanders bij Pro; op makkelijkere niveaus rijden ze langzamer.
-    { id: 'groen', name: 'Groene baan', icon: '🟢', color: '#3ecf6e', seed: 1101, length: 1300, halfWidth: 2.7, slope: 0.13, obstacleGap: 95, pairs: 0, cpu: [66, 74, 82] },
-    { id: 'rood', name: 'Rode baan', icon: '🔴', color: '#ef4444', seed: 2202, length: 1450, halfWidth: 2.35, slope: 0.18, obstacleGap: 62, pairs: 0.15, cpu: [72, 80, 88] },
-    { id: 'zwart', name: 'Zwarte baan', icon: '⚫', color: '#1f2937', seed: 3303, length: 1600, halfWidth: 2.15, slope: 0.21, obstacleGap: 55, pairs: 0.2, cpu: [78, 86, 94] },
+    { id: 'groen', name: 'Groene baan', icon: '🟢', color: '#3ecf6e', seed: 1101, length: 1300, halfWidth: 3.8, slope: 0.2, obstacleGap: 150, jumpGap: 330, cpu: [62, 70, 78] },
+    { id: 'rood', name: 'Rode baan', icon: '🔴', color: '#ef4444', seed: 2202, length: 1350, halfWidth: 3.4, slope: 0.27, obstacleGap: 115, jumpGap: 260, cpu: [66, 74, 82] },
+    { id: 'zwart', name: 'Zwarte baan', icon: '⚫', color: '#1f2937', seed: 3303, length: 1400, halfWidth: 3.0, slope: 0.33, obstacleGap: 90, jumpGap: 220, cpu: [70, 78, 86] },
   ],
-  startStraight: 70,   // recht stuk na de start
-  finishStraight: 90,  // recht stuk voor de finish
-  segMin: 30, segMax: 62, // lengte van een stuk baan tussen twee bochtpunten
-  pisteEdge: 6.4,      // de baan blijft binnen de piste
+  startStraight: 60,   // recht stuk na de start
+  finishStraight: 80,  // recht stuk voor de finish
+  // Bochten: de baan zwaait van de ene kant van de berg naar de andere, met een recht stuk ertussen.
+  bendMin: 0.6,        // een bocht gaat minstens tot dit deel van de ruimte opzij
+  straightMin: 25, straightMax: 70, // rechte stukken tussen de bochten
+  pisteEdge: 11.0,     // de buitenkant van de baan blijft binnen het vlakke deel van het dal
   riderHalf: 0.3,      // halve breedte van een rijder
   obstacleRadius: 0.45,
+  treeShare: 0.5,      // dit deel van de obstakels is een boompje, de rest een rots
   crashSeconds: 1.4,   // zo lang lig je na een botsing met een obstakel
   crashKeep: 0.3,      // dit deel van je snelheid houd je over
-  wallBrake: 32,       // km/u per seconde remmen zolang je langs het hek schuurt
-  wallImpact: 2.2,     // extra snelheidsverlies per eenheid zijwaartse botssnelheid
-  contactWidth: 0.72,  // zo dicht naast elkaar = contact
-  contactLength: 1.5,  // en zo dicht achter elkaar
+  // Schans: hele breedte van de baan. In de lucht stuur je niet; land je recht, dan krijg je snelheid erbij.
+  jumpAir: 0.55,       // seconden in de lucht bij lage snelheid
+  jumpAirPerKmh: 0.006, // en zoveel extra per km/u
+  jumpHeight: 1.3,
+  cleanLanding: 0.35,  // board minder schuin dan dit bij de landing = strak geland
+  landBoost: 8,        // km/u erbij bij een strakke landing
+  landKeep: 0.82,      // deel van je snelheid na een scheve landing
+  wallBrake: 50,       // km/u per seconde remmen zolang je langs het hek schuurt
+  wallImpact: 3.5,     // extra snelheidsverlies per eenheid zijwaartse botssnelheid
+  contactWidth: 0.58,  // zo dicht naast elkaar = contact (twee boards naast elkaar raken net)
+  contactLength: 1.1,  // en zo dicht achter elkaar
   push: 4.2,           // zijwaartse duw die je krijgt
   pushLoss: 7,         // km/u verlies voor wie geduwd wordt
   pusherLoss: 2,       // en voor wie duwt
   wobbleSeconds: 0.4,  // na een duw zo lang niet sturen
-  lanes: [-1.5, -0.5, 0.5, 1.5], // startposities naast elkaar
+  lanes: [-2.4, -0.8, 0.8, 2.4], // startposities naast elkaar
   // Tegenstanders per niveau: deel van hun topsnelheid, en de kans dat ze een obstakel te laat zien.
   cpuSkill: { supereasy: [0.75, 0.3], easy: [0.85, 0.2], normal: [0.93, 0.12], pro: [1.0, 0.06] },
   cpuColors: [0xff8a3d, 0xa78bfa, 0x94a3b8],
+  cpuNames: ['Pierre', 'Yuki', 'Bram'], // tegenstanders van de computer
   maxSeconds: 240,     // daarna stopt de race hoe dan ook
 };

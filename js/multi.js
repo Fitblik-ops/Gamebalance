@@ -14,10 +14,12 @@
 // hetzelfde aan zijn kant. Daardoor kan een duw tussen telefoons ~0,1 s verschoven aankomen.
 import { createGame, seededRng } from './game.js';
 import { createKitchen, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
-import { createRace, courseById, resolveContact, ahead, formatTime } from './race.js';
+import { createRace, courseById, resolveContact, ahead, formatTime, airHeight } from './race.js';
 import { PLAYERS, NET, PRESENCE, SPEED, GAME, RACE } from './config.js';
 
 const LEVELS = ['supereasy', 'easy', 'normal', 'pro'];
+// Naam van een speler: kort en zonder HTML-tekens (hij komt in de lobby, de uitslag en boven de rijder).
+export const cleanName = n => String(n || '').replace(/[<>&"'`]/g, '').trim().slice(0, 12);
 
 export function createMulti(d) {
   const { $, getLink, loadWorld, audio, emojiFor, show, activeScreen } = d;
@@ -73,6 +75,7 @@ export function createMulti(d) {
       case 'tilt': p.tilt = { lr: Number(m.lr) || 0, fb: Number(m.fb) || 0 }; p.tiltAt = performance.now(); break;
       case 'sensor': case 'calibrated': case 'rangeDone': if (!p.ready) { p.ready = true; renderLobby(); } break;
       case 'level': if (LEVELS.includes(m.level)) p.level = m.level; break;
+      case 'name': p.name = cleanName(m.name); renderLobby(); break;
       case 'disconnect': link()?.dropExtra(ev.slot); break;
       case 'snap':
         // Host: momentopname van een gast verwerken en doorgeven aan de andere gasten.
@@ -119,7 +122,15 @@ export function createMulti(d) {
     link()?.sendTo(1, { type: 'player', slot: 1, color: color(1) });
   }
   // Zonder tv: de host vertelt de gasten wie er in de lobby staan (open = ook naar de lobby gaan).
-  const lobbyList = () => slots().map(s => ({ slot: s, ready: s === 1 || !!extras[s]?.ready }));
+  const lobbyList = () => slots().map(s => ({ slot: s, ready: s === 1 || !!extras[s]?.ready, name: nameOf(s) }));
+  // Naam per plek; zonder naam 'Speler 2' enzovoort.
+  function nameOf(slot) {
+    let n = '';
+    if (mode() === 'guest') n = guestLobby.find(p => p.slot === slot)?.name || '';
+    else if (slot === 1) n = d.p1Name?.() || '';
+    else n = extras[slot]?.name || '';
+    return cleanName(n) || 'Speler ' + slot;
+  }
   function sendLobby(open) { if (mode() === 'host') sendAll({ type: 'lobby', players: lobbyList(), open: !!open }); }
   function renderLobby() {
     const el = $('lobbySlots');
@@ -129,7 +140,7 @@ export function createMulti(d) {
       const p = list.find(q => q.slot === s);
       const on = !!p, ready = !!p?.ready;
       const me = local() && s === mySlot ? ' me' : '';
-      return `<div class="lobby-slot${on ? ' on' : ''}${me}" style="--pc:${color(s)}"><span class="pd">${on ? s : '📱'}</span><span>${on ? (ready ? '✓' : '…') : ''}</span></div>`;
+      return `<div class="lobby-slot${on ? ' on' : ''}${me}" style="--pc:${color(s)}"><span class="pd">${on ? s : '📱'}</span><span>${on ? (ready ? '✓ ' : '… ') + nameOf(s) : ''}</span></div>`;
     }).join('');
     if (mode() === 'host') sendLobby(false);
   }
@@ -153,7 +164,7 @@ export function createMulti(d) {
   // Berichten van de host op een gast.
   function onPeer(m) {
     if (m.type === 'lobby') {
-      guestLobby = Array.isArray(m.players) ? m.players.map(p => ({ slot: Number(p.slot), ready: !!p.ready })) : [];
+      guestLobby = Array.isArray(m.players) ? m.players.map(p => ({ slot: Number(p.slot), ready: !!p.ready, name: cleanName(p.name) })) : [];
       if (m.open && !['lobby', 'controllerScreen'].includes(activeScreen())) openGuestLobby(); else renderLobby();
       return;
     }
@@ -200,6 +211,7 @@ export function createMulti(d) {
       st.distance += st.speed * SPEED.worldScale * dt;
       st.boardX += (st.vx || 0) * dt * 0.5;
       st.bumpCd = Math.max(0, (st.bumpCd || 0) - dt);
+      if (st.air > 0) { st.airT += dt; if (st.airT >= st.air) st.air = st.airT = 0; }
       return [];
     };
     return { game, kitchen: null };
@@ -231,7 +243,7 @@ export function createMulti(d) {
     if (race.course) {
       st.boardX = +s.x || 0; st.distance = +s.d || 0; st.speed = +s.sp || 0; st.edge = +s.ed || 0; st.lean = +s.ln || 0;
       st.vx = +s.vx || 0; st.down = +s.dn || 0; st.elapsed = st.time = +s.el || 0; st.running = !!s.r; st.finished = !!s.f;
-      st.finishTime = +s.ft || 0; st.crashes = +s.c || 0; st.dnf = !!s.dnf;
+      st.finishTime = +s.ft || 0; st.crashes = +s.c || 0; st.dnf = !!s.dnf; st.air = +s.ai || 0; st.airT = +s.at || 0;
       if (Array.isArray(m.t)) for (const [text, miss] of m.t) toast(p, String(text), !!miss);
       p.lastSnap = performance.now();
       renderCell(p);
@@ -253,7 +265,7 @@ export function createMulti(d) {
     const r2 = v => Math.round(v * 100) / 100;
     const msg = race.course ? { type: 'snap', slot: p.slot, t: pendingToasts, s: {
       x: r2(st.boardX), d: r2(st.distance), sp: r2(st.speed), ed: r2(st.edge), ln: r2(st.lean), vx: r2(st.vx), dn: r2(st.down),
-      el: r2(st.elapsed), r: !!st.running, f: !!st.finished, ft: r2(st.finishTime || 0), c: st.crashes, dnf: !!st.dnf,
+      el: r2(st.elapsed), r: !!st.running, f: !!st.finished, ft: r2(st.finishTime || 0), c: st.crashes, dnf: !!st.dnf, ai: r2(st.air || 0), at: r2(st.airT || 0),
     } } : { type: 'snap', slot: p.slot, t: pendingToasts, s: {
       x: r2(st.boardX), d: r2(st.distance), sp: r2(st.speed), ed: r2(st.edge), ln: r2(st.lean), pt: r2(st.pitch),
       sc: st.score, h: st.hits, m: st.misses, tm: r2(st.time), w: r2(st.window || 1), r: !!st.running, f: !!st.finished,
@@ -276,6 +288,7 @@ export function createMulti(d) {
       const cell = cells[i];
       cell.style.setProperty('--pc', color(slot));
       cell.querySelector('.mp-tag').textContent = String(slot);
+      cell.querySelector('.mp-name').textContent = nameOf(slot);
       if (!worlds[i]) worlds[i] = mod.createWorld(cell.querySelector('canvas'), { lite: true });
       cell.classList.toggle('me', local() && slot === mySlot);
       if (course) {
@@ -380,7 +393,7 @@ export function createMulti(d) {
       if (p.proxy && !p.offline && race.phase === 'running' && performance.now() - p.lastSnap > NET.heartbeatTimeoutMs) { p.offline = true; p.cell.classList.add('offline'); }
       for (const ev of p.game.step(dt, tiltOf(p.slot))) {
         if (race.course) {
-          const text = { crash: '💥', push: '💪', pushed: '↔' }[ev.type];
+          const text = { crash: '💥', push: '💪', pushed: '↔', land: ev.clean ? '🛬' : null }[ev.type];
           if (text) { toast(p, text, ev.type !== 'push'); if (local()) pendingToasts.push([text, ev.type !== 'push' ? 1 : 0]); if (ev.type === 'crash') audio.gate(false); }
           if (ev.type === 'finish') { audio.tone(880, 0.2, 'triangle', 0.05); renderCell(p); }
           continue;
@@ -436,7 +449,7 @@ export function createMulti(d) {
       // Race: de anderen zijn echte rijders (niet doorzichtig) en worden altijd getekend.
       const ghosts = race.players.filter(q => q !== p && (race.course || Math.abs(q.game.state.distance - me.distance) > 0.8 || Math.abs(q.game.state.boardX - me.boardX) > 0.6)).map(q => ({
         x: q.game.state.boardX, z: 3 - (q.game.state.distance - me.distance), edge: q.game.state.edge,
-        color: PLAYERS.colors[q.slot - 1], label: String(q.slot), solid: !!race.course, down: q.game.state.down > 0,
+        color: PLAYERS.colors[q.slot - 1], label: String(q.slot), name: nameOf(q.slot), solid: !!race.course, down: q.game.state.down > 0, y: airHeight(q.game.state),
       }));
       p.world.render(me, dt, now, emojiFor, ghosts);
     }
@@ -492,7 +505,7 @@ export function createMulti(d) {
         const s = p.game.state;
         const t = s.finished && !s.dnf ? formatTime(s.finishTime) : '–';
         const gap = i > 0 && s.finished && first.finished ? ' · +' + formatTime(s.finishTime - first.finishTime) : '';
-        return `<div class="match-row${i === 0 ? ' win' : ''}" style="--pc:${color(p.slot)}"><span class="pd">${p.slot}</span><span class="pn">${medals[i]} Speler ${p.slot}<small>${s.crashes ? '💥 ' + s.crashes : '✓'}${gap}</small></span><span class="ps">${t}</span></div>`;
+        return `<div class="match-row${i === 0 ? ' win' : ''}" style="--pc:${color(p.slot)}"><span class="pd">${p.slot}</span><span class="pn">${medals[i]} ${nameOf(p.slot)}<small>${s.crashes ? '💥 ' + s.crashes : '✓'}${gap}</small></span><span class="ps">${t}</span></div>`;
       }).join('');
       show('multiResult');
       return;
@@ -501,7 +514,7 @@ export function createMulti(d) {
     $('mrRows').innerHTML = ranked.map((p, i) => {
       const s = p.game.state;
       const cooked = p.kitchen.cooked ? ' ' + race.recipe.emoji + '✓' : '';
-      return `<div class="match-row${i === 0 ? ' win' : ''}" style="--pc:${color(p.slot)}"><span class="pd">${p.slot}</span><span class="pn">${medals[i]} Speler ${p.slot}${cooked}<small>${s.hits}/${s.hits + s.misses} gepakt</small></span><span class="ps">${s.score.toLocaleString('nl-NL')}</span></div>`;
+      return `<div class="match-row${i === 0 ? ' win' : ''}" style="--pc:${color(p.slot)}"><span class="pd">${p.slot}</span><span class="pn">${medals[i]} ${nameOf(p.slot)}${cooked}<small>${s.hits}/${s.hits + s.misses} gepakt</small></span><span class="ps">${s.score.toLocaleString('nl-NL')}</span></div>`;
     }).join('');
     show('multiResult');
   }
