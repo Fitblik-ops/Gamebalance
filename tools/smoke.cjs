@@ -93,7 +93,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     check(await visible(page, '#openLocalGame'), `${name}: terug naar startscherm`);
     await page.click('#openHelp'); await page.waitForTimeout(150);
     await page.screenshot({ path: `${OUT}/help-${name}.png` });
-    await page.click('#helpBack');
+    await page.click('#ringMenu [data-id="back"]');
     check(errors.length === 0, `${name}: geen fouten in console (${errors.join(' | ')})`);
     await ctx.close();
   }
@@ -115,14 +115,17 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${OUT}/local-menu-swipe.png` });
     await page.click('#ringMenu [data-id="start"]');
-    await page.waitForTimeout(500);
-    await page.waitForTimeout(3600);
-    check(await page.evaluate(() => window.__mountChef.game.state.running), 'afdaling loopt');
+    check(await page.waitForFunction(() => window.__mountChef.game.state.running, null, { timeout: 7000 }).then(() => true, () => false), 'tik op Start: draait naar boven en start de afdaling');
+    const bx = () => page.evaluate(() => window.__mountChef.game.state.boardX);
+    const x0 = await bx();
     await page.keyboard.down('ArrowRight');
     await page.waitForTimeout(1800);
-    const x = await page.evaluate(() => window.__mountChef.game.state.boardX);
+    const x = await bx();
     await page.keyboard.up('ArrowRight');
-    check(x > 1.5, `pijl rechts stuurt naar rechts (x=${x.toFixed(2)})`);
+    check(x - x0 > 1.5, `pijl rechts stuurt naar rechts (${x0.toFixed(2)} → ${x.toFixed(2)})`);
+    await page.waitForTimeout(1500);
+    const x2 = await bx();
+    check(x2 > x - 0.3, `loslaten = rechtdoor, niet terug naar het midden (${x.toFixed(2)} → ${x2.toFixed(2)})`);
     await page.screenshot({ path: `${OUT}/game-desktop.png` });
     await page.keyboard.press('Space');
     check(await visible(page, '#pauseOverlay'), 'spatie pauzeert');
@@ -133,8 +136,8 @@ const inViewport = (page, sel) => page.evaluate(s => {
     check(await visible(page, '#finishOverlay'), 'eindscherm verschijnt');
     check(await page.evaluate(() => !!localStorage.getItem('mountChefRecord')) || (await page.textContent('#finalScore')) === '0', 'record wordt bewaard');
     await page.screenshot({ path: `${OUT}/finish-desktop.png` });
-    await page.click('#tiltMenu .tm-down');
-    await page.waitForTimeout(300);
+    await page.click('#ringMenu [data-id="menu"]');
+    await page.waitForTimeout(900);
     check(await visible(page, '#tvReady'), 'Menu na de afdaling gaat naar het game-hoofdmenu');
     await page.click('#ringMenu [data-id="exit"]');
     await page.waitForTimeout(400);
@@ -153,7 +156,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await page.click('#openLocalGame');
     await page.waitForTimeout(300);
     await page.click('#ringMenu [data-id="start"]');
-    await page.evaluate(() => { const mc = window.__mountChef; mc.input.read = () => { const s = mc.game.state; const n = s.gates.filter(g => !g.passed).sort((a, b) => b.z - a.z)[0]; if (!n || !s.running) return { lr: 0, fb: 0 }; return { lr: Math.max(-1, Math.min(1, n.x / 5.9)), fb: 0 }; }; });
+    await page.evaluate(() => { const mc = window.__mountChef; mc.input.read = () => { const s = mc.game.state; const n = s.gates.filter(g => !g.passed).sort((a, b) => b.z - a.z)[0]; if (!n || !s.running) return { lr: 0, fb: 0 }; return { lr: Math.max(-1, Math.min(1, (n.x - s.boardX - s.vx * 0.45) / 1.2)), fb: 0 }; }; mc.input.readMenu = () => ({ lr: 0, fb: 0 }); });
     await page.waitForTimeout(3600);
     check(await page.evaluate(() => window.__mountChef.game.state.practice), 'eerste keer start een oefenronde');
     check(await visible(page, '#practiceHint'), 'oefenronde toont aanwijzing');
@@ -195,10 +198,10 @@ const inViewport = (page, sel) => page.evaluate(s => {
     const stand = async (ms, gamma = 0) => { const n = Math.round(ms / 50); for (let i = 0; i < n; i++) { await orient(Math.sin(i * 1.7) * 1.2, gamma + Math.sin(i * 2.3) * 1.2); await phone.page.waitForTimeout(50); } };
     const standTilt = async (ms, beta, gamma = 0) => { const n = Math.round(ms / 50); for (let i = 0; i < n; i++) { await orient(beta + Math.sin(i * 1.7) * 1.2, gamma + Math.sin(i * 2.3) * 1.2); await phone.page.waitForTimeout(50); } };
     const ringSel = () => tv.page.evaluate(() => window.__mountChef.ring.selectedId);
-    const ringTo = async id => { for (let k = 0; k < 10 && await ringSel() !== id; k++) { await standTilt(450, 0, 16); await stand(400); } };
+    const ringTo = async id => { for (let k = 0; k < 10 && await ringSel() !== id; k++) { await standTilt(900, 0, 16); await stand(300); } };
     // Kantelbereik meten vanuit het ringmenu: links draaien tot Kantelbereik bovenaan staat, dan naar voren.
     await stand(1500);
-    await standTilt(500, 0, -16);
+    await standTilt(900, 0, -16);
     await stand(400);
     check(await ringSel() === 'range', `links kantelen draait de ring (${await ringSel()})`);
     await standTilt(1500, 16);
@@ -249,9 +252,10 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await stand(3200);
     check(await phase() === 'running', `afdaling start na aftellen (${await phase()})`);
     check((await phone.page.textContent('#controllerStart')).includes('PAUZEREN'), 'telefoon weet dat de afdaling loopt');
+    const tx0 = await tv.page.evaluate(() => window.__mountChef.game.state.boardX);
     await stand(2600, 15);
     const tx = await tv.page.evaluate(() => window.__mountChef.game.state.boardX);
-    check(tx > 2, `kanteling op telefoon stuurt board op tv (x=${tx.toFixed(2)})`);
+    check(tx - tx0 > 1, `kanteling op telefoon stuurt board op tv (${tx0.toFixed(2)} → ${tx.toFixed(2)})`);
     await tv.page.screenshot({ path: `${OUT}/game-tv.png` });
     // Afstappen: geen beweging meer.
     const tBefore = await tv.page.evaluate(() => window.__mountChef.game.state.time);
@@ -264,7 +268,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     // Opstappen alleen doet niets: kiezen gaat met het board-menu.
     await stand(1500);
     check(await phase() === 'autoPaused', `opstappen alleen hervat niet (${await phase()})`);
-    check(await visible(tv.page, '#tiltMenu'), 'afstappen toont het board-menu van de pauze');
+    check(await visible(tv.page, '#ringMenu'), 'afstappen toont het ringmenu van de pauze');
     await standTilt(2400, 16);
     check(await phase() === 'countdown', `'voor' na afstappen = verder met aftellen (${await phase()})`);
     await stand(3200);
@@ -309,6 +313,16 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await tv.page.screenshot({ path: `${OUT}/tv-cookbook.png` });
     await standTilt(2500, -16);
     check(await visible(tv.page, '#tvReady'), "'achter' in kookboek = terug");
+    // Niveau: naar voren = moeilijker; de telefoon neemt het niveau over.
+    await stand(800);
+    await ringTo('level');
+    const lvlBefore = await phone.page.evaluate(() => window.__mountChef.input.preset);
+    await standTilt(1500, 16);
+    await stand(600);
+    const lvlAfter = await phone.page.evaluate(() => window.__mountChef.input.preset);
+    check(lvlBefore === 'easy' && lvlAfter === 'normal', `niveau via de ring: naar voren = moeilijker (${lvlBefore} → ${lvlAfter})`);
+    check(await phone.page.evaluate(() => window.__mountChef.input.settings.lrSens) === 0.7, 'normal = gevoeligheid 0,7');
+    await tv.page.screenshot({ path: `${OUT}/tv-level.png` });
     // Uitleg: ringen mogen niet over de tekst vallen.
     await stand(800);
     await ringTo('help');

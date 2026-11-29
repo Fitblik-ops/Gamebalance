@@ -8,13 +8,15 @@ const RUNS = Number(process.argv[2]) || 1000;
 const DT = 1 / 60;
 
 // Elke speler krijgt de spelstaat en geeft { lr, fb } terug.
+// Besturing = bochten: een speler kijkt waar het ingrediënt ligt en zet de bocht in en weer uit.
+// Spelers met reactietijd kijken verder vooruit en sturen rustiger (anders slingeren ze).
+const steerTo = (s, x, ahead = 0.45, soft = 1.2) => Math.max(-1, Math.min(1, (x - s.boardX - s.vx * ahead) / soft));
 const players = {
   stilstaan: () => ({ lr: 0, fb: 0 }),
   perfect: (s) => {
     const next = s.gates.filter(g => !g.passed).sort((a, b) => b.z - a.z)[0];
     if (!next) return { lr: 0, fb: 0.8 };
-    // Stuur rechtstreeks naar de positie van het poortje (benadering van de inverse besturing).
-    return { lr: Math.max(-1, Math.min(1, next.x / STEER.range)), fb: 0.8 };
+    return { lr: steerTo(s, next.x), fb: 0.8 };
   },
   // Een redelijke thuisspeler: kijkt pas vooruit als het poortje dichtbij is, stuurt met ruis, neutrale snelheid.
   thuisspeler: (s, rng) => {
@@ -22,7 +24,7 @@ const players = {
     if (!next) return { lr: 0, fb: 0 };
     // Balansfout: langzaam slingeren rond het doel, zoals op een echt board.
     const wobble = Math.sin(s.distance * 0.37) * 0.12 + Math.sin(s.distance * 0.11 + 1) * 0.08;
-    return { lr: Math.max(-1, Math.min(1, next.x / STEER.range + wobble)), fb: 0 };
+    return { lr: Math.max(-1, Math.min(1, steerTo(s, next.x, 0.5, 2) + wobble)), fb: 0 };
   },
   // Zoals de thuisspeler, maar met het snelle gewiebel van een echt balance board erbovenop.
   wiebelig: (s, rng) => {
@@ -38,14 +40,15 @@ const players = {
     return { lr: Math.abs(dx) > 1.2 ? Math.sign(dx) * 0.6 : 0, fb: 0 }; // stopt met leunen als hij dichtbij is
   },
   slordig: (s, rng) => {
-    const p = players.perfect(s);
-    return { lr: p.lr + (rng() - 0.5) * 0.35, fb: 0 };
+    const next = s.gates.filter(g => !g.passed).sort((a, b) => b.z - a.z)[0];
+    if (!next) return { lr: 0, fb: 0 };
+    return { lr: steerTo(s, next.x, 0.5, 2) + (rng() - 0.5) * 0.35, fb: 0 };
   },
   traag: (s) => {
     // Reageert pas als het poortje dichtbij is.
     const next = s.gates.filter(g => !g.passed && g.z > -12).sort((a, b) => b.z - a.z)[0];
     if (!next) return { lr: 0, fb: 0 };
-    return { lr: Math.max(-1, Math.min(1, next.x / STEER.range)), fb: 0 };
+    return { lr: steerTo(s, next.x), fb: 0 };
   },
 };
 

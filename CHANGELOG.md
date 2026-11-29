@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.17.0 – Ring overal, niveaukeuze, sturen zonder terug naar het midden (2026-11-29)
+
+- Sturen: kantelen zet een bocht in, recht staan = rechtdoor op de plek waar je bent. De boarder gaat niet meer vanzelf terug naar het midden van de piste. Uit een bocht komen gaat sneller dan hem inzetten, zodat je niet ver doorrijdt. De stuurhulp zet de bocht netjes uit als je naar een ingrediënt stuurt.
+- Ringmenu is nu de standaard voor elk menu: hoofdmenu, kookboek, uitleg, pauze en eindscherm. Na elke stap van de ring zit een pauze van een seconde, zodat je niet doorschiet. Naar achteren vasthouden = terug.
+- Kookboek als ring: alle gerechten rondom, in het midden het geselecteerde gerecht met ingrediënten en score. Bovenaan = spelen.
+- Hoofdmenu: Super easy aan/uit is vervangen door een niveaukeuze (Super easy, Easy, Normal, Pro). Naar voren = moeilijker, naar achteren = makkelijker. Op de tv wordt het niveau doorgegeven aan de telefoon.
+- Niveaus: gevoeligheid 0,3 / 0,5 / 0,7 / 1,0 en stabilisatie 95 / 85 / 75 / 65%. Menu's reageren los van de gevoeligheid, zodat ze ook op Super easy makkelijk te bedienen zijn.
+- iPad/iPhone: de schermstand wordt nu goed herkend, zodat je de assen niet meer hoeft om te wisselen. Bestaande instellingen worden eenmalig teruggezet (assen niet omgewisseld, niveau opnieuw toegepast).
+
 ## 2.16.0 – Ringmenu, nieuw kookboek, scherm blijft aan (2026-11-29)
 
 - Hoofdmenu als ring rond het Mount Chef-bord. De keuze bovenaan is geselecteerd en staat ook kort op het bord. Links/rechts kantelen draait de ring, naar voren vasthouden = gaan. Met touch: veeg om te draaien, of tik op een keuze; die draait naar boven en opent. Alle keuzes staan in één ring (Start, Kookboek, Super easy, Muziek, Uitleg, en op de tv Kantelbereik; lokaal Instellingen en Afsluiten).

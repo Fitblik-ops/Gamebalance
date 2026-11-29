@@ -169,9 +169,6 @@ body.control-keyboard:not(.settings-controller) .keys-block { display: grid; }
 .custom-only { display: none; }
 body.level-custom .custom-only { display: block; }
 /* Lokaal spelen: het game-hoofdmenu met een knop terug naar de website */
-.tm-slot { pointer-events: auto; cursor: pointer; }
-.tm-slot[hidden] { display: none; }
-body.local-mode.control-keyboard .tm-hint { visibility: hidden; }
 @media (max-width: 620px) { .sensor-actions { grid-template-columns: 1fr; } .level-row { flex-wrap: wrap; } .level-row button { flex: 1 1 30%; } }
 .preset-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
 .preset-row button { padding: 7px; font-size: 12px; }
@@ -365,35 +362,6 @@ body.settings-controller .sensor-only { display: none !important; }
 #rotateHint .panel { max-width: 360px; }
 @media (orientation: portrait) and (pointer: coarse) { #rotateHint:not(.dismissed) { display: flex; } }
 
-/* Menu bedienen met het board */
-#tiltMenu { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
-.tm-slot { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
-.tm-slot { --p: 0; }
-.tm-up { top: 3vh; left: 50%; transform: translateX(-50%); flex-direction: row; }
-.tm-down { bottom: 3vh; left: 50%; transform: translateX(-50%); flex-direction: row; }
-.tm-left { left: 3vw; top: 50%; transform: translateY(-50%); }
-.tm-right { right: 3vw; top: 50%; transform: translateY(-50%); }
-.tm-ring {
-  width: clamp(56px, 7vw, 96px); height: clamp(64px, 8vw, 104px); border-radius: 50%;
-  display: grid; place-items: center; font-size: clamp(26px, 3.4vw, 44px); font-weight: 900; color: #fff;
-  background: radial-gradient(circle, #071629 58%, transparent 60%), conic-gradient(var(--gold) calc(var(--p) * 360deg), #ffffff30 0);
-  box-shadow: 0 8px 30px #0008; opacity: .55; transition: opacity .2s;
-}
-#tiltMenu.armed .tm-ring { opacity: 1; }
-.tm-slot.holding .tm-ring { transform: scale(1.08); }
-.tm-slot.chosen .tm-ring { animation: chosen .4s ease-out; }
-@keyframes chosen { 0% { transform: scale(1.3); box-shadow: 0 0 0 12px #ffcf7866; } 100% { transform: scale(1); } }
-.tm-label {
-  padding: 6px 14px; border-radius: 999px; background: #071629e8; border: 1px solid #ffffff40;
-  font-weight: 800; font-size: clamp(14px, 1.7vw, 22px); color: #fff; white-space: nowrap;
-}
-.tm-center { position: absolute; right: 3vw; bottom: 6vh; width: 96px; height: 96px; border-radius: 50%; border: 2px solid #ffffff40; background: #07162999; display: grid; place-items: center; }
-.tm-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 12px var(--mint); }
-.tm-hint { position: absolute; left: 3vw; bottom: 6vh; color: #fff; font-weight: 700; font-size: clamp(12px, 1.4vw, 18px); text-shadow: 0 2px 8px #000a; max-width: 30vw; }
-body.board-menu .overlay .panel { transform: scale(.8); }
-body.board-menu .tv-title-only { transform: rotate(-1deg) scale(.72); }
-body.board-menu .tv-checklist { transform: scale(.85); }
-#tiltMenu:not(.armed) .tm-hint::after { content: ' · eerst even recht staan'; color: var(--gold); }
 
 /* Tv-modus: het grote scherm is alleen een weergave, de telefoon bedient. */
 body.tv-mode .touch-only, body.tv-mode #rotateHint { display: none !important; }
@@ -486,12 +454,14 @@ body.tv-mode .tv-pause-text { display: block; color: var(--mint); font-size: cla
 .cb-thumb.locked { opacity: .5; }
 .cb-thumb.sel { transform: scale(1.14); border-color: var(--mint); box-shadow: 0 0 0 3px #4adacb55, 0 8px 22px #0008; }
 .cb-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
-body.board-menu .cb-actions { display: none; }
+body.ring-menu .cb-actions, body.ring-menu .cb-strip { display: none; }
 @media (max-width: 560px) { .cb-hero { grid-template-columns: 1fr; text-align: center; justify-items: center; } .cb-body { text-align: center; align-items: center; } .cb-needs, .cb-stat { justify-content: center; } }
 
 /* Board-menu buiten het spel: ruimte aan de randen, zodat de ringen nooit over tekst vallen. */
-body.board-menu .screen.active:not(#gameScreen) { padding: 16vh 19vw; box-sizing: border-box; }
-body.board-menu .screen.active:not(#gameScreen) .panel { transform: none; max-height: 100%; }
+body.ring-menu .screen.active:not(#gameScreen) { padding: 19vh 18vw; box-sizing: border-box; }
+body.ring-menu .screen.active:not(#gameScreen) .panel { transform: none; max-height: 100%; }
+body.ring-menu .overlay .panel { transform: scale(.72); }
+body.ring-menu .overlay .menu, body.ring-menu #helpBack { display: none !important; }
 
 
 /* ---------- Mount Chef-thema voor alle menu's ---------- */
@@ -550,7 +520,9 @@ body.in-game #menuBg { display: none; }
 @keyframes flash { 0% { opacity: 1; } 100% { opacity: 0; } }
 
 /* Ringmenu rond het Mount Chef-bord: bovenaan = geselecteerd, naar voren = gaan */
-.ring-menu { position: absolute; inset: 0; z-index: 30; touch-action: none; user-select: none; --go: 0; }
+.ring-menu { position: absolute; inset: 0; z-index: 40; pointer-events: none; user-select: none; --go: 0; --back: 0; }
+.ring-item { pointer-events: auto; }
+body.ring-menu .screen.active { touch-action: pan-y; }
 .ring-items { position: absolute; inset: 6vh 4vw; }
 .ring-item {
   position: absolute; left: 50%; top: 50%; display: flex; flex-direction: column; align-items: center; gap: 6px;
@@ -579,6 +551,8 @@ body.in-game #menuBg { display: none; }
 .ring-note { display: none; margin: 10px 0 0; font-size: clamp(18px, 2.6vw, 32px); font-weight: 800; color: #fff; letter-spacing: .02em; }
 body.ring-menu .ring-note { display: block; }
 body.ring-menu .tv-title-only { transform: rotate(-1deg) scale(.62); }
+.ring-item.locked .ri-icon { opacity: .55; }
+.ring-item.sel.updown .ri-icon { background: radial-gradient(circle, #102a47 58%, transparent 60%), conic-gradient(var(--gold) calc(max(var(--go), var(--back)) * 360deg), #ffcf7833 0); }
 body.ring-menu .tv-title-only h1 { animation: none; }
 .tap-hint { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 60; padding: 7px 16px; border-radius: 999px; background: #071629e6; border: 1px solid var(--gold); color: #fff; font-weight: 800; font-size: 14px; pointer-events: none; animation: tapPulse 1.6s ease-in-out infinite alternate; }
 @keyframes tapPulse { to { box-shadow: 0 0 20px #ffcf7888; } }

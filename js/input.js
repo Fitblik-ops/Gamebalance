@@ -6,11 +6,21 @@ import { KEYS, load, loadRaw, save } from './storage.js';
 const clamp1 = v => Math.max(-1, Math.min(1, v));
 const deadzone = (v, d) => (Math.abs(v) <= d ? 0 : Math.sign(v) * (Math.abs(v) - d));
 
+// Schermstand in graden. iPad/iPhone (ook Firefox daar) geven via window.orientation de juiste
+// stand; screen.orientation.angle klopt daar niet altijd, waardoor de assen omgewisseld leken.
 function screenAngle() {
-  const a = (screen.orientation && typeof screen.orientation.angle === 'number')
-    ? screen.orientation.angle
-    : (typeof window.orientation === 'number' ? window.orientation : 0);
-  return ((a % 360) + 360) % 360;
+  let a;
+  if (typeof window.orientation === 'number') a = window.orientation;
+  else if (screen.orientation && typeof screen.orientation.angle === 'number') a = screen.orientation.angle;
+  else a = 0;
+  a = ((a % 360) + 360) % 360;
+  // Laatste controle op iPad/iPhone (altijd 'staand' als basis): klopt de hoek niet met de vorm van
+  // het scherm, kies dan de stand die past.
+  const landscape = window.innerWidth > window.innerHeight;
+  const portraitFirst = /iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && 'ontouchend' in document);
+  if (portraitFirst && landscape && (a === 0 || a === 180)) a = 90;
+  if (portraitFirst && !landscape && (a === 90 || a === 270)) a = 0;
+  return a;
 }
 
 export function createInput() {
@@ -24,6 +34,7 @@ export function createInput() {
   }
 
   const out = { lr: 0, fb: 0 };      // gefilterde sensorwaarde
+  const menuOut = { lr: 0, fb: 0 };  // voor menu's: los van gevoeligheid en stabilisatie
   const keys = new Set();
   const kb = { lr: 0, fb: 0 };       // toetsenbordwaarde, loopt geleidelijk op
   const listeners = { sensorData: [] };
@@ -39,7 +50,11 @@ export function createInput() {
   }
   if (!preset) applyPreset('easy');
   // Oudere bewaarde instellingen hadden te veel stabilisatie en een te grote kantelhoek: opnieuw op het profiel zetten.
-  else if ((settings.version || 1) < SETTINGS_VERSION) applyPreset(PRESETS[preset] ? preset : 'easy');
+  else if ((settings.version || 1) < SETTINGS_VERSION) {
+    applyPreset(PRESETS[preset] ? preset : 'easy');
+    // De schermstand wordt nu zelf goed herkend; een handmatige asomwisseling zou hem weer omdraaien.
+    settings.swapAxes = false;
+  }
   if (settings.version !== SETTINGS_VERSION) { settings.version = SETTINGS_VERSION; saveSettings(); }
 
   function setSetting(key, value) { settings[key] = value; saveSettings(); }
@@ -165,6 +180,10 @@ export function createInput() {
 
   function updateSensor(dt) {
     let { x: g, y: b } = tiltDegrees();
+    // Menu's: altijd volle uitslag bij 12° en vlot, ook op Super easy met lage gevoeligheid.
+    const mk = 1 - Math.pow(0.5, dt * INPUT.smoothingReferenceFps);
+    menuOut.lr += (clamp1(deadzone(g, 2) / 10) - menuOut.lr) * mk;
+    menuOut.fb += (clamp1(deadzone(b, 2) / 10) - menuOut.fb) * mk;
     // maxTilt = bij hoeveel graden je volle uitslag hebt (standaard 12°).
     const span = t => Math.max(1, t - settings.dead);
     g = deadzone(g, settings.dead) * settings.lrSens / span(settings.maxTilt);
@@ -193,6 +212,13 @@ export function createInput() {
     return { lr: out.lr, fb: out.fb };
   }
 
+  // Kanteling voor menu's (na read()).
+  function readMenu(control = settings.control) {
+    const kbActive = keys.size > 0 || Math.abs(kb.lr) > 0.01 || Math.abs(kb.fb) > 0.01;
+    if (kbActive || !sensor.receiving || control === 'keyboard') return { lr: kb.lr, fb: kb.fb };
+    return { lr: menuOut.lr, fb: menuOut.fb };
+  }
+
   let capture = null; // wacht op een nieuwe toets voor deze richting
   const dirFor = code => Object.keys(settings.keys).find(d => settings.keys[d] === code);
   window.addEventListener('keydown', e => {
@@ -213,7 +239,7 @@ export function createInput() {
     settings, sensor,
     get preset() { return preset; },
     captureKey(fn) { capture = fn; },
-    holdAngle, angleChanged,
+    holdAngle, angleChanged, readMenu,
     applyPreset, setSetting, setCustom, setControl, setKey, autoCalibrate, connectSensor, calibrate, uncalibrate, read, measureRange, tiltDegrees, activity,
     onSensorData(fn) { listeners.sensorData.push(fn); },
   };

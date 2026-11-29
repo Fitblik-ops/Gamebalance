@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.16.0';
+export const VERSION = '2.17.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -65,9 +65,10 @@ export const SPEED = {
 // Carven in drie stappen: eerst je houding, dan draait het board, pas dan verandert je richting.
 export const CARVE = {
   bodyRate: 6,       // houding volgt je stuur snel
-  edgeRate: 3.5,     // board volgt je houding
-  sideRate: 2.5,     // richting volgt het board (bewust traag: rustig en echt)
-  maxSide: 8,        // zijwaartse snelheid bij een volle bocht
+  edgeRate: 4.5,     // board volgt je houding
+  sideRate: 3.5,     // richting volgt het board (rustig, maar je rijdt niet ver door na het loslaten)
+  maxSide: 7,        // zijwaartse snelheid bij een volle bocht
+  release: 2.2,     // zoveel sneller kom je uit een bocht (board vlak = snel rechtdoor)
   width: 2,          // afstand tot je doel waarbij je een volle bocht zet
   anticipate: 0.5,   // tijdig uit de bocht komen, zodat je niet doorschiet
 };
@@ -89,8 +90,8 @@ export const STEER = {
 export const START_LEVEL = { below: 3 };
 
 export const ASSIST = {
-  start: 0.6,      // deel van de afstand dat de hulp overbrugt op niveau 1
-  end: 0.15,       // en op niveau 10
+  start: 0.7,      // deel van de afstand dat de hulp overbrugt op niveau 1
+  end: 0.35,       // en op niveau 10
   radius: 1.8,     // alleen als het ingrediënt binnen deze zijwaartse afstand van je koers ligt
   lookAhead: 14,   // en niet verder dan dit vooruit ligt
   minInput: 0.08,  // je moet zelf sturen
@@ -99,7 +100,7 @@ export const ASSIST = {
 // Super easy: geen balans nodig. Leun je voorbij de drempel naar een kant, dan schuift de kok
 // met vaste snelheid die kant op; sta je recht, dan blijft hij waar hij is. Snelheid ligt vast.
 export const EASY = {
-  threshold: 0.3,  // hoe ver je moet leunen (deel van de volle uitslag)
+  threshold: 0.12, // hoe ver je moet leunen (deel van de volle uitslag; laag, want super easy heeft lage gevoeligheid)
   speed: 4.2,      // zijwaartse snelheid in wereld-eenheden per seconde
   response: 9,     // hoe snel hij op gang komt en stopt
 };
@@ -123,14 +124,16 @@ export const SENSOR_DEFAULTS = {
 export const DEFAULT_KEYS = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' };
 
 // Stabilisatie is lager dan in 1.x: directe respons is belangrijker dan vloeiendheid.
+// Niveaus (Stephan, 29 nov): gevoeligheid flink omlaag en meer stabilisatie naarmate het makkelijker is.
 export const PRESETS = {
-  easy: { lrSens: 1.0, fbSens: 0.8, dead: 2.5, smooth: 65, maxTilt: 12, maxTiltFB: 12 },
-  normal: { lrSens: 1.0, fbSens: 0.9, dead: 2, smooth: 55, maxTilt: 12, maxTiltFB: 12 },
-  pro: { lrSens: 1.2, fbSens: 1.0, dead: 1.5, smooth: 40, maxTilt: 12, maxTiltFB: 12 },
+  supereasy: { lrSens: 0.3, fbSens: 0.3, dead: 2.5, smooth: 95, maxTilt: 12, maxTiltFB: 12 },
+  easy: { lrSens: 0.5, fbSens: 0.5, dead: 2.5, smooth: 85, maxTilt: 12, maxTiltFB: 12 },
+  normal: { lrSens: 0.7, fbSens: 0.7, dead: 2, smooth: 75, maxTilt: 12, maxTiltFB: 12 },
+  pro: { lrSens: 1.0, fbSens: 1.0, dead: 1.5, smooth: 65, maxTilt: 12, maxTiltFB: 12 },
 };
 
 // Verhoog dit getal als bewaarde instellingen van spelers opnieuw op een profiel moeten worden gezet.
-export const SETTINGS_VERSION = 3; // 3: kantelhoek = graden voor volle uitslag, standaard 12°
+export const SETTINGS_VERSION = 4; // 4: nieuwe niveaus en automatische schermstand (assen niet meer handmatig omwisselen)
 
 // Handsfree: van het board stappen = pauze, opstappen = aftellen en verder.
 // Een board met iemand erop trilt altijd een beetje; een leeg board ligt doodstil.

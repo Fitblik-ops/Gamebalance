@@ -1,7 +1,6 @@
 // Mount Chef – opstart en schermflow. Verbindt invoer, spel, wereld, audio en koppeling.
 import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS } from './config.js';
 import { createPresence } from './presence.js';
-import { createTiltMenu } from './tiltmenu.js';
 import { createRingMenu } from './ringmenu.js';
 import { createKitchen, pickRecipe, loadCookbook, loadDishBest, saveDishScore, dishList, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
 import { load, save } from './storage.js';
@@ -17,8 +16,7 @@ const input = createInput();
 const audio = createAudio();
 const game = createGame();
 const presence = createPresence();
-const tiltMenu = createTiltMenu(document.getElementById('tiltMenu'));
-const ringMenu = createRingMenu(document.getElementById('ringMenu'), document.getElementById('ringNote'));
+const ringMenu = createRingMenu(document.getElementById('ringMenu'));
 
 // ---------- Keuken ----------
 let kitchen = null;
@@ -65,6 +63,7 @@ let localGame = false; // 'Alleen hier': dit apparaat is scherm én besturing, m
 let link = null;          // actieve PeerJS-koppeling
 let lastRemoteAt = 0;
 let remoteTilt = { lr: 0, fb: 0 };
+let remoteMenuTilt = { lr: 0, fb: 0 };
 let world = null;
 let engineError = '';
 let tvResetTimer = null;
@@ -115,8 +114,6 @@ const KEY_NAMES = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDo
 const keyName = code => KEY_NAMES[code] || code.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ');
 let capturingKey = null;
 
-// Niveau: super easy, easy, normal, pro of aangepast (alleen dan zie je de schuiven).
-const currentLevel = () => (superEasy() ? 'supereasy' : (PRESETS[input.preset] ? input.preset : 'custom'));
 
 function renderSettings() {
   for (const [k, fmt] of Object.entries(SLIDERS)) {
@@ -144,13 +141,12 @@ function renderSensor() {
   $('connect').hidden = on;
   $('sensorLive').hidden = !on;
 }
-for (const k of Object.keys(SLIDERS)) $(k).addEventListener('input', e => { input.setSetting(k, Number(e.target.value)); input.setCustom(); renderSettings(); });
+for (const k of Object.keys(SLIDERS)) $(k).addEventListener('input', e => { input.setSetting(k, Number(e.target.value)); input.setCustom(); if (superEasy()) setSuperEasy(false); renderSettings(); });
 for (const k of CHECKS) $(k).addEventListener('change', e => input.setSetting(k, e.target.checked));
 document.querySelectorAll('[data-level]').forEach(b => b.addEventListener('click', () => {
   const lvl = b.dataset.level;
-  if (lvl === 'custom') input.setCustom();
-  else input.applyPreset(lvl === 'supereasy' ? 'easy' : lvl);
-  setSuperEasy(lvl === 'supereasy');
+  if (lvl === 'custom') { input.setCustom(); setSuperEasy(false); if (role === 'controller') link?.send({ type: 'level', level: 'custom' }); }
+  else setLevel(lvl);
   renderSettings();
 }));
 document.querySelectorAll('[data-control]').forEach(b => b.addEventListener('click', () => {
@@ -223,6 +219,8 @@ function controllerReady() {
   link?.send({ type: 'calibrated', done: true });
   // Kantelbereik staat standaard op 12°; meten kan later via 'Meer' in het tv-menu.
   link?.send({ type: 'rangeDone', ok: true, standard: true });
+  link?.send({ type: 'level', level: currentLevel() });
+  link?.send({ type: 'easy', on: superEasy() });
 }
 
 function calibrate() {
@@ -619,58 +617,96 @@ function exitLocal() {
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch { /* */ }
   show('home');
 }
-function ringItems() {
-  if (activeScreen() !== 'tvReady' || phase !== 'idle' || rangeOnTv) return null;
-  if (!(localGame || (role === 'tv' && tvHandsfreeReady))) return null;
-  $('tvReady').classList.add('title-only'); // klaar: het bord met de ring eromheen
-  const easy = superEasy();
-  const items = [
-    { id: 'start', icon: '▶', label: 'Start', note: 'Start de afdaling', action: () => { chosenRecipe = null; enterGame(true); } },
-    { id: 'cookbook', icon: '📖', label: 'Kookboek', note: 'Kies een gerecht', action: openCookbook },
-    { id: 'easy', icon: '⭐', label: easy ? 'Super easy aan' : 'Super easy uit', note: easy ? 'Super easy staat aan' : 'Super easy staat uit', action: () => setSuperEasy(!superEasy()) },
-    { id: 'music', icon: '♫', label: audio.musicOn ? 'Muziek aan' : 'Muziek uit', note: audio.musicOn ? 'Muziek staat aan' : 'Muziek staat uit', action: () => audio.setMusic(!audio.musicOn) },
-    { id: 'help', icon: 'ⓘ', label: 'Uitleg', note: 'Zo werkt het', action: () => show('help') },
-  ];
-  if (role === 'tv') items.push({ id: 'range', icon: '↔', label: 'Kantelbereik', note: 'Meet hoe ver je kantelt', action: () => link?.send({ type: 'remeasure' }) });
-  else items.push(
-    { id: 'settings', icon: '⚙', label: 'Instellingen', note: 'Besturing en niveau', action: openSettings },
-    { id: 'exit', icon: '✕', label: 'Afsluiten', note: 'Terug naar de website', action: exitLocal },
-  );
-  return items;
+// Niveaus: super easy, easy, normal, pro. Op de tv hoort het niveau bij de telefoon (die heeft de sensor).
+const LEVELS = ['supereasy', 'easy', 'normal', 'pro'];
+const LEVEL_NAME = { supereasy: 'Super easy', easy: 'Easy', normal: 'Normal', pro: 'Pro', custom: 'Aangepast' };
+let tvLevel = 'easy';
+function currentLevel() {
+  if (role === 'tv') return tvLevel;
+  if (superEasy()) return 'supereasy';
+  return LEVELS.includes(input.preset) ? input.preset : 'custom';
+}
+function setLevel(lvl) {
+  if (role === 'tv') {
+    tvLevel = lvl;
+    save(EASY_KEY, lvl === 'supereasy');
+    link?.send({ type: 'level', level: lvl });
+    return;
+  }
+  input.applyPreset(lvl);
+  setSuperEasy(lvl === 'supereasy');
+  if (role === 'controller') link?.send({ type: 'level', level: lvl });
+  if (activeScreen() === 'settings') renderSettings();
+}
+function shiftLevel(step, wrapAround = false) {
+  const cur = currentLevel();
+  let i = LEVELS.indexOf(cur === 'custom' ? 'normal' : cur) + step;
+  if (wrapAround) i = (i + LEVELS.length) % LEVELS.length;
+  setLevel(LEVELS[Math.max(0, Math.min(LEVELS.length - 1, i))]);
 }
 
-// Welke keuzes er op dit moment met het board te maken zijn. Tijdens een afdaling: geen.
-function menuOptions() {
-  // Lokaal werkt het menu ook met toetsen (vasthouden) of door te klikken.
-  if (!handsfreeActive() && !localGame) return null;
+const musicItem = () => ({ id: 'music', icon: '♫', label: audio.musicOn ? 'Muziek aan' : 'Muziek uit', note: audio.musicOn ? 'Muziek staat aan' : 'Muziek staat uit', action: () => audio.setMusic(!audio.musicOn) });
+const backToMenu = () => show(role === 'tv' || localGame ? 'tvReady' : 'home');
+let ringSelected = null;
+const setRingNote = it => { const t = it ? (it.note || it.label) : ''; if ($('ringNote').textContent !== t) $('ringNote').textContent = t; };
+
+// Elk menu is een ring (Stephan: overal, ook in toekomstige menu's). Hier staat per scherm welke keuzes er zijn.
+function ringSpec() {
+  if (role === 'controller') return null;
   const scr = activeScreen();
-  const music = [audio.musicOn ? 'Muziek uit' : 'Muziek aan', () => audio.setMusic(!audio.musicOn)];
-  const host = role === 'tv' || localGame;
-  if (scr === 'tvReady') return null; // daar staat het ringmenu
-  if (host && scr === 'help') return { down: ['Terug', () => show('tvReady')] };
-  if (host && scr === 'cookbook') {
-    const d = dishes[cbIndex];
+  const boardReady = role !== 'tv' || tvHandsfreeReady;
+  if (scr === 'tvReady') {
+    if (phase !== 'idle' || rangeOnTv || !(localGame || (role === 'tv' && tvHandsfreeReady))) return null;
+    $('tvReady').classList.add('title-only'); // klaar: het bord met de ring eromheen
+    const lvl = currentLevel();
+    const items = [
+      { id: 'start', icon: '▶', label: 'Start', note: 'Start de afdaling', action: () => { chosenRecipe = null; enterGame(true); } },
+      { id: 'cookbook', icon: '📖', label: 'Kookboek', note: 'Kies een gerecht', action: openCookbook },
+      { id: 'level', icon: '📶', label: LEVEL_NAME[lvl], note: '▲ moeilijker · ▼ makkelijker', up: () => shiftLevel(1), down: () => shiftLevel(-1), action: () => shiftLevel(1, true) },
+      musicItem(),
+      { id: 'help', icon: 'ⓘ', label: 'Uitleg', note: 'Zo werkt het', action: () => show('help') },
+    ];
+    if (role === 'tv') items.push({ id: 'range', icon: '↔', label: 'Kantelbereik', note: 'Meet hoe ver je kantelt', action: () => link?.send({ type: 'remeasure' }) });
+    else items.push(
+      { id: 'settings', icon: '⚙', label: 'Instellingen', note: 'Besturing en niveau', action: openSettings },
+      { id: 'exit', icon: '✕', label: 'Afsluiten', note: 'Terug naar de website', action: exitLocal },
+    );
+    return { key: 'main', items, onSelect: setRingNote };
+  }
+  if (!boardReady) return null;
+  if (scr === 'cookbook') {
+    const items = dishes.map((d, i) => ({
+      id: 'dish' + i, icon: d.playable ? d.recipe.emoji : '🔒', label: d.playable ? d.recipe.name : '???', locked: !d.playable,
+      action: d.playable ? () => playDish(d.recipe) : null,
+    }));
+    items.push({ id: 'back', icon: '↩', label: 'Terug', action: backToMenu });
+    const next = dishes.findIndex(d => d.isNext);
     return {
-      left: ['Vorige', () => moveCookbook(-1)],
-      right: ['Volgende', () => moveCookbook(1)],
-      ...(d?.playable ? { up: ['Speel ' + d.recipe.name, () => playDish(d.recipe)] } : {}),
-      down: ['Terug', () => show('tvReady')],
+      key: 'cookbook', items, back: backToMenu, start: 'dish' + Math.max(0, next),
+      onSelect: it => {
+        if (!it || it.id === ringSelected) return;
+        ringSelected = it.id;
+        if (it.id.startsWith('dish')) { cbIndex = Number(it.id.slice(4)); renderCookbook(); }
+      },
     };
   }
-  if (scr === 'gameScreen' && (phase === 'paused' || phase === 'autoPaused')) {
-    return {
-      up: ['Verder', () => resumeRun(true)],
-      left: ['Opnieuw', () => startRun(true)],
-      right: music,
-      down: ['Stoppen', toBoardMenu],
-    };
-  }
-  if (scr === 'gameScreen' && phase === 'finished') {
-    return {
-      up: [chosenRecipe ? 'Nog een keer' : 'Nieuwe afdaling', () => enterGame(true)],
-      right: music,
-      down: ['Menu', toBoardMenu],
-    };
+  if (scr === 'help') return { key: 'help', items: [{ id: 'back', icon: '↩', label: 'Terug', action: backToMenu }], back: backToMenu };
+  if (scr === 'gameScreen' && (handsfreeActive() || localGame)) {
+    if (phase === 'paused' || phase === 'autoPaused') {
+      return { key: 'pause', items: [
+        { id: 'resume', icon: '▶', label: 'Verder', action: () => resumeRun(true) },
+        { id: 'restart', icon: '↻', label: 'Opnieuw', action: () => startRun(true) },
+        musicItem(),
+        { id: 'stop', icon: '■', label: 'Stoppen', action: toBoardMenu },
+      ] };
+    }
+    if (phase === 'finished') {
+      return { key: 'finish', items: [
+        { id: 'again', icon: '▶', label: chosenRecipe ? 'Nog een keer' : 'Nieuwe afdaling', action: () => enterGame(true) },
+        musicItem(),
+        { id: 'menu', icon: '☰', label: 'Menu', action: toBoardMenu },
+      ], back: toBoardMenu };
+    }
   }
   return null;
 }
@@ -854,7 +890,7 @@ function closeLink() {
   homeHosting = false;
   try { link?.destroy(); } catch { /* */ }
   link = null;
-  remoteTilt = { lr: 0, fb: 0 };
+  remoteTilt = { lr: 0, fb: 0 }; remoteMenuTilt = { lr: 0, fb: 0 };
   lastRemoteAt = 0;
 }
 
@@ -915,7 +951,7 @@ function startTvPairing() {
         $('tvReady').classList.remove('title-only');
         tvStep('tvPhoneStep', true); tvStep('tvSensorStep', false); tvStep('tvCalStep', false); tvStep('tvRangeStep', false);
         $('tvRange').hidden = true;
-        remoteTilt = { lr: 0, fb: 0 };
+        remoteTilt = { lr: 0, fb: 0 }; remoteMenuTilt = { lr: 0, fb: 0 };
         show('tvReady');
       },
       onData: onTvData,
@@ -937,6 +973,7 @@ function onTvData(d) {
   switch (d.type) {
     case 'tilt':
       remoteTilt = { lr: Number(d.lr) || 0, fb: Number(d.fb) || 0 };
+      remoteMenuTilt = { lr: Number(d.ml ?? d.lr) || 0, fb: Number(d.mf ?? d.fb) || 0 };
       remoteAct = Number.isFinite(d.act) ? d.act : null;
       remoteActAt = performance.now();
       break;
@@ -971,6 +1008,7 @@ function onTvData(d) {
     case 'resume': resumeRun(true); break;
     case 'music': audio.setMusic(!!d.enabled); break;
     case 'easy': save(EASY_KEY, !!d.on); break;
+    case 'level': if (LEVEL_NAME[d.level]) tvLevel = d.level; break;
     case 'sound': audio.setSound(!!d.enabled); break;
     case 'menu': resetGameView(); setPhase('idle'); show('tvReady'); break;
     case 'disconnect': resetGameView(); startTvPairing(); break;
@@ -1041,6 +1079,11 @@ function startController(code) {
       onData: d => {
         if (d.type === 'finished') setControllerState('finished');
         if (d.type === 'remeasure' && input.sensor.calibrated) startControllerRange();
+        if (d.type === 'level' && LEVELS.includes(d.level)) {
+          input.applyPreset(d.level);
+          save(EASY_KEY, d.level === 'supereasy');
+          if (activeScreen() === 'settings') renderSettings();
+        }
         if (d.type === 'state') setControllerState({ idle: 'ready', countdown: 'running', running: 'running', paused: 'paused', autoPaused: 'paused', finished: 'finished' }[d.state] || 'ready');
         if (d.type === 'busy') $('controllerConnectStatus').textContent = 'Er is al een telefoon met deze tv verbonden.';
       },
@@ -1076,9 +1119,9 @@ $('disconnectTv').onclick = () => { link?.send({ type: 'disconnect' }); setTimeo
 
 // ---------- Overige navigatie ----------
 $('openHelp').onclick = () => show('help');
-$('helpBack').onclick = () => show(role === 'tv' || localGame ? 'tvReady' : 'home');
+$('helpBack').onclick = backToMenu;
 $('openCookbook').onclick = openCookbook;
-$('cookbookBack').onclick = () => show(role === 'tv' || localGame ? 'tvReady' : 'home');
+$('cookbookBack').onclick = backToMenu;
 
 // ---------- Kookboek ----------
 let dishes = [];
@@ -1087,6 +1130,7 @@ function openCookbook() {
   dishes = dishList();
   const next = dishes.findIndex(d => d.isNext);
   cbIndex = Math.max(0, next >= 0 ? next : 0);
+  ringSelected = null;
   renderCookbook();
   show('cookbook');
 }
@@ -1190,6 +1234,7 @@ function frame(now) {
   }
 
   const tilt = role === 'tv' ? remoteTilt : input.read(dt, role === 'controller' ? 'sensor' : undefined);
+  const menuTilt = role === 'tv' ? remoteMenuTilt : input.readMenu(role === 'controller' ? 'sensor' : undefined);
   if (input.sensor.receiving && activeScreen() === 'settings') {
     $('liveDot').style.transform = `translate(${(tilt.lr || 0) * 44}px, ${-(tilt.fb || 0) * 44}px)`;
   }
@@ -1199,7 +1244,7 @@ function frame(now) {
     tiltAccum += dt;
     // In een menu op de telefoon (instellingen) bestuur je de tv niet: dan sturen we 'recht'.
     const inMenu = activeScreen() !== 'controllerScreen';
-    if (tiltAccum >= 1 / NET.tiltSendHz) { tiltAccum = 0; link.send({ type: 'tilt', lr: inMenu ? 0 : tilt.lr, fb: inMenu ? 0 : tilt.fb, act: input.activity() }); }
+    if (tiltAccum >= 1 / NET.tiltSendHz) { tiltAccum = 0; link.send({ type: 'tilt', lr: inMenu ? 0 : tilt.lr, fb: inMenu ? 0 : tilt.fb, ml: inMenu ? 0 : menuTilt.lr, mf: inMenu ? 0 : menuTilt.fb, act: input.activity() }); }
   }
 
   // Handsfree: op- en afstappen herkennen aan de onrust van de sensor.
@@ -1208,8 +1253,7 @@ function frame(now) {
   const act = role === 'tv' ? remote : (role === null && input.sensor.receiving ? input.activity() : null);
   const pev = presence.update(realDt, act);
   if (pev && handsfreeActive()) onPresence(pev);
-  tiltMenu.update(realDt, tilt, menuOptions());
-  ringMenu.update(realDt, tilt, ringItems());
+  ringMenu.update(realDt, menuTilt, ringSpec());
   // Zonder tik geen geluid (en op iPad ook geen 'wakker blijven'): laat zien dat één tik helpt.
   const scr = activeScreen();
   $('tapHint').hidden = !(audio.soundOn && !audio.running && role !== 'controller' && ((scr === 'home' && bigScreen.matches) || scr === 'tvReady'));

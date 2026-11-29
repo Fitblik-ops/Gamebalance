@@ -162,8 +162,7 @@ export function createGame(rng = Math.random) {
     const targetSpeed = state.practice ? PRACTICE.speed : levelSpeed * (1 - brake);
     state.speed += (targetSpeed - state.speed) * Math.min(1, dt * SPEED.response);
 
-    let targetX = clamp(lr * STEER.range, -PISTE.halfWidth, PISTE.halfWidth);
-    // Stuurhulp: trek de koers naar het eerstvolgende ingrediënt als je die kant op stuurt.
+    // Stuurhulp: helpt je naar het eerstvolgende ingrediënt als je die kant op stuurt.
     const help = state.practice ? ASSIST.start : lerp(ASSIST.start, ASSIST.end, progress());
     if (state.easy) {
       // Super easy: richting telt, niet hoe ver je leunt.
@@ -175,20 +174,30 @@ export function createGame(rng = Math.random) {
         if (next && Math.abs(next.x - state.boardX) < ASSIST.radius) want = clamp((next.x - state.boardX) * 3, -EASY.speed, EASY.speed);
       }
       state.vx += (want - state.vx) * Math.min(1, dt * EASY.response);
-      targetX = clamp(state.boardX + state.vx * dt, -PISTE.halfWidth, PISTE.halfWidth);
-    } else if (help > 0 && Math.abs(lr) >= ASSIST.minInput) {
-      const next = nextAhead();
-      if (next && Math.abs(next.x - targetX) < ASSIST.radius) targetX += (next.x - targetX) * help;
-    }
-    if (state.easy) {
-      state.boardX = targetX;
+      state.boardX = clamp(state.boardX + state.vx * dt, -PISTE.halfWidth, PISTE.halfWidth);
       state.edge = state.lean = clamp(state.vx / EASY.speed, -1, 1);
     } else {
+      // Kantelen = een bocht inzetten, recht staan = rechtdoor op de plek waar je bent.
+      // Je gaat dus niet vanzelf terug naar het midden van de piste.
+      let intent = lr;
+      if (help > 0 && Math.abs(lr) >= ASSIST.minInput) {
+        const next = nextAhead();
+        if (next) {
+          const dx = next.x - state.boardX;
+          // Stuur je naar het ingrediënt toe, dan zet de hulp de bocht precies goed in en uit.
+          if (Math.sign(dx) === Math.sign(lr) || Math.abs(dx) < 0.5) {
+            const ideal = clamp((dx - state.vx * CARVE.anticipate) / CARVE.width, -1, 1);
+            intent += (ideal - intent) * help;
+          }
+        }
+      }
       // Eerst verandert je houding, dan draait het board, en pas dan verandert je richting.
-      const intent = clamp((targetX - state.boardX - state.vx * CARVE.anticipate) / CARVE.width, -1, 1);
-      state.lean += (intent - state.lean) * Math.min(1, dt * CARVE.bodyRate);
-      state.edge += (state.lean - state.edge) * Math.min(1, dt * CARVE.edgeRate);
-      state.vx += (state.edge * CARVE.maxSide - state.vx) * Math.min(1, dt * CARVE.sideRate);
+      // Een bocht uitrijden (board weer vlak) gaat sneller dan hem inzetten: je rijdt niet ver door.
+      const out = (to, from) => (Math.abs(to) < Math.abs(from) && Math.sign(to) !== -Math.sign(from) ? CARVE.release : 1);
+      state.lean += (intent - state.lean) * Math.min(1, dt * CARVE.bodyRate * out(intent, state.lean));
+      state.edge += (state.lean - state.edge) * Math.min(1, dt * CARVE.edgeRate * out(state.lean, state.edge));
+      const wantVx = state.edge * CARVE.maxSide;
+      state.vx += (wantVx - state.vx) * Math.min(1, dt * CARVE.sideRate * out(wantVx, state.vx));
       state.boardX += state.vx * dt;
       if (Math.abs(state.boardX) > PISTE.halfWidth) { state.boardX = Math.sign(state.boardX) * PISTE.halfWidth; state.vx = 0; }
     }

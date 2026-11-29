@@ -1,23 +1,32 @@
-// Ringmenu rond het Mount Chef-bord. De keuze bovenaan is geselecteerd.
-// Board: links/rechts kantelen draait de ring, naar voren vasthouden = gaan.
+// Ringmenu: de standaard voor elk menu in Mount Chef.
+// Keuzes staan in een ring rond een bord in het midden; de keuze bovenaan is geselecteerd.
+// Board: links/rechts kantelen draait de ring één stap (daarna even pauze), naar voren
+// vasthouden = kiezen, naar achteren vasthouden = terug (of: lager niveau bij de niveauknop).
 // Touch/muis: veeg om te draaien; tik op een keuze, dan draait hij naar boven en opent hij.
 import { TILT_MENU } from './config.js';
 
-const RING = { stepHold: 0.35, goHold: 1.0, spin: 9, tapOpenDelay: 480, swipe: 40 };
+const RING = {
+  stepHold: 0.45,   // zo lang schuin voordat de ring een stap draait
+  stepPause: 1.0,   // daarna zo lang geen nieuwe stap, ook als je schuin blijft staan
+  goHold: 1.0,      // naar voren/achteren vasthouden om te kiezen
+  spin: 8,          // hoe vlot de ring naar zijn nieuwe stand draait
+  tapOpenDelay: 520,
+  swipe: 60,
+};
 
-export function createRingMenu(root, noteEl) {
+export function createRingMenu(root) {
+  let spec = null;
   let items = [];
-  let sel = 0;          // index van de geselecteerde keuze
-  let pos = 0;          // getekende positie (loopt vloeiend naar sel)
-  let armed = false, neutralFor = 0, holdDir = null, holdFor = 0;
+  let sel = 0, pos = 0;
+  let armed = false, neutralFor = 0, holdDir = null, holdFor = 0, pause = 0;
   let lastKey = '';
   let pendingOpen = null;
-  let remembered = null; // laatst gekozen keuze, ook als het menu even weg was
+  const remembered = new Map(); // per menu de laatst gekozen keuze
   const els = [];
   const dot = root.querySelector('.ring-dot');
   const track = root.querySelector('.ring-items');
-
-  function wrap(i) { const n = items.length || 1; return ((i % n) + n) % n; }
+  const wrap = i => { const n = items.length || 1; return ((i % n) + n) % n; };
+  const current = () => items[wrap(sel)];
 
   function build() {
     track.innerHTML = '';
@@ -27,7 +36,7 @@ export function createRingMenu(root, noteEl) {
       b.className = 'ring-item';
       b.type = 'button';
       b.dataset.id = it.id;
-      b.innerHTML = `<span class="ri-icon">${it.icon}</span><span class="ri-label"></span>`;
+      b.innerHTML = '<span class="ri-icon"></span><span class="ri-label"></span>';
       b.addEventListener('click', e => { e.stopPropagation(); if (!moved) tapItem(i); });
       track.appendChild(b);
       els.push(b);
@@ -35,136 +44,150 @@ export function createRingMenu(root, noteEl) {
   }
 
   function select(i) {
-    // Kies de kortste weg rond de ring, zodat hij niet de verkeerde kant op draait.
+    // De kortste weg rond de ring, zodat hij nooit de verkeerde kant op draait.
     const n = items.length;
-    const target = wrap(i);
-    let delta = target - wrap(sel);
+    let delta = wrap(i) - wrap(sel);
     if (delta > n / 2) delta -= n;
     if (delta < -n / 2) delta += n;
+    if (!delta) return;
     sel += delta;
-    renderLabels();
+    render();
   }
 
   function tapItem(i) {
     clearTimeout(pendingOpen);
-    if (wrap(i) === wrap(sel)) { activate(); return; }
+    if (wrap(i) === wrap(sel)) { go('up'); return; }
     select(i);
-    pendingOpen = setTimeout(activate, RING.tapOpenDelay);
+    pendingOpen = setTimeout(() => go('up'), RING.tapOpenDelay);
   }
 
-  function activate() {
+  // 'up' = kiezen (of hoger niveau), 'down' = terug (of lager niveau).
+  function go(dir) {
     clearTimeout(pendingOpen);
-    const it = items[wrap(sel)];
+    const it = current();
     if (!it) return;
+    const fn = dir === 'up' ? (it.up || it.action) : (it.down || spec?.back);
+    if (!fn) return;
     const el = els[wrap(sel)];
     el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
-    it.action();
+    fn();
   }
 
-  function renderLabels() {
+  function render() {
     items.forEach((it, i) => {
+      els[i].querySelector('.ri-icon').textContent = it.icon;
       els[i].querySelector('.ri-label').textContent = it.label;
       els[i].classList.toggle('sel', i === wrap(sel));
+      els[i].classList.toggle('locked', !!it.locked);
+      els[i].classList.toggle('updown', !!(it.up && it.down));
     });
-    const cur = items[wrap(sel)];
-    if (noteEl) noteEl.textContent = cur ? (cur.note || cur.label) : '';
+    remembered.set(spec?.key, current()?.id);
+    spec?.onSelect?.(current());
   }
 
   function layout() {
     const n = items.length;
     if (!n) return;
     const w = root.clientWidth, h = root.clientHeight;
-    const rx = Math.min(w * 0.40, h * 0.95), ry = h * 0.39;
+    const rx = Math.min(w * 0.42, h * 1.0), ry = h * 0.39;
     items.forEach((it, i) => {
-      let rel = i - pos;
-      rel = ((rel % n) + n) % n; if (rel > n / 2) rel -= n;
+      let rel = ((i - pos) % n + n) % n; if (rel > n / 2) rel -= n;
       const a = -Math.PI / 2 + rel * (2 * Math.PI / n);
-      const x = Math.cos(a) * rx, y = Math.sin(a) * ry;
-      const near = Math.max(0, 1 - Math.abs(rel)); // 1 bovenaan, 0 een plek verder
-      const s = 0.78 + near * 0.32;
-      els[i].style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${s})`;
+      const near = Math.max(0, 1 - Math.abs(rel));
+      els[i].style.transform = `translate(-50%, -50%) translate(${Math.cos(a) * rx}px, ${Math.sin(a) * ry}px) scale(${0.78 + near * 0.32})`;
       els[i].style.zIndex = String(10 + Math.round(near * 10));
-      els[i].style.opacity = String(0.6 + near * 0.4);
+      els[i].style.opacity = String(0.62 + near * 0.38);
     });
   }
 
-  // Vegen met de vinger (of muis).
+  // Vegen met de vinger of muis: elke ~60 px een stap.
   let downX = null, downY = 0, moved = false;
-  root.addEventListener('pointerdown', e => { downX = e.clientX; downY = e.clientY; moved = false; });
-  root.addEventListener('pointermove', e => {
+  // Vegen werkt overal op het scherm zolang de ring zichtbaar is.
+  document.addEventListener('pointerdown', e => { if (root.hidden) return; downX = e.clientX; downY = e.clientY; moved = false; });
+  document.addEventListener('pointermove', e => {
     if (downX == null) return;
     const dx = e.clientX - downX;
     if (Math.abs(dx) > RING.swipe && Math.abs(dx) > Math.abs(e.clientY - downY)) {
       moved = true;
       clearTimeout(pendingOpen);
       select(sel + (dx < 0 ? 1 : -1));
-      downX = e.clientX; // lange veeg = meerdere stappen
+      downX = e.clientX;
     }
   });
   const up = () => { downX = null; };
-  root.addEventListener('pointerup', up);
-  root.addEventListener('pointercancel', up);
+  document.addEventListener('pointerup', up);
+  document.addEventListener('pointercancel', up);
 
-  function setProgress(p) {
-    root.style.setProperty('--go', p);
-    root.classList.toggle('going', p > 0);
+  function setProgress(dir, p) {
+    root.style.setProperty('--go', dir === 'up' ? p : 0);
+    root.style.setProperty('--back', dir === 'down' ? p : 0);
   }
 
-  // items: [{ id, icon, label, note, action }] of null (ring verborgen).
-  function update(dt, tilt, list) {
-    const key = list ? list.map(i => i.id).join('|') : '';
+  // next: { key, items: [{ id, icon, label, action, up?, down?, locked? }], back?, onSelect?, start? } of null.
+  function update(dt, tilt, next) {
+    const key = next ? next.key + ':' + next.items.map(i => i.id).join('|') : '';
+    spec = next;
     if (key !== lastKey) {
-      if (items.length) remembered = items[wrap(sel)]?.id;
-      const keepId = remembered;
       lastKey = key;
-      items = list || [];
-      root.hidden = !list;
-      document.body.classList.toggle('ring-menu', !!list);
-      armed = false; neutralFor = 0; holdDir = null; holdFor = 0;
+      items = next ? next.items : [];
+      root.hidden = !next;
+      document.body.classList.toggle('ring-menu', !!next);
+      document.body.dataset.ring = next ? next.key : '';
+      armed = false; neutralFor = 0; holdDir = null; holdFor = 0; pause = 0;
       build();
+      const keepId = next ? (remembered.get(next.key) ?? next.start) : null;
       const keep = items.findIndex(i => i.id === keepId);
       sel = pos = keep >= 0 ? keep : 0;
-      setProgress(0);
+      setProgress(null, 0);
+      if (next) render();
     }
-    if (!list) return;
-    items = list; // labels kunnen veranderen (muziek aan/uit)
-    renderLabels();
+    if (!next) return;
+    items = next.items; // labels kunnen veranderen (muziek aan/uit, niveau)
+    render();
     pos += (sel - pos) * Math.min(1, dt * RING.spin);
     layout();
 
     const lr = tilt.lr || 0, fb = tilt.fb || 0;
     if (dot) dot.style.transform = `translate(${lr * 30}px, ${-fb * 30}px)`;
+    pause = Math.max(0, pause - dt);
     const neutral = Math.abs(lr) < TILT_MENU.neutral && Math.abs(fb) < TILT_MENU.neutral;
     if (!armed) {
       neutralFor = neutral ? neutralFor + dt : 0;
       if (neutralFor >= TILT_MENU.rearmSeconds) armed = true;
       root.classList.toggle('armed', armed);
-      setProgress(0);
+      setProgress(null, 0);
       return;
     }
     const ax = Math.abs(lr), ay = Math.abs(fb);
     let dir = null;
     if (Math.max(ax, ay) >= TILT_MENU.threshold) {
       if (ax >= ay && ay <= ax * TILT_MENU.crossLimit) dir = lr > 0 ? 'right' : 'left';
-      else if (ay > ax && ax <= ay * TILT_MENU.crossLimit && fb > 0) dir = 'up';
+      else if (ay > ax && ax <= ay * TILT_MENU.crossLimit) dir = fb > 0 ? 'up' : 'down';
     }
     if (dir !== holdDir) { holdDir = dir; holdFor = 0; }
-    if (!dir) { setProgress(0); return; }
+    if (!dir) { setProgress(null, 0); return; }
     holdFor += dt;
-    if (dir === 'up') {
-      setProgress(Math.min(1, holdFor / RING.goHold));
+    if (dir === 'up' || dir === 'down') {
+      const it = current();
+      const can = dir === 'up' ? !!(it?.up || it?.action) : !!(it?.down || spec.back);
+      if (!can) { setProgress(null, 0); return; }
+      setProgress(dir, Math.min(1, holdFor / RING.goHold));
       if (holdFor >= RING.goHold) {
         armed = false; neutralFor = 0; holdDir = null; holdFor = 0;
         root.classList.remove('armed');
-        setProgress(0);
-        activate();
+        setProgress(null, 0);
+        go(dir);
       }
-    } else if (holdFor >= RING.stepHold) {
-      // Blijf je schuin staan, dan draait hij rustig door.
-      holdFor = RING.stepHold - 0.45;
+    } else if (pause <= 0 && holdFor >= RING.stepHold) {
+      // Eén stap, dan even pauze: zo schiet je niet door naar een keuze die je niet wilt.
       select(sel + (dir === 'right' ? 1 : -1));
+      pause = RING.stepPause;
+      holdFor = 0;
     }
   }
 
-  return { update, get selectedId() { return items[wrap(sel)]?.id; }, select(id) { const i = items.findIndex(x => x.id === id); if (i >= 0) select(i); } };
+  return {
+    update,
+    get selectedId() { return current()?.id; },
+  };
 }
