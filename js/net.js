@@ -13,7 +13,9 @@ function PeerCtor() {
 
 // Het grote scherm: wacht op één telefoon (speler 1). Spelers 2 tot 4 kunnen er met dezelfde code bij
 // komen voor 'Samen spelen'; die gaan via onExtra en hebben een eigen plek (2, 3 of 4).
-export function host(code, { onStatus, onConnect, onData, onClose, onExtra }) {
+// allExtra: telefoons onderling ('Alleen hier' + Tegelijk). Dit apparaat is zelf speler 1, dus elke
+// telefoon die erbij komt krijgt meteen plek 2, 3 of 4.
+export function host(code, { onStatus, onConnect, onData, onClose, onExtra, allExtra = false }) {
   const Peer = PeerCtor();
   const peer = new Peer(NET.peerPrefix + code);
   let conn = null;
@@ -24,7 +26,7 @@ export function host(code, { onStatus, onConnect, onData, onClose, onExtra }) {
   peer.on('open', () => onStatus?.('Wachten op telefoon… scan de QR-code of voer de code in.'));
   peer.on('error', e => onStatus?.('Koppelfout: ' + e.type + '. Controleer internet en probeer opnieuw.'));
   peer.on('connection', c => {
-    if (conn && conn.open) {
+    if (allExtra || (conn && conn.open)) {
       const slot = onExtra ? freeSlot() : null;
       if (!slot) {
         // Vol: een vijfde telefoon weigeren we.

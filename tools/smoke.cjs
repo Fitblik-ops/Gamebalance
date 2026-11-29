@@ -403,7 +403,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     const tap = async id => { await page.click(`#ringMenu [data-id="${id}"]`); await page.waitForTimeout(1000); };
     await tap('together');
     check(await visible(page, '#together'), 'Samen opent een eigen ring');
-    check(!(await page.$('#ringMenu [data-id="multi"]')), 'Tegelijk staat er alleen op de tv');
+    check(!!(await page.$('#ringMenu [data-id="multi"]')), 'Tegelijk staat er ook zonder tv (telefoons onderling)');
     await tap('turns');
     check(await visible(page, '#match') && await page.$$eval('#matchRows .match-row', r => r.length) === 2, 'Om de beurt: kies het aantal spelers (2 voorgeselecteerd)');
     await tap('p3');
@@ -517,6 +517,72 @@ const inViewport = (page, sel) => page.evaluate(s => {
     check(await visible(tv.page, '#tvReady'), 'Menu gaat terug naar het hoofdmenu');
     clearInterval(jiggle);
     const errs = [...tv.errors, ...phones.flatMap(p => p.errors)];
+    check(errs.length === 0, `geen fouten in console (${errs.join(' | ')})`);
+    await ctx.close();
+  }
+
+  if (only('lmulti')) {
+    console.log("Tegelijk zonder tv (telefoons onderling)");
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 });
+    await ctx.grantPermissions(['accelerometer', 'gyroscope', 'magnetometer']);
+    const a = await open(ctx, base);
+    await a.page.evaluate(() => window.__mountChef.input.setControl('sensor'));
+    await a.page.click('#openLocalGame');
+    await a.page.waitForTimeout(600);
+    const orientA = (b, g) => a.page.evaluate(([b, g]) => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: b, gamma: g })), [b, g]);
+    const sel0 = await a.page.evaluate(() => window.__mountChef.ring.selectedId);
+    for (let i = 0; i < 50; i++) { await orientA(Math.sin(i) * 1.2, 18); await a.page.waitForTimeout(50); }
+    for (let i = 0; i < 10; i++) { await orientA(0, 0); await a.page.waitForTimeout(50); }
+    check(await a.page.evaluate(() => window.__mountChef.ring.selectedId) === sel0 && await visible(a.page, '#tvReady'), 'Alleen hier: kantelen draait de ring niet');
+    check(!(await visible(a.page, '.ring-pad')), 'Alleen hier: geen kantel-indicator bij de ring');
+    const tapA = async id => { await a.page.click(`#ringMenu [data-id="${id}"]`); await a.page.waitForTimeout(1000); };
+    await tapA('together');
+    check(await visible(a.page, '#ringMenu [data-id="multi"]'), 'Alleen hier: Tegelijk staat in de Samen-ring');
+    await tapA('multi');
+    const code = (await a.page.textContent('#lobbyCode')).trim();
+    check(/^\d{6}$/.test(code) && await a.page.evaluate(() => !!document.querySelector('#lobbyQr img, #lobbyQr canvas')), `lobby op de telefoon met code en QR (${code})`);
+    // Zelfde route als code invullen op de startpagina (startController); dat veld is alleen zichtbaar op touch.
+    const b = await open(ctx, `${base}?mode=controller&code=${code}`);
+    await b.page.setViewportSize({ width: 844, height: 390 });
+    await b.page.waitForTimeout(300);
+    await b.page.click('#controllerConnect');
+    await b.page.waitForTimeout(300);
+    let gB = 0, jig = null, k = 0;
+    jig = setInterval(() => { k++; b.page.evaluate(([bb, g]) => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: bb, gamma: g })), [Math.sin(k * 1.7) * 1.2, gB + Math.sin(k * 2.3) * 1.2]).catch(() => {}); }, 60);
+    await b.page.waitForTimeout(1200);
+    check(await visible(b.page, '#lobby'), 'andere telefoon met de code komt in dezelfde lobby');
+    check(await a.page.$$eval('#lobbySlots .lobby-slot.on', r => r.length) === 2 && await b.page.$$eval('#lobbySlots .lobby-slot.on', r => r.length) === 2, 'beide telefoons zien 2 spelers');
+    check(await b.page.evaluate(() => !!window.__mountChef.ring.selectedId) && !(await visible(b.page, '.ring-pad')), 'tweede telefoon heeft de ring (vegen en tikken)');
+    await a.page.screenshot({ path: `${OUT}/lmulti-lobby.png` });
+    await tapA('go');
+    await a.page.waitForTimeout(300);
+    check(await visible(a.page, '#multiScreen') && await visible(b.page, '#multiScreen'), 'raster op beide telefoons');
+    check(await a.page.$$eval('#mpGrid .mp-cell:not([hidden])', r => r.length) === 2 && await b.page.$$eval('#mpGrid .mp-cell:not([hidden])', r => r.length) === 2, 'twee pistes op elke telefoon');
+    await a.page.waitForTimeout(3600);
+    const phase = p => p.evaluate(() => window.__mountChef.multi.race?.phase);
+    check(await phase(a.page) === 'running' && await phase(b.page) === 'running', 'na het aftellen rijden beide telefoons');
+    gB = 16;
+    await a.page.keyboard.down('ArrowLeft');
+    await a.page.waitForTimeout(1800);
+    await a.page.keyboard.up('ArrowLeft');
+    const xsA = await a.page.evaluate(() => window.__mountChef.multi.race.players.map(p => p.game.state.boardX));
+    const xsB = await b.page.evaluate(() => window.__mountChef.multi.race.players.map(p => p.game.state.boardX));
+    check(xsA[0] < -0.1 && xsB[1] > 0.1, `elke telefoon stuurt zijn eigen speler (${xsA[0].toFixed(1)} / ${xsB[1].toFixed(1)})`);
+    check(Math.abs(xsA[1] - xsB[1]) < 1 && Math.abs(xsB[0] - xsA[0]) < 1, `de ander rijdt live mee in het raster (${xsA[1].toFixed(1)}≈${xsB[1].toFixed(1)}, ${xsB[0].toFixed(1)}≈${xsA[0].toFixed(1)})`);
+    await a.page.screenshot({ path: `${OUT}/lmulti-race-a.png` });
+    await b.page.screenshot({ path: `${OUT}/lmulti-race-b.png` });
+    for (const ph of [a, b]) await ph.page.evaluate(() => { for (const p of window.__mountChef.multi.race.players) if (!p.proxy) p.game.state.time = 0.05; });
+    await a.page.waitForTimeout(2500);
+    check(await visible(a.page, '#multiResult') && await visible(b.page, '#multiResult'), 'uitslag op beide telefoons');
+    const rows = async p => p.$$eval('#mrRows .ps', r => r.map(e => e.textContent).join(','));
+    check(await rows(a.page) === await rows(b.page), `zelfde uitslag op beide telefoons (${await rows(a.page)})`);
+    await a.page.screenshot({ path: `${OUT}/lmulti-result.png` });
+    await b.page.click('#ringMenu [data-id="leave"]');
+    await b.page.waitForTimeout(800);
+    check(await visible(b.page, '#home'), 'tweede telefoon kan stoppen');
+    check(await a.page.evaluate(() => window.__mountChef.multi.playerCount) === 1, 'host ziet dat de ander weg is');
+    clearInterval(jig);
+    const errs = [...a.errors, ...b.errors];
     check(errs.length === 0, `geen fouten in console (${errs.join(' | ')})`);
     await ctx.close();
   }

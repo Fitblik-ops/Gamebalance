@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.25.0 – Tegelijk zonder tv, ring met vegen en tikken bij Alleen hier (2026-11-29)
+
+- Tegelijk tussen telefoons: kies bij 'Alleen hier' Samen → Tegelijk. Je telefoon toont een code en QR-code. Op de andere telefoon(s) vul je die code in op de startpagina ('Meedoen met code') of scan je de QR-code. Daarna zie je op elke telefoon hetzelfde raster als op de tv: een piste per speler, live stand en de anderen als geest op je eigen piste. 2 tot 4 telefoons.
+- Hoe het werkt: elke telefoon rekent alleen zijn eigen speler uit en stuurt ongeveer 15 keer per seconde zijn stand naar de anderen (via de telefoon die de lobby opende). Tussen twee berichten rijden de anderen gewoon door. Komt de laatste stand van iemand niet aan, dan volgt de uitslag 4 s na je eigen finish.
+- De telefoon die de lobby opende kiest het gerecht en start; de anderen kunnen ook starten of stoppen. Je eigen vak heeft een dikkere rand.
+- Alleen hier: de ring bedien je met vegen en tikken (en pijltjes op een toetsenbord), niet meer met de sensor. De sensor stuurt alleen in de afdaling. De kantel-indicator bij de ring is daar weg.
+- Op de startpagina heet 'Koppel met je tv' nu 'Meedoen met code', omdat het ook voor een andere telefoon werkt.
+- Lobby past op een dwarse telefoon: code groot en leesbaar, vier plekken naast elkaar.
+
 ## 2.24.0 – Valse 'afgestapt' opgelost, pauzeren met het board, melding voor oude tv-browsers (2026-11-29)
 
 - Oorzaak van de valse 'afgestapt'-pauzes: Chrome (onder andere op Android) stuurt pas een nieuwe sensorwaarde als de hoek meer dan 0,1° verandert. Sta je rustig op je board, bijvoorbeeld rechtdoor op hoge snelheid, dan komen er nauwelijks waarden binnen. De code zag 'te weinig waarden' als 'stil', en dus als afgestapt. Beide assen werden wel gebruikt, op ruwe, niet gestabiliseerde waarden. Het lag dus niet aan de drempels. Nu geldt: weinig waarden = onbekend. Pas als er 6 s vrijwel niets binnenkomt, ligt het board echt stil.

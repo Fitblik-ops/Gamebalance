@@ -551,6 +551,7 @@ body.ring-menu .screen.active { touch-action: pan-y; }
 }
 .ring-item.sel .ri-label { background: var(--gold); color: var(--ink); border-color: var(--gold); }
 .ring-item.go .ri-icon { animation: chosen .4s ease-out; }
+body.touch-ring .ring-pad { display: none; }
 .ring-pad { position: absolute; right: 3vw; bottom: 4vh; width: 76px; height: 76px; border-radius: 50%; border: 2px solid #ffffff40; background: #07162999; display: grid; place-items: center; }
 .ring-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 12px var(--mint); }
 .ring-menu:not(.armed) .ring-dot { background: #ffffff66; box-shadow: none; }
@@ -601,7 +602,17 @@ body.ring-menu .tv-title-only h1 { animation: none; }
 .lobby-slot .pd { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 900; background: #ffffff14; color: #ffffff88; }
 .lobby-slot.on { border-style: solid; border-color: var(--pc); color: #fff; }
 .lobby-slot.on .pd { background: var(--pc); color: var(--ink); }
+.lobby-slot.me { box-shadow: 0 0 0 3px #fff inset; }
 @media (max-width: 560px) { .lobby-body { grid-template-columns: 1fr; justify-items: center; } }
+/* Telefoon dwars (Tegelijk zonder tv): code goed leesbaar, alles past zonder scrollen. */
+@media (max-height: 500px) {
+  .lobby-panel h2 { display: none; }
+  .lobby-qr img, .lobby-qr canvas { width: 96px !important; }
+  .lobby-code { font-size: 30px; }
+  .lobby-slots { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .lobby-slot { padding: 8px 4px; }
+  .lobby-slot .pd { width: 36px; height: 36px; font-size: 18px; }
+}
 
 #multiScreen { background: #0b1c30; }
 .mp-grid { position: absolute; inset: 0; display: grid; gap: 4px; background: #061424; }
@@ -622,6 +633,8 @@ body.ring-menu .tv-title-only h1 { animation: none; }
 @keyframes mpToast { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.8); } 20% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); } 100% { opacity: 0; transform: translate(-50%, -80%); } }
 .mp-off { position: absolute; right: 10px; top: 10px; font-size: 24px; display: none; }
 .mp-cell.offline .mp-off { display: block; }
+/* Zonder tv: je eigen vak krijgt een dikkere rand. */
+.mp-cell.me::after { box-shadow: inset 0 0 0 6px var(--pc, transparent); }
 .mp-cell.offline canvas { filter: grayscale(.8) brightness(.7); }
 .mp-time { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: #09243bf0; border: 3px solid var(--gold); color: #fff; font-weight: 900; font-size: 30px; font-variant-numeric: tabular-nums; box-shadow: 0 8px 30px #0008; }
 .mp-grid.n2 ~ .mp-time { top: 14px; transform: translateX(-50%); }

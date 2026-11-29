@@ -130,6 +130,8 @@ export function createInput() {
   // Controller: houd de schermstand van het begin vast, zodat per ongeluk draaien de besturing niet omgooit.
   let heldAngle = null;
   function holdAngle() { if (heldAngle == null) heldAngle = screenAngle(); }
+  // Tegelijk tussen telefoons: de telefoon ligt dan dwars op het board en volgt het scherm, net als 'Alleen hier'.
+  function releaseAngle() { heldAngle = null; }
   const angleChanged = () => heldAngle != null && screenAngle() !== heldAngle;
   // Kalibreren slaan we over: een plat board geeft al 0°. Een eerdere kalibratie blijft gelden.
   function autoCalibrate() { if (sensor.receiving && !sensor.calibrated) { sensor.calibrated = true; out.lr = out.fb = 0; } }
@@ -242,7 +244,7 @@ export function createInput() {
     settings, sensor,
     get preset() { return preset; },
     captureKey(fn) { capture = fn; },
-    holdAngle, angleChanged, readMenu,
+    holdAngle, releaseAngle, angleChanged, readMenu,
     applyPreset, setSetting, setCustom, setControl, setKey, autoCalibrate, connectSensor, calibrate, uncalibrate, read, measureRange, tiltDegrees, activity,
     onSensorData(fn) { listeners.sensorData.push(fn); },
   };

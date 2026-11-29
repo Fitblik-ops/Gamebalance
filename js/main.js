@@ -143,6 +143,10 @@ function showDishBanner(text) {
 // Rol van dit apparaat: null (lokaal), 'tv' (groot scherm) of 'controller' (telefoon).
 let role = null;
 let localGame = false; // 'Alleen hier': dit apparaat is scherm én besturing, met het game-hoofdmenu
+let localPeer = false; // deze telefoon doet zonder tv mee met 'Tegelijk' van een andere telefoon (code ingevuld)
+let lastTilt = { lr: 0, fb: 0 };
+// Zonder tv bedien je de ring met vegen en tikken; de sensor stuurt alleen in de afdaling.
+const touchRing = () => localGame || localPeer;
 let link = null;          // actieve PeerJS-koppeling
 let lastRemoteAt = 0;
 let remoteTilt = { lr: 0, fb: 0 };
@@ -156,8 +160,9 @@ let tvTitleTimer = null;
 function show(id) {
   for (const s of SCREENS) $(s).classList.toggle('active', s === id);
   document.body.classList.toggle('tv-mode', role === 'tv');
-  if (id === 'home') localGame = false;
+  if (id === 'home') { localGame = false; localPeer = false; }
   document.body.classList.toggle('local-mode', localGame);
+  document.body.classList.toggle('touch-ring', touchRing());
   if (role !== 'controller') document.body.classList.toggle('control-keyboard', input.settings.control === 'keyboard');
   document.body.classList.toggle('in-game', id === 'gameScreen');
   if (id !== 'gameScreen') menuMusic();
@@ -175,11 +180,14 @@ const multi = createMulti({
   recipe: () => nextDish(),
   p1Level: () => currentLevel(),
   p1Tilt: () => remoteTilt,
+  mode: () => (role === 'tv' ? 'tv' : localPeer ? 'guest' : 'host'),
+  localTilt: () => lastTilt,
+  leave: () => leaveLocalPeer(),
   pairUrl: () => pairUrl,
   pairCode: () => pairCodeNow,
   toMenu: () => toBoardMenu(),
   // Scant er een tweede telefoon terwijl je in het menu staat, dan gaat de tv naar 'Tegelijk'.
-  onJoin: () => { if (phase === 'idle' && ['tvReady', 'together', 'cookbook'].includes(activeScreen()) && tvHandsfreeReady) multi.openLobby(); },
+  onJoin: () => { if (phase === 'idle' && ['tvReady', 'together', 'cookbook'].includes(activeScreen()) && (tvHandsfreeReady || localGame)) multi.openLobby(); },
 });
 
 // ---------- 3D-wereld laden (los, zodat menu's ook werken zonder WebGL) ----------
@@ -320,6 +328,7 @@ function controllerReady() {
   link?.send({ type: 'rangeDone', ok: true, standard: true });
   link?.send({ type: 'level', level: currentLevel() });
   link?.send({ type: 'easy', on: superEasy() });
+  enterLocalPeer();
 }
 
 function calibrate() {
@@ -756,6 +765,35 @@ function toBoardMenu() {
 }
 
 // Het hoofdmenu: een ring van keuzes rond het Mount Chef-bord. Bovenaan = geselecteerd.
+// 'Tegelijk' zonder tv: deze telefoon wordt speler 1 en wacht op andere telefoons met dezelfde code.
+function openLocalLobby() {
+  if (!link) {
+    const code = makeCode();
+    const url = new URL(location.href);
+    url.search = ''; url.hash = '';
+    url.searchParams.set('mode', 'controller');
+    url.searchParams.set('code', code);
+    pairUrl = url.href; pairCodeNow = code;
+    try {
+      link = host(code, { allExtra: true, onExtra: ev => { if (localGame) multi.onExtra(ev); else if (ev.type === 'join') link?.dropExtra(ev.slot); } });
+    } catch (e) { console.error(e); return; }
+  }
+  multi.openLobby();
+}
+// Een gast stapt uit: verbinding dicht en terug naar het begin.
+function leaveLocalPeer() {
+  link?.send({ type: 'disconnect' });
+  setTimeout(() => { closeLink(); role = null; localPeer = false; show('home'); }, 100);
+}
+// Gast: pas naar de lobby als de sensor werkt. Dan ligt de telefoon dwars op het board, net als bij 'Alleen hier'.
+function enterLocalPeer() {
+  if (!localPeer || !input.sensor.receiving) return;
+  input.releaseAngle();
+  $('rotateLock').hidden = true;
+  lockLandscape();
+  multi.joinAsGuest();
+}
+
 function exitLocal() {
   localGame = false;
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch { /* */ }
@@ -804,7 +842,7 @@ const setRingNote = it => { const t = it ? (it.note || it.label) : ''; if ($('ri
 
 // Elk menu is een ring (Stephan: overal, ook in toekomstige menu's). Hier staat per scherm welke keuzes er zijn.
 function ringSpec() {
-  if (role === 'controller') return null;
+  if (role === 'controller' && !localPeer) return null;
   const scr = activeScreen();
   const boardReady = role !== 'tv' || tvHandsfreeReady;
   if (scr === 'tvReady') {
@@ -829,6 +867,7 @@ function ringSpec() {
   if (scr === 'together') {
     const items = [{ id: 'turns', icon: '🔁', label: 'Om de beurt', note: 'Eén board, tegen elkaars geest', action: () => openMatchSetup() }];
     if (role === 'tv') items.push({ id: 'multi', icon: '📱', label: 'Tegelijk', note: '2 tot 4 telefoons', action: () => multi.openLobby() });
+    else if (localGame) items.push({ id: 'multi', icon: '📱', label: 'Tegelijk', note: '2 tot 4 telefoons', action: openLocalLobby });
     items.push({ id: 'back', icon: '↩', label: 'Terug', action: backToMenu });
     return { key: 'together', items, back: backToMenu, onSelect: setTogetherNote };
   }
@@ -1281,7 +1320,10 @@ let tvBusy = false;
 function startController(code) {
   closeLink();
   tvBusy = false;
+  localPeer = false;
   role = 'controller';
+  pairCodeNow = code;
+  { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('mode', 'controller'); u.searchParams.set('code', code); pairUrl = u.href; }
   keepAwake();
   controllerStep('connect');
   setControllerState('ready');
@@ -1297,6 +1339,15 @@ function startController(code) {
         if (input.sensor.receiving) { input.autoCalibrate(); input.holdAngle(); controllerReady(); }
       },
       onData: d => {
+        if (d.type === 'player' && d.local) {
+          // De 'tv' is een andere telefoon: dan doen we zelf mee met het raster.
+          localPeer = true;
+          multi.reset();
+          multi.setSlot(Number(d.slot) || 2);
+          enterLocalPeer();
+          return;
+        }
+        if (localPeer) { multi.onPeer(d); return; }
         if (d.type === 'finished') setControllerState('finished');
         if (d.type === 'remeasure' && input.sensor.calibrated) startControllerRange();
         if (d.type === 'level' && LEVELS.includes(d.level)) {
@@ -1314,7 +1365,8 @@ function startController(code) {
         }
       },
       onClose: () => {
-        if (!tvBusy) $('controllerConnectStatus').textContent = 'Verbinding met tv verbroken. Scan de QR-code opnieuw.';
+        if (localPeer) { localPeer = false; multi.reset(); show('controllerScreen'); }
+        if (!tvBusy) $('controllerConnectStatus').textContent = 'Verbinding verbroken. Scan de QR-code opnieuw.';
         controllerStep('connect');
       },
     });
@@ -1428,7 +1480,7 @@ window.addEventListener('pagehide', () => { if (role === 'tv') audio.stopMusic()
 for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) {
   window.addEventListener(ev, () => {
     keepAwake();
-    if (role === 'controller' || !audio.soundOn) return;
+    if ((role === 'controller' && !localPeer) || !audio.soundOn) return;
     audio.unlock();
     if (activeScreen() !== 'gameScreen' && !audio.playing) menuMusic();
   }, { capture: true, passive: true });
@@ -1470,6 +1522,7 @@ function frame(now) {
   }
 
   const tilt = role === 'tv' ? remoteTilt : input.read(dt, role === 'controller' ? 'sensor' : undefined);
+  lastTilt = tilt;
   const menuTilt = role === 'tv' ? remoteMenuTilt : input.readMenu(role === 'controller' ? 'sensor' : undefined);
   if (input.sensor.receiving && activeScreen() === 'settings') {
     $('liveDot').style.transform = `translate(${(tilt.lr || 0) * 44}px, ${-(tilt.fb || 0) * 44}px)`;
@@ -1489,7 +1542,8 @@ function frame(now) {
   const act = role === 'tv' ? remote : (role === null && input.sensor.receiving ? input.activity() : null);
   const pev = presence.update(realDt, act);
   if (pev && handsfreeActive()) onPresence(pev);
-  ringMenu.update(realDt, menuTilt, ringSpec());
+  // Zonder tv: de ring bedien je met vegen en tikken (of pijltjes), niet met de sensor; die stuurt pas in de afdaling.
+  ringMenu.update(realDt, touchRing() ? input.readMenu('keyboard') : menuTilt, ringSpec());
   boardPause(realDt, menuTilt);
   // Zonder tik geen geluid (en op iPad ook geen 'wakker blijven'): laat zien dat één tik helpt.
   const scr = activeScreen();
@@ -1518,7 +1572,7 @@ function frame(now) {
     renderGhostBoard(ghosts, now);
     world.render(game.state, dt, now, emojiFor, ghosts);
   }
-  if (role === 'tv') multi.frame(dt, now);
+  multi.frame(dt, now);
 }
 requestAnimationFrame(frame);
 

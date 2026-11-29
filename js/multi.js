@@ -2,14 +2,27 @@
 // Elke speler krijgt een eigen piste in een raster. Iedereen rijdt hetzelfde parcours (zelfde zaadje),
 // met een eigen niveau en eigen hulp. Je vergelijkt op score.
 // Speler 1 is de telefoon die de tv al bedient; spelers 2 t/m 4 scannen dezelfde code.
+//
+// Zonder tv ('Alleen hier'): de telefoon die de lobby opent is speler 1 (host), de andere telefoons
+// vullen de code in. Elke telefoon rekent alleen zijn eigen speler uit en stuurt ~15 keer per seconde
+// een momentopname; de anderen zie je als 'proxy' die tussen twee momentopnamen doorrijdt.
 import { createGame, seededRng } from './game.js';
-import { createKitchen, INGREDIENTS, BONUS } from './kitchen.js';
-import { PLAYERS, NET, PRESENCE } from './config.js';
+import { createKitchen, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
+import { PLAYERS, NET, PRESENCE, SPEED, GAME } from './config.js';
 
 const LEVELS = ['supereasy', 'easy', 'normal', 'pro'];
 
 export function createMulti(d) {
   const { $, getLink, loadWorld, audio, emojiFor, show, activeScreen } = d;
+  // 'tv' = raster op de tv, 'host' = deze telefoon is speler 1 zonder tv, 'guest' = andere telefoon zonder tv.
+  const mode = () => d.mode();
+  const local = () => mode() !== 'tv';
+  let mySlot = 1;          // eigen plek op een telefoon zonder tv
+  let guestLobby = [];     // lobby zoals de host hem stuurt (alleen op een gast)
+  const SNAP_HZ = 15;
+  let snapAccum = 0;
+  let pendingToasts = [];  // eigen poortjes sinds de vorige momentopname
+  let ownDoneAt = 0;
   const extras = {}; // plek (2..4) → { level, ready, tilt, lastAt }
   const cells = [...document.querySelectorAll('#mpGrid .mp-cell')];
   const worlds = []; // per vak één wereld; worden hergebruikt (WebGL-contexten niet weggooien)
@@ -20,19 +33,20 @@ export function createMulti(d) {
   const color = slot => PLAYERS.css[slot - 1];
   const link = () => getLink();
   const slots = () => [1, ...Object.keys(extras).map(Number).sort()].filter(s => s === 1 || extras[s]);
-  const readySlots = () => slots().filter(s => s === 1 || extras[s].ready);
+  const readySlots = () => mode() === 'guest' ? guestLobby.filter(p => p.ready).map(p => p.slot) : slots().filter(s => s === 1 || extras[s].ready);
   const SCREENS = ['lobby', 'multiScreen', 'multiResult'];
   const active = () => SCREENS.includes(activeScreen());
 
   function sendAll(msg) { for (const s of slots()) link()?.sendTo(s, msg); }
-  function setState(state) { if (race) race.phase = state; sendAll({ type: 'state', state }); }
+  // Op de tv volgen de telefoons de stand; zonder tv houdt elke telefoon zijn eigen stand bij.
+  function setState(state) { if (race) race.phase = state; if (!local()) sendAll({ type: 'state', state }); }
 
   // ---------- Koppelen ----------
   function onExtra(ev) {
     if (ev.type === 'join') {
       extras[ev.slot] = { level: 'easy', ready: false, tilt: { lr: 0, fb: 0 }, lastAt: Date.now() };
-      link()?.sendTo(ev.slot, { type: 'player', slot: ev.slot, color: color(ev.slot) });
-      link()?.sendTo(ev.slot, { type: 'state', state: race?.phase === 'running' ? 'running' : 'idle' });
+      link()?.sendTo(ev.slot, { type: 'player', slot: ev.slot, color: color(ev.slot), local: local() || undefined });
+      if (!local()) link()?.sendTo(ev.slot, { type: 'state', state: race?.phase === 'running' ? 'running' : 'idle' });
       d.onJoin?.(ev.slot);
       renderLobby();
       return;
@@ -53,6 +67,11 @@ export function createMulti(d) {
       case 'sensor': case 'calibrated': case 'rangeDone': if (!p.ready) { p.ready = true; renderLobby(); } break;
       case 'level': if (LEVELS.includes(m.level)) p.level = m.level; break;
       case 'disconnect': link()?.dropExtra(ev.slot); break;
+      case 'snap':
+        // Host: momentopname van een gast verwerken en doorgeven aan de andere gasten.
+        applySnap(ev.slot, m);
+        for (const s of slots()) if (s !== 1 && s !== ev.slot) link()?.sendTo(s, { ...m, slot: ev.slot });
+        break;
       default: command(ev.slot, m.type);
     }
   }
@@ -60,6 +79,7 @@ export function createMulti(d) {
   // Knoppen op een telefoon: starten, pauzeren, verder.
   function command(slot, type) {
     if (!active()) return false;
+    if (mode() === 'guest') { if (type === 'start' || type === 'restart') link()?.send({ type: 'start' }); return true; }
     if (type === 'start' || type === 'restart') {
       if (activeScreen() === 'lobby' || activeScreen() === 'multiResult') { if (readySlots().length >= 2) startRace(); return true; }
     }
@@ -82,36 +102,132 @@ export function createMulti(d) {
     }
     $('lobbyCode').textContent = d.pairCode();
     show('lobby');
+    if (local()) { sendLobby(true); return; }
     sendAll({ type: 'state', state: 'idle' });
     link()?.sendTo(1, { type: 'player', slot: 1, color: color(1) });
   }
+  // Zonder tv: de host vertelt de gasten wie er in de lobby staan (open = ook naar de lobby gaan).
+  const lobbyList = () => slots().map(s => ({ slot: s, ready: s === 1 || !!extras[s]?.ready }));
+  function sendLobby(open) { if (mode() === 'host') sendAll({ type: 'lobby', players: lobbyList(), open: !!open }); }
   function renderLobby() {
     const el = $('lobbySlots');
     if (!el) return;
+    const list = mode() === 'guest' ? guestLobby : lobbyList();
     el.innerHTML = [1, 2, 3, 4].map(s => {
-      const on = s === 1 || !!extras[s];
-      const ready = s === 1 || extras[s]?.ready;
-      return `<div class="lobby-slot${on ? ' on' : ''}" style="--pc:${color(s)}"><span class="pd">${on ? s : '📱'}</span><span>${on ? (ready ? '✓' : '…') : ''}</span></div>`;
+      const p = list.find(q => q.slot === s);
+      const on = !!p, ready = !!p?.ready;
+      const me = local() && s === mySlot ? ' me' : '';
+      return `<div class="lobby-slot${on ? ' on' : ''}${me}" style="--pc:${color(s)}"><span class="pd">${on ? s : '📱'}</span><span>${on ? (ready ? '✓' : '…') : ''}</span></div>`;
     }).join('');
+    if (mode() === 'host') sendLobby(false);
+  }
+
+  // ---------- Gast (telefoon zonder tv) ----------
+  function setSlot(slot) { mySlot = slot; }
+  function joinAsGuest() { if (activeScreen() !== 'multiScreen') openGuestLobby(); }
+  function openGuestLobby() {
+    clearTimers();
+    stopRace();
+    $('lobbyQr').innerHTML = '';
+    const url = d.pairUrl();
+    if (url && window.QRCode) {
+      try { new window.QRCode($('lobbyQr'), { text: url, width: 200, height: 200, colorDark: '#07182b', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel?.M ?? 0 }); } catch { /* */ }
+    }
+    $('lobbyCode').textContent = d.pairCode();
+    renderLobby();
+    show('lobby');
+  }
+  // Berichten van de host op een gast.
+  function onPeer(m) {
+    if (m.type === 'lobby') {
+      guestLobby = Array.isArray(m.players) ? m.players.map(p => ({ slot: Number(p.slot), ready: !!p.ready })) : [];
+      if (m.open && !['lobby', 'controllerScreen'].includes(activeScreen())) openGuestLobby(); else renderLobby();
+      return;
+    }
+    if (m.type === 'race') {
+      const recipe = RECIPES.find(r => r.id === m.recipeId) || RECIPES[0];
+      const list = (Array.isArray(m.slots) ? m.slots : []).map(Number).filter(s => s >= 1 && s <= PLAYERS.max);
+      if (list.includes(mySlot)) beginRace(Number(m.seed) >>> 0, recipe, list);
+      return;
+    }
+    if (m.type === 'snap') applySnap(Number(m.slot), m);
   }
 
   // ---------- Afdaling ----------
-  function levelOf(slot) { return slot === 1 ? d.p1Level() : (extras[slot]?.level || 'easy'); }
+  function levelOf(slot) { if (local()) return d.p1Level(); return slot === 1 ? d.p1Level() : (extras[slot]?.level || 'easy'); }
   function tiltOf(slot) {
+    if (local()) return slot === mySlot ? d.localTilt() : { lr: 0, fb: 0 };
     if (slot === 1) return d.p1Tilt();
     const p = extras[slot];
     if (!p || performance.now() - (p.tiltAt || 0) > 600) return { lr: 0, fb: 0 };
     return p.tilt;
   }
 
-  async function startRace() {
+  function startRace() {
+    if (mode() === 'guest') { link()?.send({ type: 'start' }); return; }
     clearTimers();
     const list = readySlots().slice(0, PLAYERS.max);
     if (list.length < 2) return;
-    const mod = await loadWorld();
-    if (!mod) return;
     const seed = (Math.random() * 2 ** 31) >>> 0;
     const recipe = d.recipe();
+    if (local()) sendAll({ type: 'race', seed, recipeId: recipe.id, slots: list });
+    return beginRace(seed, recipe, list);
+  }
+
+  // Een speler die op een andere telefoon rijdt: alleen wat je nodig hebt om hem te tekenen.
+  function makeProxy(recipe) {
+    const have = Object.fromEntries(Object.keys(recipe.needs).map(k => [k, 0]));
+    const state = { boardX: 0, distance: 0, edge: 0, lean: 0, pitch: 0, roll: 0, carve: 0, speed: SPEED.start, gates: [], window: 1,
+      score: 0, hits: 0, misses: 0, time: GAME.runSeconds, running: false, finished: false };
+    const game = {
+      state,
+      start() { state.running = true; },
+      // Tussen twee momentopnamen rijdt hij gewoon door met zijn laatste snelheid.
+      step(dt) {
+        if (!state.running) return [];
+        const move = state.speed * SPEED.worldScale * dt;
+        state.distance += move;
+        for (const g of state.gates) g.z += move;
+        return [];
+      },
+    };
+    const kitchen = { recipe, cooked: false, have, progress: () => ({ have }) };
+    return { game, kitchen };
+  }
+
+  function applySnap(slot, m) {
+    const p = race?.players.find(q => q.slot === slot);
+    if (!p?.proxy || !m.s) return;
+    const s = m.s, st = p.game.state;
+    st.boardX = +s.x || 0; st.distance = +s.d || 0; st.speed = +s.sp || 0; st.edge = +s.ed || 0; st.lean = +s.ln || 0;
+    st.pitch = +s.pt || 0; st.score = +s.sc || 0; st.hits = +s.h || 0; st.misses = +s.m || 0; st.time = +s.tm || 0;
+    st.window = +s.w || 1; st.running = !!s.r; st.finished = !!s.f;
+    if (Array.isArray(s.g)) st.gates = s.g.map(([id, x, z, item, result, resultAt]) => ({ id, x, z, item, result, resultAt, passed: !!result }));
+    if (s.have) for (const k of Object.keys(p.kitchen.have)) p.kitchen.have[k] = +s.have[k] || 0;
+    p.kitchen.cooked = !!s.ck;
+    if (Array.isArray(m.t)) for (const [text, miss] of m.t) toast(p, String(text), !!miss);
+    p.lastSnap = performance.now();
+    renderCell(p);
+  }
+
+  function sendSnap(p) {
+    const st = p.game.state;
+    const r2 = v => Math.round(v * 100) / 100;
+    const msg = { type: 'snap', slot: p.slot, t: pendingToasts, s: {
+      x: r2(st.boardX), d: r2(st.distance), sp: r2(st.speed), ed: r2(st.edge), ln: r2(st.lean), pt: r2(st.pitch),
+      sc: st.score, h: st.hits, m: st.misses, tm: r2(st.time), w: r2(st.window || 1), r: !!st.running, f: !!st.finished,
+      g: st.gates.map(g => [g.id, r2(g.x), r2(g.z), g.item, g.result, r2(g.resultAt || 0)]),
+      have: p.kitchen.progress().have, ck: !!p.kitchen.cooked,
+    } };
+    pendingToasts = [];
+    if (mode() === 'guest') link()?.send(msg);
+    else sendAll(msg);
+  }
+
+  async function beginRace(seed, recipe, list) {
+    clearTimers();
+    const mod = await loadWorld();
+    if (!mod) return;
     const grid = $('mpGrid');
     grid.className = 'mp-grid n' + list.length;
     cells.forEach((c, i) => { c.hidden = i >= list.length; c.classList.remove('offline'); });
@@ -120,6 +236,8 @@ export function createMulti(d) {
       cell.style.setProperty('--pc', color(slot));
       cell.querySelector('.mp-tag').textContent = String(slot);
       if (!worlds[i]) worlds[i] = mod.createWorld(cell.querySelector('canvas'), { lite: true });
+      cell.classList.toggle('me', local() && slot === mySlot);
+      if (local() && slot !== mySlot) return { slot, cell, world: worlds[i], ...makeProxy(recipe), proxy: true, offline: false, lastSnap: performance.now() };
       const game = createGame(seededRng(seed));
       const lvl = levelOf(slot);
       game.state.skill = lvl === 'supereasy' ? 'easy' : lvl;
@@ -130,6 +248,7 @@ export function createMulti(d) {
       return { slot, cell, world: worlds[i], game, kitchen, offline: false };
     });
     race = { seed, recipe, players, phase: 'countdown' };
+    pendingToasts = []; snapAccum = 0; ownDoneAt = 0;
     players.forEach(renderCell);
     $('mpDish').textContent = recipe.emoji + ' ' + recipe.name;
     $('mpTime').textContent = String(Math.ceil(players[0].game.state.time));
@@ -138,7 +257,7 @@ export function createMulti(d) {
     requestAnimationFrame(() => worlds.forEach(w => w?.resize()));
     audio.ready();
     countdown(() => {
-      for (const p of players) { p.game.start(1); p.game.state.easy = levelOf(p.slot) === 'supereasy'; }
+      for (const p of players) { if (p.proxy) { p.game.start(); continue; } p.game.start(1); p.game.state.easy = levelOf(p.slot) === 'supereasy'; }
       audio.start();
       if (audio.musicOn && audio.soundOn) audio.startMusic('game');
       setState('running');
@@ -201,6 +320,7 @@ export function createMulti(d) {
     let finished = 0;
     const steps = [];
     for (const p of race.players) {
+      if (p.proxy && !p.offline && race.phase === 'running' && performance.now() - p.lastSnap > NET.heartbeatTimeoutMs) { p.offline = true; p.cell.classList.add('offline'); }
       for (const ev of p.game.step(dt, tiltOf(p.slot))) {
         if (ev.type === 'gate') {
           let extra = '';
@@ -210,12 +330,23 @@ export function createMulti(d) {
             else if (res?.item) extra = ' ' + INGREDIENTS[res.item].emoji;
             if (res?.justCooked) extra = ' ' + p.kitchen.recipe.emoji + '✓';
           }
-          toast(p, ev.hit ? '+' + ev.points + (ev.speedBonus > 1 ? ' ⚡' : '') + extra : '✗', !ev.hit);
+          const text = ev.hit ? '+' + ev.points + (ev.speedBonus > 1 ? ' ⚡' : '') + extra : '✗';
+          toast(p, text, !ev.hit);
+          if (local()) pendingToasts.push([text, ev.hit ? 0 : 1]);
           audio.gate(ev.hit);
           renderCell(p);
         }
       }
-      if (p.game.state.finished) finished++;
+      if (p.game.state.finished || p.offline) finished++;
+    }
+    // Zonder tv: eigen stand doorgeven aan de andere telefoons.
+    const own = local() ? race.players.find(p => !p.proxy) : null;
+    if (own) {
+      snapAccum += dt;
+      if (snapAccum >= 1 / SNAP_HZ || (own.game.state.finished && !ownDoneAt)) { snapAccum = 0; sendSnap(own); }
+      if (own.game.state.finished && !ownDoneAt) ownDoneAt = now;
+      // Komt de laatste momentopname van een ander niet aan, dan wachten we niet eeuwig op de uitslag.
+      if (ownDoneAt && now - ownDoneAt > 4000) finished = race.players.length;
     }
     // Tegenstanders rijden als lichte geest op jouw piste mee: wie verder is, rijdt voor je uit.
     // Botsen kan niet; zo zie je wie sneller gaat en kun je elkaar inhalen.
@@ -229,10 +360,10 @@ export function createMulti(d) {
       p.world.render(me, dt, now, emojiFor, ghosts);
     }
     renderStandings(now);
-    $('mpTime').textContent = String(Math.ceil(race.players[0].game.state.time));
+    $('mpTime').textContent = String(Math.ceil((own || race.players[0]).game.state.time));
     if (finished === race.players.length && race.phase === 'running') {
       setState('finished');
-      sendAll({ type: 'finished' });
+      if (!local()) sendAll({ type: 'finished' });
       audio.stopMusic();
       audio.finish();
       resultTimer = setTimeout(showResult, 1500);
@@ -286,6 +417,19 @@ export function createMulti(d) {
 
   // Ringen voor de schermen van 'Tegelijk'.
   function ringSpec(scr) {
+    if (mode() === 'guest') {
+      // Een gast start mee (de host kiest het gerecht) of stapt uit.
+      const n = readySlots().length;
+      if (scr === 'lobby') return { key: 'gLobby', items: [
+        { id: 'go', icon: '▶', label: 'Start', locked: n < 2, action: n >= 2 ? startRace : null },
+        { id: 'leave', icon: '✕', label: 'Stoppen', action: d.leave },
+      ], back: d.leave };
+      if (scr === 'multiResult') return { key: 'gResult', items: [
+        { id: 'again', icon: '↻', label: 'Nog een keer', action: startRace },
+        { id: 'leave', icon: '✕', label: 'Stoppen', action: d.leave },
+      ], back: d.leave };
+      return null;
+    }
     if (scr === 'lobby') {
       const n = readySlots().length;
       return { key: 'lobby', items: [
@@ -312,10 +456,12 @@ export function createMulti(d) {
   function reset() {
     stopRace();
     for (const s of Object.keys(extras)) delete extras[s];
+    guestLobby = []; mySlot = 1;
   }
 
   return {
-    onExtra, command, openLobby, startRace, frame, ringSpec, reset, stop: stopRace, active,
+    onExtra, onPeer, setSlot, joinAsGuest, command, openLobby, startRace, frame, ringSpec, reset, stop: stopRace, active,
+    get mySlot() { return mySlot; },
     get playerCount() { return slots().length; },
     get race() { return race; },
     get extras() { return extras; },
