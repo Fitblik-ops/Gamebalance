@@ -70,14 +70,15 @@
     </header>
     <div class="launch-grid">
       <section class="launch-card launch-main">
-        <div class="launch-icon">📺</div>
-        <h2>Groot scherm</h2>
-        <button class="primary" id="showTvQr">START</button>
+        <h2>Scan met je telefoon</h2>
+        <div id="qrCode"></div>
+        <div id="pairCode">------</div>
+        <p class="sub" id="pairStatus"></p>
       </section>
-      <section class="launch-card launch-phone">
+      <section class="launch-card launch-phone touch-only">
         <div class="launch-icon">📱</div>
-        <h2>Controller</h2>
-        <input id="homeTvCode" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="code" aria-label="Koppelcode van het grote scherm">
+        <h2>Code van je tv</h2>
+        <input id="homeTvCode" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······" aria-label="Koppelcode van het grote scherm">
         <button class="primary" id="homeJoinTv">VERBIND</button>
         <p class="sub" id="homeJoinStatus"></p>
       </section>
@@ -146,16 +147,6 @@
   </div>
 </section>
 
-<!-- Koppelen: dit scherm is de tv -->
-<section id="pairScreen" class="screen">
-  <div class="panel pair-panel">
-    <h2 id="pairTitle">Scan met je telefoon</h2>
-    <div id="qrCode"></div>
-    <div id="pairCode">------</div>
-    <div class="status" id="pairStatus">Verbinding wordt gestart…</div>
-    <button id="pairBack">TERUG</button>
-  </div>
-</section>
 
 <!-- Tv: wachten tot de telefoon klaar is -->
 <section id="tvReady" class="screen">

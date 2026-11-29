@@ -102,7 +102,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await page.waitForTimeout(500);
     check(await page.evaluate(() => window.__mountChef.game.state.running), 'afdaling loopt');
     await page.keyboard.down('ArrowRight');
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(1800);
     const x = await page.evaluate(() => window.__mountChef.game.state.boardX);
     await page.keyboard.up('ArrowRight');
     check(x > 1.5, `pijl rechts stuurt naar rechts (x=${x.toFixed(2)})`);
@@ -144,8 +144,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     const tv = await open(ctx, base);
     await tv.page.waitForTimeout(800);
-    await tv.page.click('#showTvQr');
-    await tv.page.waitForTimeout(300);
+    check(!(await visible(tv.page, '#homeTvCode')), 'code-invoer verborgen op een scherm zonder touch');
     const code = (await tv.page.textContent('#pairCode')).trim();
     check(/^\d{6}$/.test(code), `tv toont koppelcode (${code})`);
     check(await tv.page.evaluate(() => !!document.querySelector('#qrCode img, #qrCode canvas')), 'tv toont QR-code');
@@ -222,7 +221,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await stand(3200);
     check(await phase() === 'running', `afdaling start na aftellen (${await phase()})`);
     check((await phone.page.textContent('#controllerStart')).includes('PAUZEREN'), 'telefoon weet dat de afdaling loopt');
-    await stand(1500, 15);
+    await stand(2600, 15);
     const tx = await tv.page.evaluate(() => window.__mountChef.game.state.boardX);
     check(tx > 2, `kanteling op telefoon stuurt board op tv (x=${tx.toFixed(2)})`);
     await tv.page.screenshot({ path: `${OUT}/game-tv.png` });
@@ -291,7 +290,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await tv.page.screenshot({ path: `${OUT}/tv-help.png` });
     await phone.page.click('#disconnectTv');
     await tv.page.waitForTimeout(900);
-    check(await visible(tv.page, '#pairScreen'), 'tv gaat terug naar koppelscherm na verbreken');
+    check(await visible(tv.page, '#home') && /^\d{6}$/.test((await tv.page.textContent('#pairCode')).trim()), 'tv gaat terug naar startscherm met nieuwe code na verbreken');
     check(tv.errors.length === 0 && phone.errors.length === 0, `geen fouten in console (${[...tv.errors, ...phone.errors].join(' | ')})`);
     await ctx.close();
   }

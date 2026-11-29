@@ -10,7 +10,7 @@ import { createAudio } from './audio.js';
 import { makeCode, host, join } from './net.js';
 
 const $ = id => document.getElementById(id);
-const SCREENS = ['home', 'settings', 'help', 'cookbook', 'gameScreen', 'castGuide', 'pairScreen', 'tvReady', 'controllerScreen'];
+const SCREENS = ['home', 'settings', 'help', 'cookbook', 'gameScreen', 'castGuide', 'tvReady', 'controllerScreen'];
 
 const input = createInput();
 const audio = createAudio();
@@ -73,6 +73,7 @@ function show(id) {
   document.body.classList.toggle('tv-mode', role === 'tv');
   document.body.classList.toggle('in-game', id === 'gameScreen');
   if (id !== 'gameScreen') menuMusic();
+  if (id === 'home') hostFromHome();
   if (id === 'gameScreen' && world) requestAnimationFrame(() => world.resize());
 }
 const activeScreen = () => SCREENS.find(s => $(s).classList.contains('active'));
@@ -614,7 +615,7 @@ function menuOptions() {
   return null;
 }
 
-$('openLocalGame').onclick = () => { role = null; enterGame(false); };
+$('openLocalGame').onclick = () => { closeLink(); role = null; enterGame(false); };
 $('pause').onclick = () => pauseRun(false);
 $('resume').onclick = () => resumeRun(handsfreeActive());
 $('restart').onclick = () => startRun(handsfreeActive());
@@ -779,6 +780,7 @@ function tvStep(id, done) {
 
 function closeLink() {
   clearTimeout(tvResetTimer);
+  homeHosting = false;
   try { link?.destroy(); } catch { /* */ }
   link = null;
   remoteTilt = { lr: 0, fb: 0 };
@@ -794,20 +796,30 @@ function resetGameView() {
   $('finishOverlay').classList.remove('show');
 }
 
+// Het startscherm toont direct de QR-code en cijfercode; scant een telefoon hem, dan wordt dit scherm de tv.
+let homeHosting = false;
+function hostFromHome() {
+  if (role === 'controller' || homeHosting) return;
+  if (!window.Peer || !window.QRCode) { window.addEventListener('load', hostFromHome, { once: true }); return; }
+  startTvPairing();
+}
+
 function startTvPairing() {
   closeLink();
   resetGameView();
-  role = 'tv';
+  role = null;
+  homeHosting = true;
   const code = makeCode();
   $('pairCode').textContent = code;
   $('qrCode').innerHTML = '';
-  show('pairScreen');
+  if (activeScreen() !== 'home') show('home');
 
   const url = new URL(location.href);
   url.search = ''; url.hash = '';
   url.searchParams.set('mode', 'controller');
   url.searchParams.set('code', code);
-  const status = t => { $('pairStatus').textContent = t; };
+  // Alleen fouten tonen; wachten op de telefoon spreekt voor zich.
+  const status = t => { $('pairStatus').textContent = /fout|niet gelukt/i.test(t) ? t : ''; };
   if (window.QRCode) {
     try {
       new window.QRCode($('qrCode'), { text: url.href, width: 220, height: 220, colorDark: '#07182b', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel?.M ?? 0 });
@@ -820,6 +832,8 @@ function startTvPairing() {
     link = host(code, {
       onStatus: status,
       onConnect: () => {
+        role = 'tv';
+        homeHosting = false;
         lastRemoteAt = Date.now();
         tvHandsfreeReady = false;
         remoteAct = null;
@@ -833,9 +847,9 @@ function startTvPairing() {
         show('tvReady');
       },
       onData: onTvData,
-      onClose: () => { resetGameView(); scheduleTvReset(500); },
+      onClose: () => { if (role !== 'tv') return; resetGameView(); scheduleTvReset(500); },
     });
-    status('Verbinding wordt gestart…');
+    status('');
   } catch (e) {
     status('Koppelen niet gelukt: ' + e.message);
   }
@@ -891,8 +905,6 @@ function onTvData(d) {
   }
 }
 
-$('showTvQr').onclick = startTvPairing;
-$('pairBack').onclick = () => { closeLink(); role = null; show('home'); };
 
 // ---------- Controller-modus (deze telefoon bestuurt de tv) ----------
 let controllerState = 'ready';
@@ -1044,12 +1056,12 @@ $('castStart').onclick = () => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && role === 'tv') resetGameView(); });
 window.addEventListener('pagehide', () => { if (role === 'tv') audio.stopMusic(); });
 // Browsers starten geluid pas na een tik of toets: dan begint de menumuziek.
-for (const ev of ['pointerdown', 'keydown']) {
+for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) {
   window.addEventListener(ev, () => {
     if (role === 'controller' || !audio.soundOn) return;
-    audio.ready();
-    if (activeScreen() !== 'gameScreen') menuMusic();
-  });
+    audio.unlock();
+    if (activeScreen() !== 'gameScreen' && !audio.playing) menuMusic();
+  }, { capture: true, passive: true });
 }
 
 // ---------- Hoofdlus ----------

@@ -379,23 +379,19 @@ export function createWorld(canvas) {
   //   board op de hielenkant, neus draait naar links.
   // - Wissel: eerst het lichaam (gewicht en schouders gaan naar de nieuwe kant), pas daarna kantelt
   //   het board naar de nieuwe kant en draait de neus mee. Zo zet een echte rider een bocht in.
-  const CARVE = { dead: 0.1, bodyRate: 6, edgeRate: 3.2, yawRate: 3, maxEdge: 0.42, maxYaw: 1.0, bodyLead: 0.55 };
+  // De volgorde (houding → board → richting) zit in de spellogica (state.lean, state.edge);
+  // hier tekenen we hem alleen, met wat extra demping voor als het spel stilstaat.
+  const CARVE = { rate: 10, yawRate: 5, maxEdge: 0.42, maxYaw: 1.0 };
   let bodyLean = 0, edgeSm = 0, yawSm = 0;
   function updateCarve(state, dt) {
     if (dt <= 0) return;
-    const raw = state.running ? (state.carve || 0) : 0;
-    // Kleine correcties zijn nog 'rechtdoor'.
-    const intent = Math.abs(raw) < CARVE.dead ? 0 : Math.sign(raw) * (Math.abs(raw) - CARVE.dead) / (1 - CARVE.dead);
-    // 1. Lichaam volgt de intentie direct (snel).
-    bodyLean += (intent - bodyLean) * Math.min(1, dt * CARVE.bodyRate);
-    // 2. Board volgt het lichaam, maar wisselt pas van kant als het lichaam al grotendeels om is.
-    let edgeTarget = bodyLean;
-    if (Math.sign(bodyLean) !== Math.sign(edgeSm) && Math.abs(edgeSm) > 0.02 && Math.abs(bodyLean) < CARVE.bodyLead) {
-      edgeTarget = 0; // eerst vlak, nog niet de nieuwe kant op
-    }
-    edgeSm += (edgeTarget - edgeSm) * Math.min(1, dt * CARVE.edgeRate);
-    // 3. De neus draait mee met de kant waarop het board staat.
+    const k = Math.min(1, dt * CARVE.rate);
+    // 1. Houding: gewicht en schouders gaan als eerste de bocht in.
+    bodyLean += ((state.running ? state.lean || 0 : 0) - bodyLean) * k;
+    // 2. Het board volgt: op de kant en de neus schuin de bocht in.
+    edgeSm += ((state.running ? state.edge || 0 : 0) - edgeSm) * k;
     yawSm += (-edgeSm * CARVE.maxYaw - yawSm) * Math.min(1, dt * CARVE.yawRate);
+    // 3. De richting (zijwaarts schuiven) volgt daarna vanzelf uit de spellogica.
 
     board.rotation.order = 'YXZ';
     board.rotation.set(state.pitch * 0.4, yawSm, -edgeSm * CARVE.maxEdge);

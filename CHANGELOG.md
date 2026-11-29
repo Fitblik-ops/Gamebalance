@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.14.0 – Startscherm met QR, geluid op iPad, bochten in de juiste volgorde (2026-11-29)
+
+- Startscherm: links staan direct de QR-code en de cijfercode; de aparte START-stap is weg. Scant een telefoon de code, dan wordt dit scherm de tv. Het blok om een code in te voeren verschijnt alleen op telefoons en tablets (op een telefoon bovenaan).
+- Geluid op iPad/iPhone (ook in Firefox, dat daar op Safari draait): het geluid wordt nu ontgrendeld bij de eerste echte tik, en de stille modus van het apparaat dempt het spel niet meer (iPadOS 17+).
+- Bochten: eerst verandert je houding, dan draait het board en pas daarna verandert je richting. De boarder schuift dus niet meer opzij voordat het board gedraaid is, en kleine wiebels worden uitgedempt. Een bocht inzetten duurt nu ongeveer een halve seconde voordat je echt opzij gaat.
+
 ## 2.13.0 – Carven: board draait mee, bochten remmen, startniveau (2026-11-29)
 
 - Het board draait in de bocht: naar links (backside) wijst de neus schuin naar links, naar rechts (frontside) schuin naar rechts. Hoe harder je de bocht in zet, hoe schuiner het board staat en hoe verder het op de kant gaat.

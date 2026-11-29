@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.13.0';
+export const VERSION = '2.14.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -60,6 +60,16 @@ export const SPEED = {
   fbClamp: 0.8,     // maximale invloed van voor/achter
   response: 0.9,    // hoe snel de snelheid naar het doel gaat (traag: lange bochten remmen meer dan korte)
   worldScale: 0.34, // km/u naar wereld-eenheden per seconde
+};
+
+// Carven in drie stappen: eerst je houding, dan draait het board, pas dan verandert je richting.
+export const CARVE = {
+  bodyRate: 6,       // houding volgt je stuur snel
+  edgeRate: 3.5,     // board volgt je houding
+  sideRate: 2.5,     // richting volgt het board (bewust traag: rustig en echt)
+  maxSide: 8,        // zijwaartse snelheid bij een volle bocht
+  width: 2,          // afstand tot je doel waarbij je een volle bocht zet
+  anticipate: 0.5,   // tijdig uit de bocht komen, zodat je niet doorschiet
 };
 
 export const STEER = {

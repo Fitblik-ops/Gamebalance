@@ -1,5 +1,5 @@
 // Pure spellogica: geen DOM, geen Three.js. Zo is de balans los te testen (zie tools/sim.mjs).
-import { GAME, GATES, PATTERNS, DIFFICULTY, COMBO, PISTE, SPEED, STEER, PRACTICE, ASSIST, EASY } from './config.js';
+import { GAME, GATES, PATTERNS, DIFFICULTY, COMBO, PISTE, SPEED, STEER, PRACTICE, ASSIST, EASY, CARVE } from './config.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -31,6 +31,8 @@ export function createGame(rng = Math.random) {
     easy: false,     // super easy: leunen = met vaste snelheid opzij
     vx: 0,
     carve: 0,
+    lean: 0,
+    edge: 0,
     gates: [],
   };
   let pattern = null;
@@ -77,7 +79,7 @@ export function createGame(rng = Math.random) {
     Object.assign(state, {
       running: false, finished: false, score: 0, time: GAME.runSeconds, speed: SPEED.base,
       boardX: 0, roll: 0, pitch: 0, level: DIFFICULTY.min, hits: 0, perfects: 0, misses: 0,
-      streak: 0, bestStreak: 0, distance: 0, practice: false, vx: 0,
+      streak: 0, bestStreak: 0, distance: 0, practice: false, vx: 0, carve: 0, lean: 0, edge: 0,
     });
     state.level = clamp(startLevel, DIFFICULTY.min, DIFFICULTY.max);
     state.peak = state.level;
@@ -178,10 +180,20 @@ export function createGame(rng = Math.random) {
       const next = nextAhead();
       if (next && Math.abs(next.x - targetX) < ASSIST.radius) targetX += (next.x - targetX) * help;
     }
-    // Stuurintentie voor de animatie: -1 (hard naar links) .. 1 (hard naar rechts), 0 = rechtdoor.
-    state.carve = state.easy ? clamp(state.vx / EASY.speed, -1, 1) : clamp((targetX - state.boardX) / 1.0, -1, 1);
-    if (state.easy) state.boardX = targetX;
-    else state.boardX += (targetX - state.boardX) * Math.min(1, dt * (STEER.followBase + state.speed * STEER.followPerSpeed));
+    if (state.easy) {
+      state.boardX = targetX;
+      state.edge = state.lean = clamp(state.vx / EASY.speed, -1, 1);
+    } else {
+      // Eerst verandert je houding, dan draait het board, en pas dan verandert je richting.
+      const intent = clamp((targetX - state.boardX - state.vx * CARVE.anticipate) / CARVE.width, -1, 1);
+      state.lean += (intent - state.lean) * Math.min(1, dt * CARVE.bodyRate);
+      state.edge += (state.lean - state.edge) * Math.min(1, dt * CARVE.edgeRate);
+      state.vx += (state.edge * CARVE.maxSide - state.vx) * Math.min(1, dt * CARVE.sideRate);
+      state.boardX += state.vx * dt;
+      if (Math.abs(state.boardX) > PISTE.halfWidth) { state.boardX = Math.sign(state.boardX) * PISTE.halfWidth; state.vx = 0; }
+    }
+    // Hoe schuin het board staat: -1 (volle bocht links) .. 1 (rechts), 0 = recht naar beneden.
+    state.carve = state.edge;
     state.roll += (-lr * STEER.rollAmount - state.roll) * Math.min(1, dt * STEER.rollResponse);
     state.pitch += (fb * STEER.pitchAmount - state.pitch) * Math.min(1, dt * STEER.pitchResponse);
 

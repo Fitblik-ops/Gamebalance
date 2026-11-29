@@ -42,9 +42,26 @@ export function createAudio() {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       if (!ctx) ctx = new AC();
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
       return ctx;
     } catch { return null; }
+  }
+
+  // iPad/iPhone (ook Firefox, dat daar WebKit is): geluid gaat pas open binnen een echte tik
+  // (touchend/click, niet pointerdown), met een kort stil geluidje. 'playback' laat de
+  // stille modus van het apparaat het geluid niet dempen.
+  let unlocked = false;
+  function unlock() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+    const ac = ready();
+    if (!ac || unlocked) return;
+    try {
+      const b = ac.createBuffer(1, 1, 22050);
+      const src = ac.createBufferSource();
+      src.buffer = b; src.connect(ac.destination); src.start(0);
+      if (ac.state === 'running') unlocked = true;
+      else ac.resume().then(() => { unlocked = ac.state === 'running'; }).catch(() => {});
+    } catch {}
   }
 
   function tone(freq, duration = 0.12, wave = 'sine', volume = 0.055, delay = 0) {
@@ -191,7 +208,8 @@ export function createAudio() {
     get musicOn() { return musicOn; },
     get playing() { return !!musicTimer; },
     get track() { return track; },
-    ready, tone, startMusic, stopMusic, setMusic, setSound,
+    get running() { return !!ctx && ctx.state === 'running'; },
+    ready, unlock, tone, startMusic, stopMusic, setMusic, setSound,
     onChange(fn) { listeners.push(fn); },
     gate(good) {
       if (!soundOn) return;
