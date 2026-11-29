@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.17.0';
+export const VERSION = '2.17.1';
 
 export const GAME = {
   runSeconds: 60,
@@ -126,14 +126,14 @@ export const DEFAULT_KEYS = { left: 'ArrowLeft', right: 'ArrowRight', up: 'Arrow
 // Stabilisatie is lager dan in 1.x: directe respons is belangrijker dan vloeiendheid.
 // Niveaus (Stephan, 29 nov): gevoeligheid flink omlaag en meer stabilisatie naarmate het makkelijker is.
 export const PRESETS = {
-  supereasy: { lrSens: 0.3, fbSens: 0.3, dead: 2.5, smooth: 95, maxTilt: 12, maxTiltFB: 12 },
-  easy: { lrSens: 0.5, fbSens: 0.5, dead: 2.5, smooth: 85, maxTilt: 12, maxTiltFB: 12 },
-  normal: { lrSens: 0.7, fbSens: 0.7, dead: 2, smooth: 75, maxTilt: 12, maxTiltFB: 12 },
-  pro: { lrSens: 1.0, fbSens: 1.0, dead: 1.5, smooth: 65, maxTilt: 12, maxTiltFB: 12 },
+  supereasy: { lrSens: 0.3, fbSens: 0.3, dead: 2.5, smooth: 50, maxTilt: 12, maxTiltFB: 12 },
+  easy: { lrSens: 0.5, fbSens: 0.5, dead: 2.5, smooth: 45, maxTilt: 12, maxTiltFB: 12 },
+  normal: { lrSens: 0.7, fbSens: 0.7, dead: 2, smooth: 40, maxTilt: 12, maxTiltFB: 12 },
+  pro: { lrSens: 1.0, fbSens: 1.0, dead: 1.5, smooth: 35, maxTilt: 12, maxTiltFB: 12 },
 };
 
 // Verhoog dit getal als bewaarde instellingen van spelers opnieuw op een profiel moeten worden gezet.
-export const SETTINGS_VERSION = 4; // 4: nieuwe niveaus en automatische schermstand (assen niet meer handmatig omwisselen)
+export const SETTINGS_VERSION = 5; // 5: stabilisatie 50/45/40/35. 4: nieuwe niveaus en automatische schermstand (assen niet meer handmatig omwisselen)
 
 // Handsfree: van het board stappen = pauze, opstappen = aftellen en verder.
 // Een board met iemand erop trilt altijd een beetje; een leeg board ligt doodstil.

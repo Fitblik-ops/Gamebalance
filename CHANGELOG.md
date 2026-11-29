@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.17.1 – Minder stabilisatie (2026-11-29)
+
+- Stabilisatie per niveau: Super easy 50%, Easy 45%, Normal 40%, Pro 35% (was 95/85/75/65). Bestaande instellingen worden eenmalig op het gekozen niveau gezet.
+
 ## 2.17.0 – Ring overal, niveaukeuze, sturen zonder terug naar het midden (2026-11-29)
 
 - Sturen: kantelen zet een bocht in, recht staan = rechtdoor op de plek waar je bent. De boarder gaat niet meer vanzelf terug naar het midden van de piste. Uit een bocht komen gaat sneller dan hem inzetten, zodat je niet ver doorrijdt. De stuurhulp zet de bocht netjes uit als je naar een ingrediënt stuurt.
