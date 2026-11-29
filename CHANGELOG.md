@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.12.0 – Bochten zoals een echte snowboarder (2026-11-29)
+
+- De bocht volgt nu je stuurrichting in plaats van het zijwaartse schuiven van het board. Zolang je stuurt zit de kok in een bocht; stuur je niet (of nauwelijks), dan rijdt hij rechtdoor met een vlak board en de neus naar het dal.
+- Sturen naar rechts = frontside: gewicht op de tenen, rechtop over de tenenkant, neus draait naar rechts. Sturen naar links = backside: op de hielen, dieper door de knieën, neus naar links.
+- Wissel van richting gaat in de juiste volgorde: eerst verplaatst het lichaam (gewicht en schouders gaan naar de nieuwe kant), pas daarna kantelt het board via vlak naar de nieuwe kant en draait de neus mee.
+
 ## 2.11.0 – Echte berghellingen, rustige bochten, snelheid per niveau (2026-11-29)
 
 - Graphics: de losse kegelbergen zijn vervangen door doorlopende berghellingen langs de piste, met golvende poedersneeuw, sneeuw op de vlakke stukken en rots waar het te steil is. Aan het eind van het dal ligt een nevelige bergketen met sneeuwtoppen. Wolken drijven langzaam door de lucht. Bomen hebben vier lagen takken.

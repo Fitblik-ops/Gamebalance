@@ -332,7 +332,12 @@ export function createWorld(canvas) {
   scene.add(shadowBlob);
   chef.rotation.y = Math.PI / 2; // regular: linkervoet voor, borst naar rechts
   chef.scale.setScalar(0.95);
-  board.add(chef);
+  // Lichaam als eigen draaipunt op het board: zo kan de kok vóór het board de bocht inzetten.
+  const body = new THREE.Group();
+  body.position.y = 0.55;
+  chef.position.y = -0.55;
+  body.add(chef);
+  board.add(body);
   board.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const boardLift = -0.4; // board ligt op de sneeuw
 
@@ -366,37 +371,41 @@ export function createWorld(canvas) {
     trailGeo.attributes.position.needsUpdate = true;
   }
 
-  // Bochten zoals een echte snowboarder: je staat op één kant (frontside = tenen, backside = hielen)
-  // en wisselt pas van kant als je duidelijk de andere kant op wilt, en dan in een rustige
-  // overgang via een vlak board. Geen gewiebel bij elke kleine stuurcorrectie.
-  // De kok staat regular (borst naar rechts): naar rechts is frontside, naar links backside.
-  const CARVE = { switchSpeed: 1.1, holdSeconds: 0.3, transition: 0.55, maxLean: 0.42, maxYaw: 0.7 };
-  let vxSm = 0, prevX = 0, yawSm = 0, edge = 1, edgePos = 1, wantFor = 0, edgeFrom = 1, edgeT = 1;
+  // Bochten zoals een echte snowboarder (regular: linkervoet voor, borst naar rechts).
+  // - Rechtdoor (niet sturen): board vlak, neus recht naar het dal, rustig rechtop.
+  // - Sturen naar rechts = frontside: gewicht op de tenen, knieën en schouders naar voren (naar rechts),
+  //   board op de tenenkant, neus draait naar rechts.
+  // - Sturen naar links = backside: gewicht op de hielen, billen omlaag en naar achteren (naar links),
+  //   board op de hielenkant, neus draait naar links.
+  // - Wissel: eerst het lichaam (gewicht en schouders gaan naar de nieuwe kant), pas daarna kantelt
+  //   het board naar de nieuwe kant en draait de neus mee. Zo zet een echte rider een bocht in.
+  const CARVE = { dead: 0.12, bodyRate: 6, edgeRate: 3.2, yawRate: 2.6, maxEdge: 0.38, maxYaw: 0.75, bodyLead: 0.55 };
+  let bodyLean = 0, edgeSm = 0, yawSm = 0;
   function updateCarve(state, dt) {
     if (dt <= 0) return;
-    const vx = (state.boardX - prevX) / dt; prevX = state.boardX;
-    vxSm += (vx - vxSm) * Math.min(1, dt * 3);
-    // Welke kant wil de rijder op? Pas wisselen als dat even duidelijk zo blijft.
-    const want = Math.abs(vxSm) > CARVE.switchSpeed ? Math.sign(vxSm) : edge;
-    wantFor = want !== edge ? wantFor + dt : 0;
-    if (wantFor >= CARVE.holdSeconds) { edgeFrom = edgePos; edge = want; edgeT = 0; wantFor = 0; }
-    if (edgeT < 1) {
-      edgeT = Math.min(1, edgeT + dt / CARVE.transition);
-      const e = edgeT * edgeT * (3 - 2 * edgeT); // zacht in en uit
-      edgePos = edgeFrom + (edge - edgeFrom) * e;
+    const raw = state.running ? (state.carve || 0) : 0;
+    // Kleine correcties zijn nog 'rechtdoor'.
+    const intent = Math.abs(raw) < CARVE.dead ? 0 : Math.sign(raw) * (Math.abs(raw) - CARVE.dead) / (1 - CARVE.dead);
+    // 1. Lichaam volgt de intentie direct (snel).
+    bodyLean += (intent - bodyLean) * Math.min(1, dt * CARVE.bodyRate);
+    // 2. Board volgt het lichaam, maar wisselt pas van kant als het lichaam al grotendeels om is.
+    let edgeTarget = bodyLean;
+    if (Math.sign(bodyLean) !== Math.sign(edgeSm) && Math.abs(edgeSm) > 0.02 && Math.abs(bodyLean) < CARVE.bodyLead) {
+      edgeTarget = 0; // eerst vlak, nog niet de nieuwe kant op
     }
-    // Hoe ver op de kant: meer bij een snellere bocht, altijd een beetje (een snowboard rijdt nooit vlak).
-    const depth = 0.12 + Math.min(1, Math.abs(vxSm) / 6) * (CARVE.maxLean - 0.12);
-    const lean = edgePos * depth;
-    const fwd = Math.max(4, state.speed * SPEED.worldScale);
-    const yaw = Math.max(-CARVE.maxYaw, Math.min(CARVE.maxYaw, -Math.atan2(vxSm, fwd) * 1.3));
-    yawSm += (yaw - yawSm) * Math.min(1, dt * 2.5);
+    edgeSm += (edgeTarget - edgeSm) * Math.min(1, dt * CARVE.edgeRate);
+    // 3. De neus draait mee met de kant waarop het board staat.
+    yawSm += (-edgeSm * CARVE.maxYaw - yawSm) * Math.min(1, dt * CARVE.yawRate);
+
     board.rotation.order = 'YXZ';
-    board.rotation.set(state.pitch * 0.5, yawSm, -lean);
-    // Frontside: rechtop over de tenen. Backside: dieper door de knieën.
-    const squat = lean < 0 ? -lean * 0.55 : lean * 0.15;
-    chef.position.y = -squat * 0.5;
-    chef.scale.set(0.95, 0.95 * (1 - squat * 0.35), 0.95);
+    board.rotation.set(state.pitch * 0.4, yawSm, -edgeSm * CARVE.maxEdge);
+    // Lichaam: extra naar binnen leunen dan het board (angulatie), en vooruit lopen op het board.
+    const lead = bodyLean - edgeSm;
+    body.rotation.z = -(bodyLean * 0.22 + lead * 0.35);
+    body.rotation.y = -lead * 0.35;                      // schouders draaien alvast de nieuwe kant op
+    // Frontside: knieën licht gebogen, rechtop over de tenen. Backside: dieper door de knieën.
+    const squat = bodyLean < 0 ? -bodyLean * 0.28 : bodyLean * 0.1;
+    chef.scale.set(0.95, 0.95 * (1 - squat), 0.95);
   }
 
   // Ingrediënten op de piste: een emoji die boven de sneeuw zweeft, met een ring die laat zien

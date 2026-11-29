@@ -30,6 +30,7 @@ export function createGame(rng = Math.random) {
     practice: false,
     easy: false,     // super easy: leunen = met vaste snelheid opzij
     vx: 0,
+    carve: 0,
     gates: [],
   };
   let pattern = null;
@@ -172,6 +173,8 @@ export function createGame(rng = Math.random) {
       const next = nextAhead();
       if (next && Math.abs(next.x - targetX) < ASSIST.radius) targetX += (next.x - targetX) * help;
     }
+    // Stuurintentie voor de animatie: -1 (hard naar links) .. 1 (hard naar rechts), 0 = rechtdoor.
+    state.carve = state.easy ? clamp(state.vx / EASY.speed, -1, 1) : clamp((targetX - state.boardX) / 1.5, -1, 1);
     if (state.easy) state.boardX = targetX;
     else state.boardX += (targetX - state.boardX) * Math.min(1, dt * (STEER.followBase + state.speed * STEER.followPerSpeed));
     state.roll += (-lr * STEER.rollAmount - state.roll) * Math.min(1, dt * STEER.rollResponse);
