@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.29.0 – Kies je rijder (2026-11-29)
+
+- Nieuw in het hoofdmenu: **Rijder**. Vier rijders, elk met een portret in het menu: de kok, een rode eekhoorn (pluimstaart, oorpluimpjes, skibril op het voorhoofd), een keizerspinguïn (met muts en sjaal) en opa in een retro skipak uit de jaren tachtig (snor, bril, gestreepte muts). Tikken of naar voren kantelen = kiezen. Je keuze wordt per toestel bewaard.
+- Op de telefoon als controller kies je je rijder met vier knoppen onder je naam. De tv toont dan jouw rijder.
+- Bij Samen rijdt iedereen met zijn eigen rijder, met zijn eigen icoon in de lobby. Bij een race krijgen de tegenstanders de kleur van hun speler (op sjaal of pak).
+- De tegenstanders van de computer zijn de drie rijders die jij niet gekozen hebt.
+- Alles is opgebouwd uit eenvoudige 3D-vormen (geen modelbestanden), zodat het ook op een tv vlot blijft.
+
 ## 2.28.0 – Race: meer parcours, schansen, namen (2026-11-29)
 
 - Feedback Stephan: het was 'keihard naar beneden en rotsen ontwijken'. Nu is het een parcours.

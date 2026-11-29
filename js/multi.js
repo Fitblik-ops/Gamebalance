@@ -15,7 +15,7 @@
 import { createGame, seededRng } from './game.js';
 import { createKitchen, INGREDIENTS, BONUS, RECIPES } from './kitchen.js';
 import { createRace, courseById, resolveContact, ahead, formatTime, airHeight } from './race.js';
-import { PLAYERS, NET, PRESENCE, SPEED, GAME, RACE } from './config.js';
+import { PLAYERS, NET, PRESENCE, SPEED, GAME, RACE, RIDERS } from './config.js';
 
 const LEVELS = ['supereasy', 'easy', 'normal', 'pro'];
 // Naam van een speler: kort en zonder HTML-tekens (hij komt in de lobby, de uitslag en boven de rijder).
@@ -76,6 +76,7 @@ export function createMulti(d) {
       case 'sensor': case 'calibrated': case 'rangeDone': if (!p.ready) { p.ready = true; renderLobby(); } break;
       case 'level': if (LEVELS.includes(m.level)) p.level = m.level; break;
       case 'name': p.name = cleanName(m.name); renderLobby(); break;
+      case 'rider': p.rider = String(m.rider || '').slice(0, 16); renderLobby(); break;
       case 'disconnect': link()?.dropExtra(ev.slot); break;
       case 'snap':
         // Host: momentopname van een gast verwerken en doorgeven aan de andere gasten.
@@ -122,7 +123,16 @@ export function createMulti(d) {
     link()?.sendTo(1, { type: 'player', slot: 1, color: color(1) });
   }
   // Zonder tv: de host vertelt de gasten wie er in de lobby staan (open = ook naar de lobby gaan).
-  const lobbyList = () => slots().map(s => ({ slot: s, ready: s === 1 || !!extras[s]?.ready, name: nameOf(s) }));
+  const lobbyList = () => slots().map(s => ({ slot: s, ready: s === 1 || !!extras[s]?.ready, name: nameOf(s), rider: riderOf(s) }));
+  // Rijder per plek (kok als niets bekend).
+  function riderOf(slot) {
+    let r = '';
+    if (mode() === 'guest') r = guestLobby.find(p => p.slot === slot)?.rider || '';
+    else if (slot === 1) r = d.p1Rider?.() || '';
+    else r = extras[slot]?.rider || '';
+    return RIDERS.some(x => x.id === r) ? r : 'chef';
+  }
+  const riderIcon = slot => RIDERS.find(x => x.id === riderOf(slot))?.icon || '';
   // Naam per plek; zonder naam 'Speler 2' enzovoort.
   function nameOf(slot) {
     let n = '';
@@ -140,7 +150,7 @@ export function createMulti(d) {
       const p = list.find(q => q.slot === s);
       const on = !!p, ready = !!p?.ready;
       const me = local() && s === mySlot ? ' me' : '';
-      return `<div class="lobby-slot${on ? ' on' : ''}${me}" style="--pc:${color(s)}"><span class="pd">${on ? s : '📱'}</span><span>${on ? (ready ? '✓ ' : '… ') + nameOf(s) : ''}</span></div>`;
+      return `<div class="lobby-slot${on ? ' on' : ''}${me}" style="--pc:${color(s)}"><span class="pd">${on ? s : '📱'}</span><span>${on ? (ready ? '✓ ' : '… ') + riderIcon(s) + ' ' + nameOf(s) : ''}</span></div>`;
     }).join('');
     if (mode() === 'host') sendLobby(false);
   }
@@ -164,7 +174,7 @@ export function createMulti(d) {
   // Berichten van de host op een gast.
   function onPeer(m) {
     if (m.type === 'lobby') {
-      guestLobby = Array.isArray(m.players) ? m.players.map(p => ({ slot: Number(p.slot), ready: !!p.ready, name: cleanName(p.name) })) : [];
+      guestLobby = Array.isArray(m.players) ? m.players.map(p => ({ slot: Number(p.slot), ready: !!p.ready, name: cleanName(p.name), rider: String(p.rider || '') })) : [];
       if (m.open && !['lobby', 'controllerScreen'].includes(activeScreen())) openGuestLobby(); else renderLobby();
       return;
     }
@@ -449,8 +459,9 @@ export function createMulti(d) {
       // Race: de anderen zijn echte rijders (niet doorzichtig) en worden altijd getekend.
       const ghosts = race.players.filter(q => q !== p && (race.course || Math.abs(q.game.state.distance - me.distance) > 0.8 || Math.abs(q.game.state.boardX - me.boardX) > 0.6)).map(q => ({
         x: q.game.state.boardX, z: 3 - (q.game.state.distance - me.distance), edge: q.game.state.edge,
-        color: PLAYERS.colors[q.slot - 1], label: String(q.slot), name: nameOf(q.slot), solid: !!race.course, down: q.game.state.down > 0, y: airHeight(q.game.state),
+        color: PLAYERS.colors[q.slot - 1], label: String(q.slot), name: nameOf(q.slot), rider: riderOf(q.slot), solid: !!race.course, down: q.game.state.down > 0, y: airHeight(q.game.state),
       }));
+      p.world.setRider?.(riderOf(p.slot));
       p.world.render(me, dt, now, emojiFor, ghosts);
     }
     renderStandings(now);

@@ -712,3 +712,10 @@ body.race-mode #raceBar { display: block; }
 .name-input::placeholder { color: #ffffff66; }
 #controllerScreen .name-input { margin-bottom: 10px; }
 .mp-name { font-weight: 800; opacity: .85; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Rijder kiezen */
+.rider-hero { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 4px; }
+.rider-img { width: min(42vh, 260px); height: auto; aspect-ratio: 1; filter: drop-shadow(0 10px 18px #0007); }
+.rider-pick { display: flex; gap: 8px; justify-content: center; margin-bottom: 12px; }
+.rider-pick button { font-size: 28px; line-height: 1; padding: 8px 12px; border-radius: 14px; background: #071629cc; border: 2px solid #d9f5ff33; min-width: 0; }
+.rider-pick button.on { border-color: #4fd1ff; background: #0e3a5c; }
+@media (max-height: 500px) { .rider-img { width: min(46vh, 200px); } }

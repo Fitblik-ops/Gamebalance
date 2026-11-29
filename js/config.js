@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.28.0';
+export const VERSION = '2.29.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -242,3 +242,11 @@ export const RACE = {
   cpuNames: ['Pierre', 'Yuki', 'Bram'], // tegenstanders van de computer
   maxSeconds: 240,     // daarna stopt de race hoe dan ook
 };
+
+// Rijders om uit te kiezen (bouw: js/riders.js). Bewaard per toestel.
+export const RIDERS = [
+  { id: 'chef', icon: '🧑‍🍳', name: 'Kok' },
+  { id: 'squirrel', icon: '🐿️', name: 'Eekhoorn' },
+  { id: 'penguin', icon: '🐧', name: 'Pinguïn' },
+  { id: 'grandpa', icon: '👴', name: 'Opa' },
+];

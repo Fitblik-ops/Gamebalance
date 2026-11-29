@@ -2,6 +2,8 @@
 // Leest alleen de spelstaat; past die nooit aan.
 import * as THREE from '../vendor/three.module.min.js';
 import { GATES, SPEED, RACE } from './config.js';
+import { buildRider } from './riders.js';
+export { riderPortrait } from './riders.js';
 const RACE_JUMP_H = RACE.jumpHeight;
 
 // Kleurcorrectie (iets meer verzadiging en contrast) in de shaders zelf, in plaats van een CSS-filter
@@ -309,32 +311,8 @@ export function createWorld(canvas, opts = {}) {
   for (const z of [-0.36, 0.36]) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 0.26), mat(0x172b3b, 0.5)); b.position.set(0, 0.6, z); board.add(b);
   }
-  // De chef: low-poly kok met koksmuts, in snowboardhouding (zijwaarts, door de knieën).
-  const chef = new THREE.Group();
-  const white = mat(0xf7f9fb, 0.6), skin = mat(0xf0c39a, 0.7), pants = mat(0x1d3557, 0.7), scarf = mat(0xe63946, 0.5), dark = mat(0x22303c, 0.6);
-  for (const x of [-0.3, 0.3]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.55, 8), pants);
-    leg.position.set(x * 1.2, 0.86, 0); leg.rotation.z = x > 0 ? -0.22 : 0.22; chef.add(leg);
-  }
-  const jacket = mat(0xf7f9fb, 0.6); // eigen materiaal, zodat tegenstanders een gekleurd jasje kunnen krijgen
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.62, 10), jacket);
-  torso.position.y = 1.42; chef.add(torso);
-  for (const y of [1.3, 1.45, 1.6]) {
-    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), dark); btn.position.set(0, y, 0.27); chef.add(btn);
-  }
-  const neck = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.06, 6, 12), scarf);
-  neck.rotation.x = Math.PI / 2; neck.position.y = 1.74; chef.add(neck);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), skin); head.position.y = 1.93; chef.add(head);
-  const toqueBand = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.16, 12), white); toqueBand.position.y = 2.14; chef.add(toqueBand);
-  for (const [x, z] of [[0, 0], [-0.1, 0.06], [0.1, 0.06], [0, -0.1]]) {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), white); puff.position.set(x, 2.3, z); chef.add(puff);
-  }
-  // Armen gespreid voor balans.
-  for (const sgn of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.55, 8), jacket);
-    arm.position.set(sgn * 0.42, 1.5, 0); arm.rotation.z = sgn * 1.1; chef.add(arm);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), skin); hand.position.set(sgn * 0.66, 1.38, 0); chef.add(hand);
-  }
+  // De rijder (kok, eekhoorn, ...): zie riders.js. Zelfde houding: zijwaarts, door de knieën.
+  let chef = buildRider(opts.rider || 'chef');
   // Zachte schaduw onder board en kok.
   const blob = document.createElement('canvas'); blob.width = blob.height = 64;
   const bctx = blob.getContext('2d');
@@ -344,13 +322,20 @@ export function createWorld(canvas, opts = {}) {
   const shadowBlob = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(blob), transparent: true, depthWrite: false }));
   shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.01;
   scene.add(shadowBlob);
-  chef.rotation.y = Math.PI / 2; // regular: linkervoet voor, borst naar rechts
-  chef.scale.setScalar(0.95);
+  const placeRider = f => { f.rotation.y = Math.PI / 2; f.scale.setScalar(0.95); f.position.y = -0.55; }; // regular: linkervoet voor, borst naar rechts
+  placeRider(chef);
   // Lichaam als eigen draaipunt op het board: zo kan de kok vóór het board de bocht inzetten.
   const body = new THREE.Group();
   body.position.y = 0.55;
-  chef.position.y = -0.55;
+  body.userData.isBody = true;
   body.add(chef);
+  function setRider(id) {
+    if (!id || chef.userData.rider === id) return;
+    body.remove(chef);
+    chef = buildRider(id);
+    placeRider(chef);
+    body.add(chef);
+  }
   board.add(body);
   board.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const boardLift = -0.4; // board ligt op de sneeuw
@@ -374,11 +359,15 @@ export function createWorld(canvas, opts = {}) {
     tag.scale.set(1.6, 0.4, 1); tag.position.y = 2.75;
     return tag;
   }
-  function makeGhost(color, label, solid, name) {
+  function makeGhost(color, label, solid, name, rider) {
     const g = board.clone(true);
+    if (rider) {
+      const b = g.children.find(o => o.userData.isBody);
+      if (b) { b.clear(); const f = buildRider(rider); placeRider(f); b.add(f); }
+    }
     if (solid) {
       const coat = new THREE.MeshStandardMaterial({ color, roughness: 0.55 });
-      g.traverse(o => { if (o.isMesh && o.material === jacket) o.material = coat; });
+      g.traverse(o => { if (o.isMesh && o.material.userData.jacket) o.material = coat; });
     } else {
       const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.42, depthWrite: false });
       g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = false; } });
@@ -394,18 +383,18 @@ export function createWorld(canvas, opts = {}) {
       tag.scale.set(0.7, 0.7, 1); tag.position.y = 3.1;
       g.add(tag);
     }
-    g.userData.key = ghostKey(color, label, solid, name);
+    g.userData.key = ghostKey(color, label, solid, name, rider);
     g.userData.fall = 0;
     scene.add(g);
     return g;
   }
-  const ghostKey = (color, label, solid, name) => color + label + (solid ? 's' : '') + (name || '');
+  const ghostKey = (color, label, solid, name, rider) => color + label + (solid ? 's' : '') + (name || '') + '|' + (rider || '');
   function updateGhosts(list, dt = 0) {
     list.forEach((gh, i) => {
       let mesh = ghostMeshes[i];
-      if (!mesh || mesh.userData.key !== ghostKey(gh.color, gh.label, gh.solid, gh.name)) {
+      if (!mesh || mesh.userData.key !== ghostKey(gh.color, gh.label, gh.solid, gh.name, gh.rider)) {
         if (mesh) scene.remove(mesh);
-        mesh = ghostMeshes[i] = makeGhost(gh.color, gh.label, gh.solid, gh.name);
+        mesh = ghostMeshes[i] = makeGhost(gh.color, gh.label, gh.solid, gh.name, gh.rider);
       }
       mesh.visible = gh.z < 10 && gh.z > -120;
       mesh.position.set(gh.x, boardLift + (gh.y || 0), gh.z);
@@ -911,5 +900,5 @@ export function createWorld(canvas, opts = {}) {
     renderer.render(scene, camera);
   }
 
-  return { renderer, resize, render };
+  return { renderer, resize, render, setRider };
 }

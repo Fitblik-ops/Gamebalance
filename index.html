@@ -182,6 +182,7 @@
 <section id="controllerScreen" class="screen">
   <div class="panel">
     <input id="playerName" class="name-input" maxlength="12" autocomplete="nickname" placeholder="Jouw naam" aria-label="Jouw naam">
+    <div class="rider-pick" id="riderPick" role="group" aria-label="Rijder"></div>
     <div id="controllerConnectStep">
       <h1>Mount Chef</h1>
       <button class="primary wide" id="controllerConnect">START SENSOR</button>
@@ -265,6 +266,15 @@
     <div class="cb-hero" id="cbHero"></div>
     <div class="cb-strip" id="cbGrid"></div>
     <div class="row cb-actions"><button id="cookbookBack">TERUG</button><button class="primary" id="cbPlay">▶ SPEEL</button></div>
+  </div>
+</section>
+
+<!-- Rijder kiezen -->
+<section id="riderMenu" class="screen">
+  <div class="panel cookbook-panel">
+    <div class="cb-head"><h2>Rijder</h2></div>
+    <div class="cb-hero rider-hero" id="riderHero"></div>
+    <div class="row cb-actions"><button id="riderBack">TERUG</button></div>
   </div>
 </section>
 

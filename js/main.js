@@ -1,5 +1,5 @@
 // Mount Chef – opstart en schermflow. Verbindt invoer, spel, wereld, audio en koppeling.
-import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS, AFTER_RUN, PLAYERS, RACE } from './config.js';
+import { NET, PRESENCE, GAME, INPUT, START_LEVEL, PRESETS, AFTER_RUN, PLAYERS, RACE, RIDERS } from './config.js';
 import { createRace, buildCourse, courseById, formatTime, airHeight } from './race.js';
 import { createPresence } from './presence.js';
 import { createRingMenu } from './ringmenu.js';
@@ -12,7 +12,7 @@ import { createAudio } from './audio.js';
 import { makeCode, host, join } from './net.js';
 
 const $ = id => document.getElementById(id);
-const SCREENS = ['home', 'settings', 'help', 'cookbook', 'raceMenu', 'gameScreen', 'castGuide', 'tvReady', 'controllerScreen', 'together', 'match', 'lobby', 'multiScreen', 'multiResult'];
+const SCREENS = ['home', 'settings', 'help', 'cookbook', 'raceMenu', 'riderMenu', 'gameScreen', 'castGuide', 'tvReady', 'controllerScreen', 'together', 'match', 'lobby', 'multiScreen', 'multiResult'];
 
 const input = createInput();
 const audio = createAudio();
@@ -204,6 +204,7 @@ const multi = createMulti({
   recipe: () => nextDish(),
   raceCourse: () => raceCourse,
   p1Name: () => (role === 'tv' ? tvP1Name : myName()),
+  p1Rider: () => myRider(),
   setRaceCourse: c => { raceCourse = c; rmId = c.id; },
   p1Level: () => currentLevel(),
   p1Tilt: () => remoteTilt,
@@ -231,6 +232,33 @@ function setMyName(v) {
   for (const id of ['playerName', 'settingsName']) if ($(id).value !== n && document.activeElement !== $(id)) $(id).value = n;
   if (role === 'controller' || localPeer) link?.send({ type: 'name', name: n });
 }
+// ---------- Rijder kiezen (kok, eekhoorn, pinguïn, opa) ----------
+const RIDER_KEY = 'mountChefRider';
+const riderDef = id => RIDERS.find(r => r.id === id) || RIDERS[0];
+let ownRider = riderDef(loadRaw(RIDER_KEY, 'chef')).id;
+let tvP1Rider = '';
+const myRider = () => (role === 'tv' && tvP1Rider ? tvP1Rider : ownRider);
+function setMyRider(id) {
+  ownRider = riderDef(id).id;
+  tvP1Rider = '';
+  save(RIDER_KEY, ownRider);
+  if (role === 'controller' || localPeer) link?.send({ type: 'rider', rider: ownRider });
+  renderRiderPick();
+}
+// Op de telefoon (controller): vier knoppen onder je naam.
+function renderRiderPick() {
+  const el = $('riderPick');
+  if (!el) return;
+  if (!el.children.length) {
+    el.innerHTML = RIDERS.map(r => `<button type="button" data-rider="${r.id}" aria-label="${r.name}">${r.icon}</button>`).join('');
+    el.addEventListener('click', e => { const b = e.target.closest('[data-rider]'); if (b) setMyRider(b.dataset.rider); });
+  }
+  for (const b of el.children) b.classList.toggle('on', b.dataset.rider === ownRider);
+}
+renderRiderPick();
+// Tegenstanders van de computer: de rijders die jij niet bent, op volgorde.
+const cpuRider = i => RIDERS.filter(r => r.id !== myRider())[i % (RIDERS.length - 1)].id;
+
 for (const id of ['playerName', 'settingsName']) {
   $(id).value = myName();
   $(id).addEventListener('input', e => setMyName(e.target.value));
@@ -376,6 +404,7 @@ function controllerReady() {
   link?.send({ type: 'level', level: currentLevel() });
   link?.send({ type: 'easy', on: superEasy() });
   link?.send({ type: 'name', name: myName() });
+  link?.send({ type: 'rider', rider: ownRider });
   enterLocalPeer();
 }
 
@@ -1029,6 +1058,7 @@ function ringSpec() {
       { id: 'cookbook', icon: '▶', label: 'Start', note: 'Kies je gerecht', action: () => { raceCourse = null; openCookbook(); } },
       { id: 'race', icon: '🏁', label: 'Race', note: 'Snelste tijd naar beneden', action: () => openRaceMenu() },
       { id: 'together', icon: '👥', label: 'Samen', note: 'Tegen elkaar', action: () => { raceCourse = null; openTogether(); } },
+      { id: 'rider', icon: riderDef(myRider()).icon, label: riderDef(myRider()).name, note: 'Kies je rijder', action: openRiderMenu },
       { id: 'level', icon: '📶', label: LEVEL_NAME[lvl], note: '▲ moeilijker · ▼ makkelijker', up: () => shiftLevel(1), down: () => shiftLevel(-1), action: () => shiftLevel(1, true) },
       musicItem(),
       { id: 'help', icon: 'ⓘ', label: 'Uitleg', note: 'Zo werkt het', action: () => show('help') },
@@ -1073,6 +1103,14 @@ function ringSpec() {
     ], back: endMatch };
   }
   { const ms = multi.ringSpec(scr); if (ms) return ms; }
+  if (scr === 'riderMenu') {
+    const items = RIDERS.map(r => ({ id: 'rider-' + r.id, icon: r.icon, label: r.name, action: () => { setMyRider(r.id); backToMenu(); } }));
+    items.push({ id: 'back', icon: '↩', label: 'Terug', action: backToMenu });
+    return {
+      key: 'riderMenu', items, back: backToMenu, start: 'rider-' + myRider(),
+      onSelect: it => renderRiderMenu(it?.id?.startsWith('rider-') ? it.id.slice(6) : myRider()),
+    };
+  }
   if (scr === 'raceMenu') {
     // Een keuze per baan; kiezen = racen. Samen: om de beurt of tegelijk op de geselecteerde baan.
     const items = RACE.courses.map(c => ({ id: 'course-' + c.id, icon: c.icon, label: c.name, action: () => playCourse(c) }));
@@ -1457,6 +1495,7 @@ function onTvData(d) {
     case 'resume': resumeRun(true); break;
     case 'music': audio.setMusic(!!d.enabled); break;
     case 'name': tvP1Name = cleanName(d.name); break;
+    case 'rider': tvP1Rider = riderDef(d.rider).id; break;
     case 'easy': save(EASY_KEY, !!d.on); break;
     case 'level': if (LEVEL_NAME[d.level]) tvLevel = d.level; break;
     case 'sound': audio.setSound(!!d.enabled); break;
@@ -1592,6 +1631,22 @@ $('disconnectTv').onclick = () => { link?.send({ type: 'disconnect' }); setTimeo
 // ---------- Overige navigatie ----------
 $('helpBack').onclick = backToMenu;
 $('cookbookBack').onclick = backToMenu;
+
+// ---------- Rijder kiezen (scherm met ring) ----------
+function openRiderMenu() {
+  ringMenu.focus('riderMenu', 'rider-' + myRider());
+  renderRiderMenu(myRider());
+  show('riderMenu');
+}
+let riderShown = null;
+function renderRiderMenu(id) {
+  if (id === riderShown && activeScreen() === 'riderMenu') return;
+  riderShown = id;
+  const r = riderDef(id);
+  const img = worldModule?.riderPortrait?.(r.id);
+  $('riderHero').innerHTML = `${img ? `<img class="rider-img" src="${img}" alt="">` : `<span class="cb-big">${r.icon}</span>`}<h3 class="cb-title">${r.name}${r.id === myRider() ? ' ✓' : ''}</h3>`;
+}
+$('riderBack').onclick = () => backToMenu();
 
 // ---------- Race: baan kiezen ----------
 let rmId = RACE.courses[0].id;
@@ -1820,7 +1875,8 @@ function frame(now) {
     const ghosts = ghostList();
     renderGhostBoard(ghosts, now);
     // Race: de tegenstanders van de computer rijden als echte (gekleurde) rijders mee.
-    for (const r of game.state.riders || []) ghosts.push({ x: r.boardX, z: 3 - (r.distance - game.state.distance), y: airHeight(r), edge: r.edge, down: r.down > 0, color: r.color, label: r.label, name: r.name, solid: true });
+    for (const r of game.state.riders || []) ghosts.push({ x: r.boardX, z: 3 - (r.distance - game.state.distance), y: airHeight(r), edge: r.edge, down: r.down > 0, color: r.color, label: r.label, name: r.name, rider: cpuRider(game.state.riders.indexOf(r)), solid: true });
+    world.setRider(myRider());
     world.render(game.state, dt, now, emojiFor, ghosts);
   }
   multi.frame(dt, now);

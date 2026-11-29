@@ -620,6 +620,40 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await ctx.close();
   }
 
+  if (only('riders')) {
+    console.log('Rijder kiezen');
+    for (const [name, vp, touch] of [['desktop', { width: 1280, height: 720 }, false], ['landscape', { width: 844, height: 390 }, true], ['portrait', { width: 390, height: 844 }, true]]) {
+      const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch });
+      const { page, errors } = await open(ctx, base);
+      await page.click('#openLocalGame');
+      await page.waitForTimeout(600);
+      const tap = async id => { await page.click(`#ringMenu [data-id="${id}"]`); await page.waitForTimeout(900); };
+      check(!!(await page.$('#ringMenu [data-id="rider"]')), `${name}: Rijder staat in het hoofdmenu`);
+      await tap('rider');
+      check(await visible(page, '#riderMenu') && await page.$$eval('#ringMenu .ring-item', r => r.length) === 5, `${name}: rijdermenu als ring met vier rijders`);
+      await page.waitForFunction(() => document.querySelector('#riderHero img'), null, { timeout: 5000 }).catch(() => {});
+      check(await visible(page, '#riderHero img') && await inViewport(page, '#riderHero'), `${name}: portret van de rijder in beeld`);
+      await page.screenshot({ path: `${OUT}/rider-menu-${name}.png` });
+      await tap('rider-squirrel'); // tikken = kiezen
+      await page.waitForTimeout(400);
+      check(await page.evaluate(() => localStorage.getItem('mountChefRider')) === 'squirrel' && await visible(page, '#tvReady'), `${name}: gekozen en bewaard, terug in het hoofdmenu`);
+      check((await page.textContent('#ringMenu [data-id="rider"]')).includes('Eekhoorn'), `${name}: hoofdmenu toont de gekozen rijder`);
+      if (name === 'desktop') {
+        for (const id of ['chef', 'squirrel', 'penguin', 'grandpa']) {
+          const url = await page.evaluate(async id => (await import('./js/world.js')).riderPortrait(id), id);
+          fs.writeFileSync(`${OUT}/rider-${id}.png`, Buffer.from(url.split(',')[1], 'base64'));
+        }
+        await tap('race');
+        await page.click('#ringMenu .ring-item.sel');
+        await page.waitForFunction(() => window.__mountChef.game.state.running, null, { timeout: 7000 }).catch(() => {});
+        await page.waitForTimeout(1500);
+        await page.screenshot({ path: `${OUT}/rider-race.png` });
+      }
+      check(errors.length === 0, `${name}: geen fouten in console (${errors.join(' | ')})`);
+      await ctx.close();
+    }
+  }
+
   if (only('race')) {
     console.log('Race (boardercross): solo tegen de computer');
     for (const [name, vp, touch] of [['desktop', { width: 1280, height: 720 }, false], ['landscape', { width: 844, height: 390 }, true], ['portrait', { width: 390, height: 844 }, true]]) {
