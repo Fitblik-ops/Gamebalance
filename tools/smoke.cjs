@@ -284,7 +284,9 @@ const inViewport = (page, sel) => page.evaluate(s => {
     // Afstappen: geen beweging meer.
     const tBefore = await tv.page.evaluate(() => window.__mountChef.game.state.time);
     await orient(0, 0);
-    await phone.page.waitForTimeout(1800);
+    await phone.page.waitForTimeout(1500);
+    check(await phase() === 'running', `even stilstaan pauzeert nog niet (${await phase()})`);
+    await phone.page.waitForTimeout(2000);
     check(await phase() === 'autoPaused', `afstappen pauzeert automatisch (${await phase()})`);
     const tAfter = await tv.page.evaluate(() => window.__mountChef.game.state.time);
     check(tAfter > tBefore, `spel is teruggespoeld (tijd ${tBefore.toFixed(1)} → ${tAfter.toFixed(1)} s)`);
@@ -314,7 +316,7 @@ const inViewport = (page, sel) => page.evaluate(s => {
     check((await phone.page.textContent('#controllerStart')).includes('NIEUWE'), 'telefoon weet dat de afdaling klaar is');
     // Nieuwe afdaling: af- en opstappen doet niets, 'voor' vasthouden start.
     await orient(0, 0);
-    await phone.page.waitForTimeout(2300);
+    await phone.page.waitForTimeout(3600);
     await stand(900);
     check(await phase() === 'finished', `af- en weer opstappen start niets vanzelf (${await phase()})`);
     await standTilt(2400, 16);
@@ -462,6 +464,8 @@ const inViewport = (page, sel) => page.evaluate(s => {
     await tv.page.waitForTimeout(1500);
     const xs = await tv.page.evaluate(() => window.__mountChef.multi.race.players.map(p => p.game.state.boardX));
     check(xs[0] > 0.1 && xs[1] < -0.1 && Math.abs(xs[2]) < 0.05, `elke telefoon stuurt zijn eigen speler (${xs.map(x => x.toFixed(1)).join(' / ')})`);
+    const race = await tv.page.evaluate(() => ({ ranks: [...document.querySelectorAll('#mpGrid .mp-cell:not([hidden]) .mp-rank')].map(e => e.textContent), stand: document.querySelectorAll('#mpStand i').length }));
+    check(race.ranks.every(r => /^[1-4]e$/.test(r)) && race.stand === 4, `live tussenstand per piste en naast de klok (${race.ranks.join(' ')})`);
     const fps = await tv.page.evaluate(() => new Promise(r => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 1000) requestAnimationFrame(f); else r(n); }; requestAnimationFrame(f); }));
     console.log(`    (beelden per seconde met 4 pistes in de testbrowser, zonder GPU: ${fps})`);
     await tv.page.screenshot({ path: `${OUT}/multi-race.png` });

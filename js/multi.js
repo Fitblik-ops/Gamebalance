@@ -199,6 +199,7 @@ export function createMulti(d) {
     }
     if (activeScreen() !== 'multiScreen' || !race) return;
     let finished = 0;
+    const steps = [];
     for (const p of race.players) {
       for (const ev of p.game.step(dt, tiltOf(p.slot))) {
         if (ev.type === 'gate') {
@@ -215,8 +216,19 @@ export function createMulti(d) {
         }
       }
       if (p.game.state.finished) finished++;
-      p.world.render(p.game.state, dt, now, emojiFor);
     }
+    // Tegenstanders rijden als lichte geest op jouw piste mee: wie verder is, rijdt voor je uit.
+    // Botsen kan niet; zo zie je wie sneller gaat en kun je elkaar inhalen.
+    for (const p of race.players) {
+      const me = p.game.state;
+      // Staat een tegenstander precies op jouw plek, dan laten we hem weg (anders zie je jezelf dubbel).
+      const ghosts = race.players.filter(q => q !== p && (Math.abs(q.game.state.distance - me.distance) > 0.8 || Math.abs(q.game.state.boardX - me.boardX) > 0.6)).map(q => ({
+        x: q.game.state.boardX, z: 3 - (q.game.state.distance - me.distance), edge: q.game.state.edge,
+        color: PLAYERS.colors[q.slot - 1], label: String(q.slot),
+      }));
+      p.world.render(me, dt, now, emojiFor, ghosts);
+    }
+    renderStandings(now);
     $('mpTime').textContent = String(Math.ceil(race.players[0].game.state.time));
     if (finished === race.players.length && race.phase === 'running') {
       setState('finished');
@@ -225,6 +237,25 @@ export function createMulti(d) {
       audio.finish();
       resultTimer = setTimeout(showResult, 1500);
     }
+  }
+
+  // Live tussenstand op score: een plek per vak, en de volgorde naast de klok.
+  let standAt = 0;
+  function renderStandings(now) {
+    if (now - standAt < 250) return;
+    standAt = now;
+    const ranked = [...race.players].sort((a, b) => b.game.state.score - a.game.state.score);
+    const place = new Map();
+    ranked.forEach((p, i) => place.set(p, i > 0 && p.game.state.score === ranked[i - 1].game.state.score ? place.get(ranked[i - 1]) : i));
+    for (const p of race.players) {
+      const r = place.get(p);
+      const el = p.cell.querySelector('.mp-rank');
+      const txt = (r + 1) + 'e';
+      if (el.textContent !== txt) { el.textContent = txt; el.className = 'mp-rank r' + (r + 1); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    }
+    const html = `<b>${race.recipe.emoji}</b>` + ranked.map(p => `<i style="--pc:${color(p.slot)}">${p.slot}</i>`).join('');
+    const st = $('mpStand');
+    if (st.innerHTML !== html) st.innerHTML = html;
   }
 
   function showResult() {

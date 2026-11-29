@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.21.0 – Tegelijk wordt een race; later 'afgestapt' (2026-11-29)
+
+- Tegelijk: live tussenstand. Elke piste toont linksonder je plaats (1e goud, 2e zilver, 3e brons), en naast de klok staat de volgorde van alle spelers met het gerecht. De stand gaat op score, net als de uitslag.
+- Tegelijk: de tegenstanders rijden als lichte geest met hun nummer op jouw piste mee. Wie verder is, rijdt voor je uit, zodat je elkaar ziet inhalen. Botsen kan niet. Staat een tegenstander precies op jouw plek, dan wordt hij even niet getekend.
+- Afstappen wordt minder snel herkend: het board moet 2 s stil liggen (was 1 s), met een strengere grens voor 'stil' (0,09° in plaats van 0,12°). Geldt voor alle modi. Even stilstaan pauzeert dus niet meer.
+
 ## 2.20.0 – Samen spelen: om de beurt (geesten) en tegelijk (2 tot 4 spelers) (2026-11-29)
 
 - Hoofdmenu: nieuwe keuze 👥 Samen, met twee modi.

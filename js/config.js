@@ -1,6 +1,6 @@
 // Alle balanswaarden op één plek. Wijzig hier, en controleer met `node tools/sim.mjs`.
 
-export const VERSION = '2.20.0';
+export const VERSION = '2.21.0';
 
 export const GAME = {
   runSeconds: 60,
@@ -144,9 +144,9 @@ export const SETTINGS_VERSION = 6; // 6: niveaus via hulp i.p.v. trage besturing
 // Een board met iemand erop trilt altijd een beetje; een leeg board ligt doodstil.
 export const PRESENCE = {
   windowSeconds: 1.0,      // over dit venster meten we de onrust van de sensor
-  stillThreshold: 0.12,    // standaarddeviatie (graden) waaronder het board als leeg geldt
+  stillThreshold: 0.09,    // standaarddeviatie (graden) waaronder het board als leeg geldt (was 0.12: te snel 'afgestapt')
   activeThreshold: 0.35,   // en waarboven er iemand op staat (hysterese)
-  stillSeconds: 1.0,       // zo lang stil = afgestapt
+  stillSeconds: 2.0,       // zo lang stil = afgestapt (was 1,0 s)
   activeSeconds: 0.4,      // zo lang beweging = opgestapt
   rewindSeconds: 3,        // bij pauze zoveel seconden terug in het spel
   countdownSeconds: 3,
